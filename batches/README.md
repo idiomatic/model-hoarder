@@ -25,12 +25,12 @@ The archive's rules, a file per ranking and size, `RANKING-SZ.txt`, as `best-32G
 
 ## Named batches
 
-* **Named:** a list of the user's, as `top-open-medium.txt`, resolved to pinned `add` lines, each under a comment naming the model and why that variant; it may repeat what other files hold, as the same variant or another; its script is written as a group's is.[^user-named]
+* **Named:** a list of the user's, as `google-top-open-medium.txt`, resolved to pinned `add` lines, each under a comment naming the model and why that variant; it may repeat what other files hold, as the same variant or another; its script is written as a group's is.[^user-named]
 
 | Batch | Picks | Script |
 |---|---|---|
-| [top-open-medium](top-open-medium.txt) | The user's list of medium models, mostly GGUF 4-bit: 9 repositories, 599.0 GB | [top-open-medium.sh](../scripts/top-open-medium.sh) |
-| [top-open-moe-for-swe](top-open-moe-for-swe.txt) | The user's list of mixture-of-experts models for software engineering: 5 repositories, 3035.1 GB | [top-open-moe-for-swe.sh](../scripts/top-open-moe-for-swe.sh) |
+| [google-top-open-medium](google-top-open-medium.txt) | The user's list of medium models, mostly GGUF 4-bit: 9 repositories, 599.0 GB | [google-top-open-medium.sh](../scripts/google-top-open-medium.sh) |
+| [google-top-open-moe-for-swe](google-top-open-moe-for-swe.txt) | The user's list of mixture-of-experts models for software engineering: 5 repositories, 3035.1 GB | [google-top-open-moe-for-swe.sh](../scripts/google-top-open-moe-for-swe.sh) |
 | [modelfit-mini-64-text](modelfit-mini-64-text.txt) | modelfit.io's text models for a 64 GB Mac mini: 6 repositories, 152.6 GB | [modelfit-mini-64-text.sh](../scripts/modelfit-mini-64-text.sh) |
 | [modelfit-studio-128-text](modelfit-studio-128-text.txt) | modelfit.io's text models for a 128 GB Mac Studio: 8 repositories, 437.3 GB | [modelfit-studio-128-text.sh](../scripts/modelfit-studio-128-text.sh) |
 | [modelfit-studio-256-text](modelfit-studio-256-text.txt) | modelfit.io's text models for a 256 GB Mac Studio: 16 repositories, 1164.9 GB | [modelfit-studio-256-text.sh](../scripts/modelfit-studio-256-text.sh) |

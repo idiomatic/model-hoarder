@@ -27,8 +27,8 @@ Ready-made download scripts are in [scripts/](scripts/): run one with `sh`, no b
 | [best-512GB.sh](scripts/best-512GB.sh) | 5 | 1457.4 |
 | [diverse-512GB.sh](scripts/diverse-512GB.sh) | 8 | 2394.7 |
 | [hand-picked.sh](scripts/hand-picked.sh) | 4 | 197.3 |
-| [top-open-medium.sh](scripts/top-open-medium.sh) | 9 | 599.0 |
-| [top-open-moe-for-swe.sh](scripts/top-open-moe-for-swe.sh) | 5 | 3035.1 |
+| [google-top-open-medium.sh](scripts/google-top-open-medium.sh) | 9 | 599.0 |
+| [google-top-open-moe-for-swe.sh](scripts/google-top-open-moe-for-swe.sh) | 5 | 3035.1 |
 | [modelfit-mini-64-text.sh](scripts/modelfit-mini-64-text.sh) | 6 | 152.6 |
 | [modelfit-studio-128-text.sh](scripts/modelfit-studio-128-text.sh) | 8 | 437.3 |
 | [modelfit-studio-256-text.sh](scripts/modelfit-studio-256-text.sh) | 16 | 1164.9 |
