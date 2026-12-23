@@ -1,0 +1,131 @@
+name: CI
+
+on:
+  # Path filters don't apply to tags, so releases always build.
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  ZIG_VERSION: 0.17.1
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            zig: x86_64-linux
+            sha256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
+          - os: ubuntu-24.04-arm
+            zig: aarch64-linux
+            sha256: a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795
+          - os: macos-15-intel
+            zig: x86_64-macos
+            sha256: 9af07b20319fbd0c92ee46ad23e81d6a782b1aaea2cfb8dcbff35f1d2c7ddbb7
+          - os: macos-latest
+            zig: aarch64-macos
+            sha256: 75f1bc7a1e9852f17ec9a0c1895f767c4ec56d46bc8a834920eece1d0359dd8d
+    name: ${{ matrix.zig }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          submodules: true
+      - name: Install Zig
+        run: |
+          name=zig-${{ matrix.zig }}-$ZIG_VERSION
+          curl -fsSL -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/$name.tar.xz"
+          echo "${{ matrix.sha256 }}  zig.tar.xz" | shasum -a 256 -c
+          tar -xf zig.tar.xz
+          echo "$PWD/$name" >> "$GITHUB_PATH"
+      - name: Check formatting
+        if: matrix.zig == 'x86_64-linux'
+        run: zig fmt --check build.zig src tests
+      - name: Build
+        run: zig build -Doptimize=ReleaseSafe
+      - name: Test
+        run: zig build test
+      - name: Check every target
+        if: matrix.zig == 'x86_64-linux'
+        run: zig build check
+
+  # On each push, cross-compiles the release archives once the builds pass,
+  # so a release's build is tried before it's cut; a tag vX.Y.Z must match
+  # build.zig.zon's version and have a CHANGELOG.md section.
+  archives:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install Zig
+        run: |
+          name=zig-x86_64-linux-$ZIG_VERSION
+          curl -fsSL -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/$name.tar.xz"
+          echo "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a  zig.tar.xz" | shasum -a 256 -c
+          tar -xf zig.tar.xz
+          echo "$PWD/$name" >> "$GITHUB_PATH"
+      - name: Build release archives
+        run: |
+          version=$(sed -n 's/^ *\.version = "\(.*\)",/\1/p' build.zig.zon)
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+              echo "::error::tag $GITHUB_REF_NAME does not match version $version in build.zig.zon"
+              exit 1
+            fi
+            if ! grep -q "^## $version\b" CHANGELOG.md; then
+              echo "::error::CHANGELOG.md has no section for $version"
+              exit 1
+            fi
+          fi
+          mkdir dist
+          for target in x86_64-linux-musl aarch64-linux-musl x86_64-macos aarch64-macos x86_64-windows aarch64-windows; do
+            name=model-hoarder-$version-$target
+            zig build -Doptimize=ReleaseSafe -Dtarget=$target -p "stage/$name"
+            cp README.md LICENSE "stage/$name/"
+            mv "stage/$name/bin/"* "stage/$name/"
+            rmdir "stage/$name/bin"
+            tar -czf "dist/$name.tar.gz" -C stage "$name"
+          done
+          (cd dist && sha256sum * > SHA256SUMS)
+          ls -l dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: model-hoarder-release
+          path: dist/*
+
+  # For a tag, publishes the archives as a GitHub release; only this job,
+  # which builds nothing, can write.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: archives
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: model-hoarder-release
+          path: dist
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes

@@ -1,0 +1,1945 @@
+//! model-hoarder: the command line. `add` writes a download script for
+//! repositories on Hugging Face, pinned to commits, with checksums;
+//! `candidates` and `benchmarks` list models.dev's open-weight models;
+//! `variants` lists their quantized versions on Hugging Face.
+
+const std = @import("std");
+const Io = std.Io;
+const build_options = @import("build_options");
+const spec = @import("spec");
+const hub = @import("hub");
+const script = @import("script");
+const toml = @import("toml");
+const catalog = @import("catalog");
+const variants = @import("variants");
+const pick = @import("pick");
+const cache = @import("cache");
+
+const usage =
+    \\usage: model-hoarder add [--progress meter|quiet] [--parallel N]
+    \\                         [--endpoint URL] [--token-file FILE]
+    \\                         [--max-age HOURS] REPO...
+    \\       model-hoarder pick (--memory BAND | --resident BAND)
+    \\                          (--popular N | --best N)
+    \\                          [--one-per-lab | --top-labs L]
+    \\                          [--since DATE] [--before DATE] [--exclude LAB/MODEL]...
+    \\                          [--models-dev DIR] [--archive DIR] [--budget SIZE]
+    \\                          [SCRIPT-OPTION...]
+    \\       model-hoarder batch FILE [--archive DIR] [--budget SIZE] [SCRIPT-OPTION...]
+    \\       model-hoarder candidates [--models-dev DIR] [--since DATE]
+    \\       model-hoarder benchmarks [--models-dev DIR] [--since DATE]
+    \\       model-hoarder variants [--list FILE] [--uploaders LIST] [--ram SIZE]
+    \\                              [--endpoint URL] [--token-file FILE]
+    \\                              [--max-age HOURS] [REPO...]
+    \\       model-hoarder --help | --version
+    \\
+    \\SIZE is a number and GB or TB, as 12GB. BAND is [MIN..]MAX, as  12GB or
+    \\32GB..128GB. SCRIPT-OPTION is one of add's options.
+    \\REPO is OWNER/NAME[@REVISION][:PATTERN,...].
+    \\See docs/cli.md in model-hoarder's source.
+    \\
+;
+
+const default_endpoint = "https://huggingface.co";
+/// The largest file outside Git LFS hashed here; the Hub keeps larger files in LFS.
+const max_small_file = 64 << 20;
+
+/// Options of `candidates` and `benchmarks`, which read models.dev.
+const CatalogOptions = struct {
+    models_dev: []const u8 = "vendor/models.dev",
+    /// `YYYY-MM-DD` or `YYYY-MM`: only models released on or after it.
+    since: ?[]const u8 = null,
+};
+
+/// Options of `variants`.
+const VariantsOptions = struct {
+    list: ?[]const u8 = null,
+    endpoint: []const u8 = default_endpoint,
+    token_file: ?[]const u8 = null,
+    /// Seconds a cached answer not about a commit stays fresh.
+    max_age: i64 = default_max_age,
+    /// Asked besides each base's own owner.
+    uploaders: []const []const u8 = &variants.default_uploaders,
+    /// Usable RAM in bytes, for `fits`; batch 1's machine has 12 GB.
+    ram: u64 = 12_000_000_000,
+    repos: []const []const u8 = &.{},
+};
+
+/// The most uploaders `--uploaders` may name.
+const max_uploaders = 32;
+
+/// A `pick` line: which models, by its rule, and from where.
+const PickOptions = struct {
+    rule: pick.Rule,
+    models_dev: []const u8 = "vendor/models.dev",
+    /// `YYYY-MM-DD` or `YYYY-MM`: only models released on or after `since`
+    /// and before `before` may be picked.
+    since: ?[]const u8 = null,
+    before: ?[]const u8 = null,
+    /// `LAB/MODEL`s never picked.
+    exclude: []const []const u8 = &.{},
+};
+
+/// A command that writes a script: its own options and those it shares.
+fn WithShared(comptime T: type) type {
+    return struct { own: T, shared: Shared };
+}
+
+const Command = union(enum) {
+    help,
+    version,
+    add: WithShared([]const []const u8),
+    candidates: CatalogOptions,
+    benchmarks: CatalogOptions,
+    variants: VariantsOptions,
+    pick: WithShared(PickOptions),
+    /// The batch file's path.
+    batch: WithShared([]const u8),
+};
+
+const Verb = enum { add, candidates, benchmarks, variants, pick, batch };
+
+const PickFlag = enum { @"--memory", @"--resident", @"--popular", @"--best", @"--one-per-lab", @"--top-labs", @"--since", @"--before", @"--exclude", @"--models-dev" };
+
+/// Options `pick`, `add`, and `batch` share; `--archive` and `--budget` aren't `add`'s.
+const SharedFlag = enum { @"--progress", @"--parallel", @"--endpoint", @"--token-file", @"--max-age", @"--archive", @"--budget" };
+
+/// A rule's count, 1 to `pick.max_count`.
+fn count(value: []const u8) ParseError!usize {
+    const n = std.fmt.parseInt(usize, value, 10) catch return error.InvalidRules;
+    if (n < 1 or n > pick.max_count) return error.InvalidRules;
+    return n;
+}
+
+/// The most models `--exclude` may name.
+const max_excluded = 256;
+
+/// Parses a shared option's value into `shared`.
+fn parseShared(shared: *Shared, flag: SharedFlag, value: []const u8) ParseError!void {
+    switch (flag) {
+        .@"--progress" => shared.progress = std.meta.stringToEnum(script.Progress, value) orelse return error.InvalidProgress,
+        .@"--parallel" => {
+            shared.parallel = std.fmt.parseInt(u16, value, 10) catch return error.InvalidParallel;
+            if (shared.parallel < 1 or shared.parallel > script.max_parallel) return error.InvalidParallel;
+        },
+        .@"--endpoint" => {
+            if (!isEndpoint(value)) return error.InvalidEndpoint;
+            shared.endpoint = value;
+        },
+        .@"--token-file" => shared.token_file = value,
+        .@"--max-age" => shared.max_age = try maxAge(value),
+        .@"--archive" => shared.archive = value,
+        .@"--budget" => shared.budget = try parseSize(value, error.InvalidBudget),
+    }
+}
+
+/// `pick`'s options, and those it shares, into `shared`.
+fn parsePick(arena: std.mem.Allocator, args: []const []const u8, shared: *Shared, culprit: *?[]const u8) ParseError!PickOptions {
+    var options: PickOptions = .{ .rule = .{ .hi = 0, .by = .popular, .count = 0 } };
+    var band: ?[]const u8 = null;
+    var by: ?pick.By = null;
+    var seen: std.EnumSet(PickFlag) = .empty;
+    var seen_shared: std.EnumSet(SharedFlag) = .empty;
+    var exclude: std.ArrayList([]const u8) = .empty;
+    var i: usize = 0;
+    while (i < args.len) : (i += 1) {
+        culprit.* = args[i];
+        if (std.meta.stringToEnum(SharedFlag, args[i])) |flag| {
+            if (seen_shared.contains(flag)) return error.RepeatedOption;
+            seen_shared.insert(flag);
+            i += 1;
+            if (i == args.len) return error.MissingValue;
+            culprit.* = args[i];
+            try parseShared(shared, flag, args[i]);
+            continue;
+        }
+        const flag = std.meta.stringToEnum(PickFlag, args[i]) orelse
+            return if (std.mem.startsWith(u8, args[i], "-")) error.UnknownOption else error.ExtraArgument;
+        if (seen.contains(flag) and flag != .@"--exclude") return error.RepeatedOption;
+        seen.insert(flag);
+        if (flag == .@"--one-per-lab") {
+            if (options.rule.labs != .any) return error.InvalidLabs;
+            options.rule.labs = .one_per_lab;
+            continue;
+        }
+        i += 1;
+        if (i == args.len) return error.MissingValue;
+        const value = args[i];
+        culprit.* = value;
+        switch (flag) {
+            .@"--memory", .@"--resident" => {
+                if (band != null) return error.InvalidBand;
+                band = value;
+                options.rule.hold = if (flag == .@"--resident") .resident else .whole;
+                const dots = std.mem.indexOf(u8, value, "..");
+                options.rule.lo = if (dots) |d| try parseSize(value[0..d], error.InvalidBand) else 0;
+                options.rule.hi = try parseSize(if (dots) |d| value[d + 2 ..] else value, error.InvalidBand);
+                if (options.rule.lo >= options.rule.hi) return error.InvalidBand;
+            },
+            .@"--popular", .@"--best" => {
+                if (by != null) return error.InvalidRanking;
+                by = if (flag == .@"--popular") .popular else .best;
+                options.rule.by = by.?;
+                options.rule.count = try count(value);
+            },
+            .@"--top-labs" => {
+                if (options.rule.labs != .any) return error.InvalidLabs;
+                options.rule.labs = .{ .top_labs = try count(value) };
+            },
+            .@"--one-per-lab" => unreachable,
+            .@"--models-dev" => options.models_dev = value,
+            .@"--since" => {
+                if (!catalog.isDate(value)) return error.InvalidDate;
+                options.since = value;
+            },
+            .@"--before" => {
+                if (!catalog.isDate(value)) return error.InvalidDate;
+                options.before = value;
+            },
+            .@"--exclude" => {
+                const slash = std.mem.indexOfScalar(u8, value, '/') orelse return error.InvalidExclude;
+                if (!catalog.isId(value[0..slash]) or !catalog.isId(value[slash + 1 ..])) return error.InvalidExclude;
+                if (exclude.items.len == max_excluded) return error.InvalidExclude;
+                try exclude.append(arena, value);
+            },
+        }
+    }
+    culprit.* = null;
+    if (band == null) return error.InvalidBand;
+    if (by == null) return error.InvalidRanking;
+    options.exclude = exclude.items;
+    return options;
+}
+
+/// `add`'s REPO arguments, and its options into `shared`.
+fn parseAdd(arena: std.mem.Allocator, args: []const []const u8, shared: *Shared, culprit: *?[]const u8) ParseError![]const []const u8 {
+    var seen: std.EnumSet(SharedFlag) = .empty;
+    var specs: std.ArrayList([]const u8) = .empty;
+    var i: usize = 0;
+    while (i < args.len) : (i += 1) {
+        const arg = args[i];
+        culprit.* = arg;
+        if (arg.len < 2 or arg[0] != '-') {
+            try specs.append(arena, arg);
+            continue;
+        }
+        const flag = std.meta.stringToEnum(SharedFlag, arg) orelse return error.UnknownOption;
+        if (flag == .@"--archive" or flag == .@"--budget") return error.UnknownOption;
+        if (seen.contains(flag)) return error.RepeatedOption;
+        seen.insert(flag);
+        i += 1;
+        if (i == args.len) return error.MissingValue;
+        culprit.* = args[i];
+        try parseShared(shared, flag, args[i]);
+    }
+    culprit.* = null;
+    if (specs.items.len == 0) return error.NoRepos;
+    return specs.items;
+}
+
+/// `batch FILE` and its shared options.
+fn parseBatch(args: []const []const u8, shared: *Shared, culprit: *?[]const u8) ParseError![]const u8 {
+    var seen: std.EnumSet(SharedFlag) = .empty;
+    var file: ?[]const u8 = null;
+    var i: usize = 0;
+    while (i < args.len) : (i += 1) {
+        const arg = args[i];
+        culprit.* = arg;
+        if (arg.len < 2 or arg[0] != '-') {
+            if (file != null) return error.ExtraArgument;
+            file = arg;
+            continue;
+        }
+        const flag = std.meta.stringToEnum(SharedFlag, arg) orelse return error.UnknownOption;
+        if (seen.contains(flag)) return error.RepeatedOption;
+        seen.insert(flag);
+        i += 1;
+        if (i == args.len) return error.MissingValue;
+        culprit.* = args[i];
+        try parseShared(shared, flag, args[i]);
+    }
+    culprit.* = null;
+    return file orelse error.NoBatch;
+}
+
+/// One batch line's command, without `model-hoarder`; the options lines
+/// share belong to the batch, so they're refused.
+fn parseJob(arena: std.mem.Allocator, words: []const []const u8, culprit: *?[]const u8) ParseError!Job {
+    for (words[1..]) |w| if (std.meta.stringToEnum(SharedFlag, w) != null) {
+        culprit.* = w;
+        return error.BatchOption;
+    };
+    culprit.* = words[0];
+    var ignored: Shared = .{};
+    return switch (std.meta.stringToEnum(Verb, words[0]) orelse return error.NotInBatch) {
+        .pick => .{ .pick = try parsePick(arena, words[1..], &ignored, culprit) },
+        .add => .{ .add = try parseAdd(arena, words[1..], &ignored, culprit) },
+        else => error.NotInBatch,
+    };
+}
+
+/// The longest batch file read.
+const max_batch_bytes = 64 << 10;
+/// The most words on a batch line.
+const max_batch_words = 256;
+
+/// Reads a batch file: a `pick` or `add` command a line, without
+/// `model-hoarder`; blank lines and `#` comments skipped. Null after
+/// reporting a malformed line.
+fn readBatch(io: Io, arena: std.mem.Allocator, path: []const u8, stderr: *Io.Writer) !?struct { jobs: []Job, commands: []const []const u8 } {
+    const text = Io.Dir.cwd().readFileAlloc(io, path, arena, .limited(max_batch_bytes)) catch |err| {
+        try stderr.print("model-hoarder: can't read {f}: {s}\n", .{ Escaped{ .text = path }, failureMessage(err) });
+        return null;
+    };
+    var jobs: std.ArrayList(Job) = .empty;
+    var commands: std.ArrayList([]const u8) = .empty;
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    var n: usize = 0;
+    while (lines.next()) |raw| {
+        n += 1;
+        const line = std.mem.trim(u8, raw, " \t\r");
+        if (line.len == 0 or line[0] == '#') continue;
+        var words: std.ArrayList([]const u8) = .empty;
+        var it = std.mem.tokenizeAny(u8, line, " \t");
+        while (it.next()) |word| {
+            try words.append(arena, word);
+        }
+        var culprit: ?[]const u8 = null;
+        const job = (if (words.items.len > max_batch_words) error.TooManyWords else parseJob(arena, words.items, &culprit)) catch |err| {
+            try stderr.print("model-hoarder: {f}, line {d}: {s}", .{ Escaped{ .text = path }, n, usageMessage(err) });
+            if (culprit) |c| try stderr.print(": {f}", .{Escaped{ .text = c }});
+            try stderr.writeByte('\n');
+            return null;
+        };
+        try jobs.append(arena, job);
+        try commands.append(arena, line);
+    }
+    return .{ .jobs = jobs.items, .commands = commands.items };
+}
+
+/// How long a cached answer not about a commit stays fresh: a day, so
+/// re-running while adjusting costs no requests, and a periodic run is fresh.
+const default_max_age = 24 * 3600;
+
+/// `--max-age HOURS`, 0 or more, in seconds.
+fn maxAge(value: []const u8) ParseError!i64 {
+    const hours = std.fmt.parseFloat(f64, value) catch return error.InvalidMaxAge;
+    if (!(hours >= 0 and hours <= 1_000_000)) return error.InvalidMaxAge;
+    return @intFromFloat(hours * 3600);
+}
+
+/// The cache at `$XDG_CACHE_HOME/model-hoarder`, else
+/// `~/.cache/model-hoarder`; none if neither can be opened, which costs
+/// requests, not correctness.
+fn openCache(io: Io, arena: std.mem.Allocator, environ: *const std.process.Environ.Map, max_age: i64) ?cache.Cache {
+    const base = environ.get("XDG_CACHE_HOME") orelse
+        (std.fs.path.join(arena, &.{ environ.get("HOME") orelse return null, ".cache" }) catch return null);
+    const path = std.fs.path.join(arena, &.{ base, "model-hoarder" }) catch return null;
+    return cache.Cache.open(io, path, max_age) catch null;
+}
+
+/// Whether a release date is on or after `since` and before `before`, each
+/// `YYYY-MM-DD` or `YYYY-MM`; as text, `2026-07` sorts before every day of
+/// July, so `--before 2026-07` ends with June.
+fn inWindow(date: []const u8, since: ?[]const u8, before: ?[]const u8) bool {
+    if (since) |s| if (std.mem.order(u8, date, s) == .lt) return false;
+    if (before) |b| if (std.mem.order(u8, date, b) != .lt) return false;
+    return true;
+}
+
+/// A size with its unit, `12.5GB` or `5TB`, in bytes: a positive decimal, at
+/// most a million of the unit, so a value says what it means wherever it
+/// appears, a batch file included.
+fn parseSize(value: []const u8, invalid: ParseError) ParseError!u64 {
+    if (value.len < 3) return invalid;
+    const unit: f64 = if (std.mem.endsWith(u8, value, "GB")) 1e9 else if (std.mem.endsWith(u8, value, "TB")) 1e12 else return invalid;
+    const n = std.fmt.parseFloat(f64, value[0 .. value.len - 2]) catch return invalid;
+    if (!(n > 0 and n <= 1_000_000)) return invalid;
+    return @intFromFloat(n * unit);
+}
+
+const VariantsFlag = enum { @"--list", @"--uploaders", @"--ram", @"--endpoint", @"--token-file", @"--max-age" };
+
+fn parseVariants(arena: std.mem.Allocator, args: []const []const u8, culprit: *?[]const u8) ParseError!VariantsOptions {
+    var options: VariantsOptions = .{};
+    var seen: std.EnumSet(VariantsFlag) = .empty;
+    var repos: std.ArrayList([]const u8) = .empty;
+    var i: usize = 0;
+    while (i < args.len) : (i += 1) {
+        culprit.* = args[i];
+        if (args[i].len < 2 or args[i][0] != '-') {
+            try repos.append(arena, args[i]);
+            continue;
+        }
+        const flag = std.meta.stringToEnum(VariantsFlag, args[i]) orelse return error.UnknownOption;
+        if (seen.contains(flag)) return error.RepeatedOption;
+        seen.insert(flag);
+        i += 1;
+        if (i == args.len) return error.MissingValue;
+        const value = args[i];
+        culprit.* = value;
+        switch (flag) {
+            .@"--list" => options.list = value,
+            .@"--endpoint" => {
+                if (!isEndpoint(value)) return error.InvalidEndpoint;
+                options.endpoint = value;
+            },
+            .@"--token-file" => options.token_file = value,
+            .@"--max-age" => options.max_age = try maxAge(value),
+            .@"--ram" => options.ram = try parseSize(value, error.InvalidRam),
+            .@"--uploaders" => {
+                var list: std.ArrayList([]const u8) = .empty;
+                var it = std.mem.splitScalar(u8, value, ',');
+                while (it.next()) |u| {
+                    if (!spec.isName(u) or list.items.len == max_uploaders) return error.InvalidUploaders;
+                    try list.append(arena, u);
+                }
+                options.uploaders = list.items;
+            },
+        }
+    }
+    culprit.* = null;
+    if (repos.items.len == 0 and options.list == null) return error.NoRepos;
+    options.repos = repos.items;
+    return options;
+}
+
+const CatalogFlag = enum { @"--models-dev", @"--since" };
+
+const ParseError = error{ MissingCommand, UnknownCommand, UnknownOption, MissingValue, InvalidProgress, InvalidEndpoint, InvalidDate, InvalidUploaders, InvalidRam, InvalidBudget, InvalidMaxAge, InvalidParallel, InvalidExclude, InvalidRules, InvalidBand, InvalidRanking, InvalidLabs, BatchOption, TooManyWords, NoBatch, NotInBatch, RepeatedOption, ExtraArgument, NoRepos, OutOfMemory };
+
+/// Parses `args`; on an error, `culprit` is the argument at fault, if any.
+fn parseArgs(arena: std.mem.Allocator, args: []const []const u8, culprit: *?[]const u8) ParseError!Command {
+    culprit.* = null;
+    for (args[@min(args.len, 1)..]) |arg| if (std.mem.eql(u8, arg, "--help")) return .help;
+    if (args.len < 2) return error.MissingCommand;
+    if (std.mem.eql(u8, args[1], "--version")) return .version;
+    culprit.* = args[1];
+    return switch (std.meta.stringToEnum(Verb, args[1]) orelse return error.UnknownCommand) {
+        .add => s: {
+            var shared: Shared = .{};
+            const repos = try parseAdd(arena, args[2..], &shared, culprit);
+            break :s .{ .add = .{ .own = repos, .shared = shared } };
+        },
+        .candidates => .{ .candidates = try parseCatalog(args[2..], culprit) },
+        .benchmarks => .{ .benchmarks = try parseCatalog(args[2..], culprit) },
+        .variants => .{ .variants = try parseVariants(arena, args[2..], culprit) },
+        .pick => p: {
+            var shared: Shared = .{};
+            const options = try parsePick(arena, args[2..], &shared, culprit);
+            break :p .{ .pick = .{ .own = options, .shared = shared } };
+        },
+        .batch => b: {
+            var shared: Shared = .{};
+            const file = try parseBatch(args[2..], &shared, culprit);
+            break :b .{ .batch = .{ .own = file, .shared = shared } };
+        },
+    };
+}
+
+fn parseCatalog(args: []const []const u8, culprit: *?[]const u8) ParseError!CatalogOptions {
+    var options: CatalogOptions = .{};
+    var seen: std.EnumSet(CatalogFlag) = .empty;
+    var i: usize = 0;
+    while (i < args.len) : (i += 1) {
+        culprit.* = args[i];
+        const flag = std.meta.stringToEnum(CatalogFlag, args[i]) orelse
+            return if (std.mem.startsWith(u8, args[i], "-")) error.UnknownOption else error.ExtraArgument;
+        if (seen.contains(flag)) return error.RepeatedOption;
+        seen.insert(flag);
+        i += 1;
+        if (i == args.len) return error.MissingValue;
+        culprit.* = args[i];
+        switch (flag) {
+            .@"--models-dev" => options.models_dev = args[i],
+            .@"--since" => {
+                if (!catalog.isDate(args[i])) return error.InvalidDate;
+                options.since = args[i];
+            },
+        }
+    }
+    culprit.* = null;
+    return options;
+}
+
+/// Whether `url` is `http` or `https`, a host of letters, digits, `.`, and
+/// `-`, and an optional port: no path, so the Hub's paths follow it.
+fn isEndpoint(url: []const u8) bool {
+    const rest = if (std.mem.startsWith(u8, url, "https://")) url[8..] else if (std.mem.startsWith(u8, url, "http://")) url[7..] else return false;
+    const colon = std.mem.indexOfScalar(u8, rest, ':');
+    const host = rest[0 .. colon orelse rest.len];
+    if (host.len == 0 or host.len > 253) return false;
+    for (host) |c| if (!std.ascii.isAlphanumeric(c) and c != '.' and c != '-') return false;
+    if (colon) |c| _ = std.fmt.parseInt(u16, rest[c + 1 ..], 10) catch return false;
+    return true;
+}
+
+/// A usage error in everyday words.
+fn usageMessage(err: ParseError) []const u8 {
+    return switch (err) {
+        error.MissingCommand => "no command given",
+        error.UnknownCommand => "unknown command",
+        error.UnknownOption => "unknown option",
+        error.MissingValue => "option needs a value",
+        error.InvalidProgress => "--progress takes meter or quiet",
+        error.InvalidEndpoint => "--endpoint takes http(s)://HOST[:PORT], with no path",
+        error.InvalidDate => "--since takes YYYY-MM-DD or YYYY-MM",
+        error.InvalidUploaders => "--uploaders takes up to 32 Hugging Face names, comma-separated",
+        error.InvalidRam => "--ram takes a size with its unit, as 12GB",
+        error.InvalidBudget => "--budget takes a size with its unit, as 5TB",
+        error.InvalidMaxAge => "--max-age takes hours, 0 or more, as 24",
+        error.InvalidParallel => "--parallel takes 1 to 64",
+        error.InvalidExclude => "--exclude takes LAB/MODEL, as models.dev names it, up to 256 times",
+        error.InvalidRules => "--popular, --best, and --top-labs take 1 to 100",
+        error.InvalidBand => "pick takes one band, --memory or --resident, as 12GB or 32GB..128GB",
+        error.InvalidRanking => "pick takes one ranking, --popular N or --best N",
+        error.InvalidLabs => "pick takes --one-per-lab or --top-labs L, not both",
+        error.BatchOption => "--progress, --parallel, --endpoint, --token-file, --max-age, --archive, and --budget go on the batch command, not its lines",
+        error.TooManyWords => "more than 256 words on a line",
+        error.NoBatch => "batch takes a FILE",
+        error.NotInBatch => "a batch line is a pick or add command",
+        error.ExtraArgument => "unexpected argument",
+        error.RepeatedOption => "option given twice",
+        error.NoRepos => "no repositories given",
+        error.OutOfMemory => "out of memory",
+    };
+}
+
+/// Untrusted text for a terminal: control characters, backslashes, and
+/// bytes outside ASCII as `\xNN`.
+const Escaped = struct {
+    text: []const u8,
+    pub fn format(self: Escaped, w: *Io.Writer) Io.Writer.Error!void {
+        for (self.text) |c| {
+            if (c < 0x20 or c > 0x7e or c == '\\') {
+                try w.print("\\x{x:0>2}", .{c});
+            } else try w.writeByte(c);
+        }
+    }
+};
+
+pub fn main(init: std.process.Init) !u8 {
+    const arena = init.arena.allocator();
+    const io = init.io;
+
+    var stderr_buf: [1024]u8 = undefined;
+    var stderr_writer: Io.File.Writer = .initStreaming(.stderr(), io, &stderr_buf);
+    const stderr = &stderr_writer.interface;
+
+    const args = try init.minimal.args.toSlice(arena);
+    var culprit: ?[]const u8 = null;
+    const command = parseArgs(arena, args, &culprit) catch |err| {
+        try stderr.print("model-hoarder: {s}", .{usageMessage(err)});
+        if (culprit) |c| try stderr.print(": {f}", .{Escaped{ .text = c }});
+        try stderr.print("\n{s}", .{usage});
+        try stderr.flush();
+        return 2;
+    };
+    switch (command) {
+        .help => {
+            try Io.File.stdout().writeStreamingAll(io, usage);
+            return 0;
+        },
+        .version => {
+            try Io.File.stdout().writeStreamingAll(io, "model-hoarder " ++ build_options.version ++ "\n");
+            return 0;
+        },
+        .add, .pick, .batch => {
+            const ok = writeCommand(io, init.gpa, arena, init.environ_map, command, args[1..], stderr) catch |err| {
+                try stderr.print("model-hoarder: {s}\n", .{failureMessage(err)});
+                try stderr.flush();
+                return 1;
+            };
+            try stderr.flush();
+            return if (ok) 0 else 1;
+        },
+        .variants => |options| {
+            const ok = listVariants(io, init.gpa, arena, init.environ_map, options, stderr) catch |err| {
+                try stderr.print("model-hoarder: {s}\n", .{failureMessage(err)});
+                try stderr.flush();
+                return 1;
+            };
+            try stderr.flush();
+            return if (ok) 0 else 1;
+        },
+        .candidates, .benchmarks => |options| {
+            const found = readCatalog(io, arena, options, stderr) catch |err| {
+                try stderr.print("model-hoarder: can't read {f}: {s}\n", .{ Escaped{ .text = options.models_dev }, failureMessage(err) });
+                try stderr.flush();
+                return 1;
+            };
+            var out: Io.Writer.Allocating = .init(arena);
+            switch (command) {
+                .candidates => try catalog.writeCandidates(&out.writer, found.models),
+                .benchmarks => try catalog.writeBenchmarks(&out.writer, found.models),
+                else => unreachable,
+            }
+            try Io.File.stdout().writeStreamingAll(io, out.written());
+            try stderr.flush();
+            return if (found.failed == 0) 0 else 1;
+        },
+    }
+}
+
+/// Local corrections to models.dev's files, as `corrections/models/LAB/MODEL.toml`,
+/// relative to the current folder, as `--models-dev`'s default is.
+const corrections_dir = "corrections";
+
+/// The most model files read from models.dev; it holds about 1,200.
+const max_model_files = 100_000;
+
+/// Reads every lab model file under `DIR/models/LAB/MODEL.toml`, returning
+/// the open-weight models released on or after `since`, sorted, and how many
+/// files couldn't be read, each reported on stderr.
+fn readCatalog(io: Io, arena: std.mem.Allocator, options: CatalogOptions, stderr: *Io.Writer) !struct { models: []catalog.Model, failed: usize } {
+    const root = try std.fs.path.join(arena, &.{ options.models_dev, "models" });
+    var models_dir = Io.Dir.cwd().openDir(io, root, .{ .iterate = true }) catch |err| switch (err) {
+        error.FileNotFound => return error.ModelsDevNotFound,
+        else => return err,
+    };
+    defer models_dir.close(io);
+    var models: std.ArrayList(catalog.Model) = .empty;
+    var failed: usize = 0;
+    var files: usize = 0;
+    var labs = models_dir.iterate();
+    while (try labs.next(io)) |lab_entry| {
+        if (lab_entry.kind != .directory) continue;
+        if (!catalog.isId(lab_entry.name)) {
+            try stderr.print("model-hoarder: skipped models/{f}: not a lab name\n", .{Escaped{ .text = lab_entry.name }});
+            failed += 1;
+            continue;
+        }
+        const lab = try arena.dupe(u8, lab_entry.name);
+        var lab_dir = models_dir.openDir(io, lab, .{ .iterate = true }) catch |err| {
+            try stderr.print("model-hoarder: skipped models/{s}: {s}\n", .{ lab, failureMessage(err) });
+            failed += 1;
+            continue;
+        };
+        defer lab_dir.close(io);
+        var entries = lab_dir.iterate();
+        while (true) {
+            const e = entries.next(io) catch |err| {
+                try stderr.print("model-hoarder: stopped reading models/{s}: {s}\n", .{ lab, failureMessage(err) });
+                failed += 1;
+                break;
+            } orelse break;
+            if (e.kind != .file or !std.mem.endsWith(u8, e.name, ".toml")) continue;
+            if (!catalog.isId(e.name[0 .. e.name.len - ".toml".len])) {
+                try stderr.print("model-hoarder: skipped models/{s}/{f}: not a model name\n", .{ lab, Escaped{ .text = e.name } });
+                failed += 1;
+                continue;
+            }
+            files += 1;
+            if (files > max_model_files) return error.TooManyModelFiles;
+            const name = try arena.dupe(u8, e.name);
+            const id = name[0 .. name.len - ".toml".len];
+            const text = lab_dir.readFileAlloc(io, name, arena, .limited(toml.max_bytes)) catch |err| {
+                try stderr.print("model-hoarder: skipped models/{s}/{s}: {s}\n", .{ lab, name, failureMessage(err) });
+                failed += 1;
+                continue;
+            };
+            var diag: toml.Diagnostic = .{};
+            var m = catalog.readModel(arena, lab, id, text, &diag) catch |err| {
+                try stderr.print("model-hoarder: skipped models/{s}/{s}", .{ lab, name });
+                if (diag.line > 0) try stderr.print(", line {d}", .{diag.line});
+                try stderr.print(": {s}\n", .{failureMessage(err)});
+                failed += 1;
+                continue;
+            };
+            // A local correction, if any, over models.dev's file.
+            const correction_path = try std.fs.path.join(arena, &.{ corrections_dir, "models", lab, name });
+            if (Io.Dir.cwd().readFileAlloc(io, correction_path, arena, .limited(toml.max_bytes))) |fix| {
+                diag = .{};
+                catalog.applyCorrection(arena, &m, fix, &diag) catch |err| {
+                    try stderr.print("model-hoarder: skipped models/{s}/{s}: its correction", .{ lab, name });
+                    if (diag.line > 0) try stderr.print(", line {d},", .{diag.line});
+                    try stderr.print(" is {s}\n", .{switch (err) {
+                        error.InvalidCorrection => "invalid: it may set only name, type, open_weights, release_date, and license",
+                        else => failureMessage(err),
+                    }});
+                    failed += 1;
+                    continue;
+                };
+            } else |err| switch (err) {
+                error.FileNotFound => {},
+                else => {
+                    try stderr.print("model-hoarder: skipped models/{s}/{s}: can't read its correction: {s}\n", .{ lab, name, failureMessage(err) });
+                    failed += 1;
+                    continue;
+                },
+            }
+            if (!m.open_weights) continue;
+            if (options.since) |since| if (std.mem.order(u8, m.release_date, since) == .lt) continue;
+            try models.append(arena, m);
+        }
+    }
+    std.mem.sort(catalog.Model, models.items, {}, catalog.lessThan);
+    return .{ .models = models.items, .failed = failed };
+}
+
+/// A failure in everyday words.
+fn failureMessage(err: anyerror) []const u8 {
+    return switch (err) {
+        error.TokenReadableByOthers => "the token file is readable by other users; run chmod 600 on it",
+        error.InvalidToken => "the token file doesn't hold a Hugging Face token",
+        error.TokenNotFound => "no token file there",
+        error.ListNotFound => "no list file there",
+        error.ListTooLarge => "the list file is over 1 MiB",
+        error.InvalidList => "the list file has an invalid line",
+        error.NoHome => "HOME isn't set, so there's no default token file",
+        error.WriteFailed => "can't write the script to standard output",
+        error.ModelsDevNotFound => "no models folder there; run git submodule update --init, or give --models-dev DIR",
+        error.TooManyModelFiles => "more than 100,000 model files",
+        error.StreamTooLong, error.TooLarge => "larger than 64 KiB",
+        error.InvalidUtf8 => "not UTF-8",
+        error.Unsupported => "TOML this parser doesn't support",
+        error.Syntax => "invalid TOML",
+        error.DuplicateKey => "a key given twice",
+        error.TooDeep => "nested over 32 deep",
+        error.InvalidModel => "a field missing or of the wrong type",
+        error.InvalidWeights => "a [[weights]] URL that isn't a Hugging Face repository",
+        error.FileNotFound => "no such file or directory",
+        error.AccessDenied, error.PermissionDenied => "permission denied",
+        error.OutOfMemory => "out of memory",
+        else => @errorName(err),
+    };
+}
+
+/// What reading one repository found.
+const Found = struct {
+    repo: script.Repo,
+    entries: []script.Entry,
+    /// Files left out for names unsafe in a shell or on disk.
+    skipped: usize,
+};
+
+const RepoError = error{
+    NotFound,
+    Gated,
+    Forbidden,
+    HttpStatus,
+    Unreachable,
+    TooLarge,
+    InvalidListing,
+    TooManyFiles,
+    SizeMismatch,
+    RateLimited,
+    OutOfMemory,
+};
+
+/// Any error in everyday words: a repository's, or another failure's.
+fn anyMessage(err: anyerror) []const u8 {
+    inline for (@typeInfo(RepoError).error_set.error_names.?) |name| {
+        if (err == @field(anyerror, name)) return repoMessage(@field(RepoError, name));
+    }
+    return failureMessage(err);
+}
+
+fn repoMessage(err: RepoError) []const u8 {
+    return switch (err) {
+        error.NotFound => "not found, or private and not visible to your token",
+        error.Gated => "gated: accept its terms on huggingface.co, and put your token in ~/.cache/huggingface/token",
+        error.Forbidden => "your token can't read it; accept its terms on huggingface.co",
+        error.HttpStatus => "the Hub answered with an unexpected status",
+        error.Unreachable => "can't reach the Hub",
+        error.TooLarge => "the Hub's answer is larger than expected",
+        error.InvalidListing => "the Hub's listing is malformed",
+        error.TooManyFiles => "it has over 100,000 files",
+        error.SizeMismatch => "a small file's size differs from its listing",
+        error.RateLimited => "the Hub kept refusing for too many requests (HTTP 429)",
+        error.OutOfMemory => "out of memory",
+    };
+}
+
+const Hub = struct {
+    io: Io,
+    client: *std.http.Client,
+    endpoint: []const u8,
+    /// `Bearer TOKEN`, or null for no token.
+    authorization: ?[]const u8,
+    user_agent: []const u8,
+    /// Where to say the Hub is making us wait, if anywhere.
+    notice: ?Status = null,
+    /// Answers kept from earlier runs, if the cache folder could be opened.
+    cache: ?cache.Cache = null,
+
+    /// The most redirects followed for one request.
+    const max_redirects = 5;
+    /// How many times one request waits out a 429, and the longest wait:
+    /// the Hub's window is 5 minutes.
+    const max_waits = 10;
+    const max_wait_seconds = 300;
+
+    /// GETs `path` into `buf`, returning the body. Redirects are followed
+    /// here, the token sent only while the scheme, host, and port stay the
+    /// endpoint's: std.http.Client sends `headers.authorization` to any host
+    /// (https://codeberg.org/ziglang/zig/issues/37829), and never sends
+    /// `privileged_headers` at all (Zig 0.17.1).
+    fn get(h: Hub, arena: std.mem.Allocator, path: []const u8, buf: []u8) RepoError![]u8 {
+        const url = try std.fmt.allocPrint(arena, "{s}{s}", .{ h.endpoint, path });
+        if (h.cache) |c| if (c.get(h.io, url, buf)) |hit| return hit;
+        var uri = std.Uri.parse(url) catch return error.Unreachable;
+        const origin = try originOf(arena, uri);
+        var redirects: usize = 0;
+        var waits: usize = 0;
+        while (true) {
+            const send_token = h.authorization != null and std.mem.eql(u8, origin, try originOf(arena, uri));
+            var req = h.client.request(.GET, uri, .{
+                .redirect_behavior = .unhandled,
+                .headers = .{
+                    .user_agent = .{ .override = h.user_agent },
+                    .accept_encoding = .omit,
+                    .authorization = if (send_token) .{ .override = h.authorization.? } else .omit,
+                },
+            }) catch |err| return switch (err) {
+                error.OutOfMemory => error.OutOfMemory,
+                else => error.Unreachable,
+            };
+            defer req.deinit();
+            req.sendBodiless() catch return error.Unreachable;
+            var response = req.receiveHead(&.{}) catch return error.Unreachable;
+            const status = response.head.status;
+            if (status == .too_many_requests) {
+                if (waits == max_waits) return error.RateLimited;
+                waits += 1;
+                var seconds: u64 = 60;
+                var headers = response.head.iterateHeaders();
+                while (headers.next()) |header| if (std.ascii.eqlIgnoreCase(header.name, "retry-after")) {
+                    seconds = std.fmt.parseInt(u64, std.mem.trim(u8, header.value, " "), 10) catch 60;
+                };
+                seconds = std.math.clamp(seconds, 1, max_wait_seconds);
+                _ = response.reader(&.{}).discardRemaining() catch {};
+                if (h.notice) |n| n.show("rate-limited by the Hub; waiting {d} s", .{seconds});
+                h.io.sleep(.fromMilliseconds(@intCast(seconds * 1000)), .awake) catch return error.RateLimited;
+                continue;
+            }
+            if (status.class() == .redirect) {
+                if (redirects == max_redirects) return error.HttpStatus;
+                redirects += 1;
+                const location = response.head.location orelse return error.HttpStatus;
+                // Room for the location and the path it may merge with.
+                var aux = try arena.alloc(u8, location.len + url.len + 1024);
+                @memcpy(aux[0..location.len], location);
+                _ = response.reader(&.{}).discardRemaining() catch return error.Unreachable;
+                uri = uri.resolveInPlace(location.len, &aux) catch return error.HttpStatus;
+                continue;
+            }
+            if (status != .ok) {
+                _ = response.reader(&.{}).discardRemaining() catch {};
+                return switch (status) {
+                    .unauthorized => if (h.authorization == null) error.NotFound else error.Forbidden,
+                    .forbidden => error.Forbidden,
+                    .not_found => error.NotFound,
+                    else => error.HttpStatus,
+                };
+            }
+            var w: Io.Writer = .fixed(buf);
+            var transfer: [64]u8 = undefined;
+            _ = response.reader(&transfer).streamRemaining(&w) catch |err| return switch (err) {
+                error.WriteFailed => error.TooLarge,
+                error.ReadFailed => error.Unreachable,
+            };
+            if (h.cache) |c| c.put(h.io, url, w.buffered());
+            return w.buffered();
+        }
+    }
+
+    /// `scheme://host:port`, which decides where the token may go.
+    fn originOf(arena: std.mem.Allocator, uri: std.Uri) error{OutOfMemory}![]const u8 {
+        var out: Io.Writer.Allocating = .init(arena);
+        uri.writeToStream(&out.writer, .{ .scheme = true, .authority = true }) catch return error.OutOfMemory;
+        return out.written();
+    }
+};
+
+/// Lists one repository and builds its entries: the files its patterns
+/// select, and every file outside Git LFS, small files like the model card,
+/// license, and config, which this hashes itself.
+fn readRepo(h: Hub, arena: std.mem.Allocator, s: spec.Spec, listing_buf: []u8, status: Status) RepoError!Found {
+    const id = try std.fmt.allocPrint(arena, "{s}/{s}", .{ s.owner, s.name });
+    status.show("{s}: listing", .{id});
+    const body = try h.get(arena, try hub.listingPath(arena, s.owner, s.name, s.revision), listing_buf);
+    const rev = try hub.parseRevision(arena, body);
+    const gated = rev.gated != .open;
+    if (gated and h.authorization == null) return error.Gated;
+    var entries: std.ArrayList(script.Entry) = .empty;
+    var found: Found = .{ .repo = .{ .id = id, .sha = rev.sha, .files = 0, .bytes = 0, .gated = gated }, .entries = &.{}, .skipped = 0 };
+    for (rev.files) |f| {
+        if (f.sha256 != null and !spec.selects(s.patterns, f.path)) continue;
+        if (!script.isSafePath(f.path)) {
+            found.skipped += 1;
+            continue;
+        }
+        const remote = try hub.resolvePath(arena, s.owner, s.name, &rev.sha, f.path);
+        const sha256 = f.sha256 orelse sha: {
+            if (f.size > max_small_file) return error.TooLarge;
+            status.show("{s}: hashing {s}", .{ id, f.path });
+            const content = try h.get(arena, remote, try arena.alloc(u8, @intCast(f.size)));
+            if (content.len != f.size) return error.SizeMismatch;
+            var digest: [32]u8 = undefined;
+            std.crypto.hash.sha2.Sha256.hash(content, &digest, .{});
+            break :sha std.fmt.bytesToHex(digest, .lower);
+        };
+        try entries.append(arena, .{ .repo = id, .commit = rev.sha, .file = f.path, .size = f.size, .sha256 = sha256 });
+        found.repo.files += 1;
+        found.repo.bytes += f.size;
+    }
+    found.entries = entries.items;
+    return found;
+}
+
+/// A transient status line on stderr, when it's a terminal.
+const Status = struct {
+    w: *Io.Writer,
+    tty: bool,
+
+    fn show(s: Status, comptime fmt: []const u8, args: anytype) void {
+        if (!s.tty) return;
+        s.w.print("\r\x1b[K" ++ fmt, args) catch return;
+        s.w.flush() catch return;
+    }
+
+    fn clear(s: Status) void {
+        if (!s.tty) return;
+        s.w.writeAll("\r\x1b[K") catch return;
+    }
+};
+
+/// Lists each base's variants from its owner and the uploaders, sizing the
+/// MLX 4-bit ones; returns whether every base was read.
+fn listVariants(io: Io, gpa: std.mem.Allocator, arena: std.mem.Allocator, environ: *const std.process.Environ.Map, options: VariantsOptions, stderr: *Io.Writer) !bool {
+    const specs = try readSpecs(io, arena, options.list, options.repos, stderr) orelse return false;
+    for (specs) |s| if (s.patterns.len > 0 or !std.mem.eql(u8, s.revision, "main")) {
+        try stderr.print("model-hoarder: {s}/{s}: variants takes OWNER/NAME, without @REVISION or patterns\n", .{ s.owner, s.name });
+        return false;
+    };
+
+    const token = try readToken(io, arena, environ, options.token_file);
+    var client: std.http.Client = .{ .allocator = gpa, .io = io };
+    defer client.deinit();
+    try client.initDefaultProxies(arena, environ);
+    var h: Hub = .{
+        .io = io,
+        .client = &client,
+        .endpoint = options.endpoint,
+        .authorization = if (token) |t| try std.fmt.allocPrint(arena, "Bearer {s}", .{t}) else null,
+        .user_agent = "model-hoarder/" ++ build_options.version,
+    };
+
+    const status: Status = .{ .w = stderr, .tty = Io.File.stderr().isTty(io) catch false };
+    h.notice = status;
+    h.cache = openCache(io, arena, environ, options.max_age);
+    defer if (h.cache) |*c| c.close(io);
+    const list_buf = try gpa.alloc(u8, variants.max_list_bytes);
+    defer gpa.free(list_buf);
+    const listing_buf = try gpa.alloc(u8, hub.max_listing_bytes);
+    defer gpa.free(listing_buf);
+    var out: Io.Writer.Allocating = .init(arena);
+    try out.writer.writeAll(variants.header);
+    var failed: usize = 0;
+    for (specs, 1..) |s, i| {
+        const base = try std.fmt.allocPrint(arena, "{s}/{s}", .{ s.owner, s.name });
+        status.show("[{d}/{d}] {s}", .{ i, specs.len, base });
+        const found = baseVariants(h, arena, s, options.uploaders, list_buf, listing_buf, status) catch |err| {
+            status.clear();
+            try stderr.print("model-hoarder: {s}: {s}\n", .{ base, repoMessage(err) });
+            failed += 1;
+            continue;
+        };
+        status.show("{s}: reading its config", .{base});
+        const base_shape = baseShape(h, arena, s, list_buf);
+        status.clear();
+        var mlx4: usize = 0;
+        for (found) |v| mlx4 += @intFromBool(v.isMlx4());
+        try stderr.print("model-hoarder: {s}: {d} variants, {d} MLX 4-bit; ", .{ base, found.len, mlx4 });
+        if (base_shape) |sh| switch (sh) {
+            .dense => try stderr.print("dense\n", .{}),
+            .moe => |m| try stderr.print("{d} of {d} experts per token, {d:.0}% of weights\n", .{ m.per_token, m.experts, m.share * 100 }),
+        } else try stderr.print("shape unknown, from its config and parameter total\n", .{});
+        std.mem.sort(variants.Variant, found, {}, variants.lessThan);
+        try variants.writeRows(&out.writer, base, found, base_shape, options.ram);
+    }
+    try Io.File.stdout().writeStreamingAll(io, out.written());
+    return failed == 0;
+}
+
+/// A base's shape, from its parameter total and `config.json`, or null when
+/// either can't be had or they don't fit together.
+fn baseShape(h: Hub, arena: std.mem.Allocator, s: spec.Spec, buf: []u8) ?variants.shape.Shape {
+    const st = baseShapeAndTotal(h, arena, s, buf) catch return null;
+    return (st orelse return null).shape;
+}
+
+/// The GGUF quantization taken for a model held partly resident, which needs
+/// llama.cpp to read its experts from storage.
+const gguf_quant = "Q4_K_M";
+/// GGUF repositories tried for it, most downloaded first.
+const max_gguf_tries = 3;
+
+/// Looks up candidates' variants, once each, for `pick.select`: `fit` gives a
+/// candidate's variant in `rule`'s band.
+const Evaluator = struct {
+    h: Hub,
+    arena: std.mem.Allocator,
+    cands: []const pick.Candidate,
+    /// By candidate.
+    found: []?Variants,
+    list_buf: []u8,
+    listing_buf: []u8,
+    status: Status,
+    stderr: *Io.Writer,
+    /// The rule `fit` answers for.
+    rule: pick.Rule = .{ .hi = 0, .by = .popular, .count = 0 },
+    evaluated: usize = 0,
+    /// Lookups that failed; a pick missing them isn't written.
+    failed: usize = 0,
+
+    /// What a candidate's base has: its most downloaded whole MLX 4-bit
+    /// variant, and for a mixture-of-experts model, a GGUF Q4_K_M, with its
+    /// split between experts and the rest.
+    const Variants = struct {
+        mlx: ?pick.Choice = null,
+        gguf: ?struct { choice: pick.Choice, est: variants.shape.Estimate } = null,
+    };
+
+    fn fit(e: *Evaluator, i: usize) anyerror!?pick.Choice {
+        const v = try e.lookup(i) orelse return null;
+        const r = e.rule;
+        switch (r.hold) {
+            .whole => {
+                const m = v.mlx orelse return null;
+                return if (m.memory > r.lo and m.memory <= r.hi) m else null;
+            },
+            .resident => {
+                const g = v.gguf orelse return null;
+                // Only models too big to hold whole in the band, in either format.
+                if (v.mlx) |m| if (m.memory <= r.hi) return null;
+                if (g.choice.size <= r.hi) return null;
+                if (g.est.resident <= r.lo or g.est.resident > r.hi or g.est.per_token > pick.max_token_bytes) return null;
+                var c = g.choice;
+                c.memory = g.est.resident;
+                return c;
+            },
+        }
+    }
+
+    fn lookup(e: *Evaluator, i: usize) !?Variants {
+        if (e.found[i]) |v| return v;
+        e.evaluated += 1;
+        const v = e.find(i) catch |err| switch (err) {
+            error.OutOfMemory => return err,
+            else => {
+                e.status.clear();
+                const m = e.cands[i].model;
+                try e.stderr.print("model-hoarder: {s}/{s}: couldn't look up {s}: {s}\n", .{ m.lab, m.id, m.repos[0], anyMessage(err) });
+                e.failed += 1;
+                e.found[i] = .{};
+                return null;
+            },
+        };
+        e.found[i] = v;
+        return v;
+    }
+
+    fn find(e: *Evaluator, i: usize) !Variants {
+        const m = e.cands[i].model;
+        const repo = m.repos[0];
+        const slash = std.mem.indexOfScalar(u8, repo, '/').?;
+        const s: spec.Spec = .{ .owner = repo[0..slash], .name = repo[slash + 1 ..] };
+        e.status.show("[{d}] {s}/{s}: finding variants", .{ e.evaluated, m.lab, m.id });
+        const vs = try baseVariants(e.h, e.arena, s, &variants.default_uploaders, e.list_buf, e.listing_buf, e.status);
+        const st = try baseShapeAndTotal(e.h, e.arena, s, e.list_buf);
+        const least: u64 = if (st) |x| @intFromFloat(@as(f64, @floatFromInt(x.total)) * pick.min_bytes_per_param) else min_variant_bytes;
+        const sizing: Sizing = .{ .shape = if (st) |x| x.shape else null, .total = if (st) |x| x.total else null, .named = variants.shape.namedActive(m.id) orelse variants.shape.namedActive(s.name) };
+        var out: Variants = .{};
+
+        // The most downloaded whole MLX 4-bit variant; every whole one holds it.
+        var mlx_repos: std.ArrayList([]const u8) = .empty;
+        var best: ?variants.Variant = null;
+        for (vs) |v| if (v.isMlx4() and v.size.? >= least) {
+            try mlx_repos.append(e.arena, v.repo);
+            if (best == null or v.downloads > best.?.downloads) best = v;
+        };
+        if (best) |b| {
+            var c = mlxChoice(b, sizing);
+            c.equivalents = mlx_repos.items;
+            out.mlx = c;
+        }
+
+        // A GGUF Q4_K_M, for llama.cpp, which reads experts from storage as
+        // needed; any GGUF repository may hold it, as its archived files show.
+        const sh = (if (st) |x| x.shape else null) orelse return out;
+        if (sh != .moe) return out;
+        var ggufs: std.ArrayList(variants.Variant) = .empty;
+        var gguf_repos: std.ArrayList([]const u8) = .empty;
+        for (vs) |v| if (v.format == .gguf) {
+            try ggufs.append(e.arena, v);
+            try gguf_repos.append(e.arena, v.repo);
+        };
+        std.mem.sort(variants.Variant, ggufs.items, {}, moreDownloaded);
+        for (ggufs.items[0..@min(max_gguf_tries, ggufs.items.len)]) |g| {
+            const gs = std.mem.indexOfScalar(u8, g.repo, '/').?;
+            e.status.show("[{d}] {s}/{s}: sizing {s}", .{ e.evaluated, m.lab, m.id, g.repo });
+            const body = e.h.get(e.arena, try hub.listingPath(e.arena, g.repo[0..gs], g.repo[gs + 1 ..], "main"), e.listing_buf) catch |err| switch (err) {
+                error.NotFound, error.Forbidden => continue,
+                else => return err,
+            };
+            const rev = try hub.parseRevision(e.arena, body);
+            const q = try quantFiles(e.arena, rev.files) orelse continue;
+            if (q.size < least) continue;
+            const patterns = try e.arena.alloc([]const u8, 1);
+            patterns[0] = q.pattern;
+            out.gguf = .{
+                .choice = .{ .spec = .{ .owner = g.repo[0..gs], .name = g.repo[gs + 1 ..], .patterns = patterns }, .kind = .gguf_q4_k_m, .size = q.size, .memory = q.size, .active = sizing.active(q.size), .equivalents = gguf_repos.items },
+                .est = variants.shape.estimate(sh, q.size, q.size),
+            };
+            break;
+        }
+        return out;
+    }
+};
+
+/// The least size of a variant counted as a whole model when its base's
+/// parameter total is unknown, so a partial upload isn't taken for one.
+const min_variant_bytes = 1_000_000_000;
+
+fn moreDownloaded(_: void, a: variants.Variant, b: variants.Variant) bool {
+    if (a.downloads != b.downloads) return a.downloads > b.downloads;
+    return std.mem.order(u8, a.repo, b.repo) == .lt;
+}
+
+/// Whether `path` is a GGUF file of `gguf_quant`.
+fn isQuantFile(path: []const u8) bool {
+    return std.mem.endsWith(u8, path, ".gguf") and std.mem.indexOf(u8, std.fs.path.basenamePosix(path), gguf_quant) != null;
+}
+
+/// A GGUF repository's `gguf_quant` model: of its files of that quantization,
+/// grouped by name with any `-NNNNN-of-NNNNN` split suffix removed, the
+/// largest group, as a draft head (`MTP/`) or an old copy (`Old_Support/`)
+/// is smaller; a pattern for exactly its files, and their size.
+fn quantFiles(arena: std.mem.Allocator, files: []const hub.File) !?struct { pattern: []const u8, size: u64 } {
+    const Group = struct { key: []const u8, split: bool, size: u64 };
+    var groups: std.ArrayList(Group) = .empty;
+    for (files) |f| {
+        if (!isQuantFile(f.path)) continue;
+        const stem = f.path[0 .. f.path.len - ".gguf".len];
+        const split = splitSuffix(stem);
+        const key = stem[0 .. stem.len - split];
+        for (groups.items) |*g| {
+            if (g.split == (split > 0) and std.mem.eql(u8, g.key, key)) {
+                g.size +|= f.size;
+                break;
+            }
+        } else try groups.append(arena, .{ .key = key, .split = split > 0, .size = f.size });
+    }
+    if (groups.items.len == 0) return null;
+    var best = groups.items[0];
+    for (groups.items[1..]) |g| if (g.size > best.size) {
+        best = g;
+    };
+    return .{ .pattern = try std.fmt.allocPrint(arena, "{s}{s}.gguf", .{ best.key, if (best.split) "-*-of-*" else "" }), .size = best.size };
+}
+
+/// The length of a `-NNNNN-of-NNNNN` suffix ending `stem`, or 0.
+fn splitSuffix(stem: []const u8) usize {
+    const n = "-00001-of-00002".len;
+    if (stem.len < n) return 0;
+    const s = stem[stem.len - n ..];
+    for (s, "-00000-of-00000") |c, shape| {
+        if (shape == '0') {
+            if (!std.ascii.isDigit(c)) return 0;
+        } else if (c != shape) return 0;
+    }
+    return n;
+}
+
+/// An MLX 4-bit variant held whole in memory.
+fn mlxChoice(v: variants.Variant, sizing: Sizing) pick.Choice {
+    const size = v.size.?;
+    var s = sizing;
+    if (s.named == null) s.named = variants.shape.namedActive(v.repo);
+    const slash = std.mem.indexOfScalar(u8, v.repo, '/').?;
+    return .{ .spec = .{ .owner = v.repo[0..slash], .name = v.repo[slash + 1 ..] }, .size = size, .memory = size, .active = s.active(size) };
+}
+
+/// What sizes a model's variants: its base's shape and parameter total, and
+/// the active parameters its name, its base's, or its variant's states.
+const Sizing = struct {
+    shape: ?variants.shape.Shape,
+    total: ?u64,
+    named: ?u64,
+
+    /// The bytes a variant of `size` uses per token, for a mixture-of-experts
+    /// model: the name's active parameters at the variant's bytes per
+    /// parameter (a typical 4-bit one's if its base's total is unknown), else
+    /// the config's estimate; null for a dense model.
+    fn active(s: Sizing, size: u64) ?u64 {
+        if (s.named) |n| {
+            const t = s.total orelse return @intFromFloat(@as(f64, @floatFromInt(n)) * pick.peer_bytes_per_param);
+            if (t > 0)
+                return @intFromFloat(@as(f64, @floatFromInt(n)) * @as(f64, @floatFromInt(size)) / @as(f64, @floatFromInt(t)));
+        }
+        const sh = s.shape orelse return null;
+        if (sh == .dense) return null;
+        const est = variants.shape.estimate(sh, size, size);
+        return est.resident + est.per_token;
+    }
+};
+
+/// Runs `pick`, `add`, or `batch`: their jobs, then one script. `args`,
+/// the command as given, goes in the script's header for `pick`, and each of
+/// a batch's lines for `batch`.
+fn writeCommand(io: Io, gpa: std.mem.Allocator, arena: std.mem.Allocator, environ: *const std.process.Environ.Map, command: Command, args: []const []const u8, stderr: *Io.Writer) !bool {
+    switch (command) {
+        .add => |c| return runJobs(io, gpa, arena, environ, c.shared, &.{.{ .add = c.own }}, &.{}, stderr),
+        .pick => |c| return runJobs(io, gpa, arena, environ, c.shared, &.{.{ .pick = c.own }}, &.{try commandLine(arena, args)}, stderr),
+        .batch => |c| {
+            const b = try readBatch(io, arena, c.own, stderr) orelse return false;
+            const commands = try arena.alloc([]const u8, b.commands.len + 1);
+            commands[0] = try commandLine(arena, &.{ "batch", c.own });
+            for (commands[1..], b.commands) |*out, line| out.* = try commandLine(arena, &.{line});
+            return runJobs(io, gpa, arena, environ, c.shared, b.jobs, commands, stderr);
+        },
+        else => unreachable,
+    }
+}
+
+/// `args` joined by spaces, as a comment line can hold them: anything but
+/// printable ASCII becomes `?`.
+fn commandLine(arena: std.mem.Allocator, args: []const []const u8) ![]const u8 {
+    const line = try std.mem.join(arena, " ", args);
+    for (line) |*c| if (c.* < ' ' or c.* > '~') {
+        c.* = '?';
+    };
+    return line;
+}
+
+/// A repository a job wants in the script, with what the index shows of it
+/// and why it was picked.
+const Wanted = struct {
+    spec: spec.Spec,
+    /// Bytes on disk, as `pick` sized them, for the budget; 0 for `add`'s.
+    size: u64 = 0,
+    facts: script.Facts = @splat(null),
+    note: ?[]const u8 = null,
+};
+
+/// One line of a batch, or a `pick` or `add` command.
+const Job = union(enum) {
+    pick: PickOptions,
+    /// `REPO` arguments.
+    add: []const []const u8,
+};
+
+/// What `pick`, `add`, and `batch` share: where to ask, and how the
+/// script downloads.
+const Shared = struct {
+    endpoint: []const u8 = default_endpoint,
+    token_file: ?[]const u8 = null,
+    /// Seconds a cached answer not about a commit stays fresh.
+    max_age: i64 = default_max_age,
+    progress: script.Progress = .meter,
+    /// Transfers at once, per repository; 1 for a `curl` line per file.
+    parallel: u16 = 4,
+    /// The most the new picks may total, in bytes; none by default.
+    budget: ?u64 = null,
+    /// An archive's root, whose manifests say what's archived.
+    archive: ?[]const u8 = null,
+};
+
+/// The Hub and buffers a run shares.
+const Run = struct {
+    io: Io,
+    arena: std.mem.Allocator,
+    stderr: *Io.Writer,
+    h: Hub,
+    status: Status,
+    list_buf: []u8,
+    listing_buf: []u8,
+    /// Models picked by an earlier job, as `LAB/MODEL`.
+    picked: std.ArrayList([]const u8) = .empty,
+    /// The candidates `pick` lines share.
+    pool: ?Pool = null,
+    /// Repositories archived, or wanted by an earlier job.
+    archived: std.ArrayList(Held) = .empty,
+};
+
+/// Runs `jobs` in order, each counting earlier jobs' picks as archived, and
+/// writes one script of what they want to stdout; `commands`, the jobs as
+/// given, go in its header. Nothing is written if a job fails.
+fn runJobs(io: Io, gpa: std.mem.Allocator, arena: std.mem.Allocator, environ: *const std.process.Environ.Map, shared: Shared, jobs: []const Job, commands: []const []const u8, stderr: *Io.Writer) !bool {
+    const token = try readToken(io, arena, environ, shared.token_file);
+    var client: std.http.Client = .{ .allocator = gpa, .io = io };
+    defer client.deinit();
+    try client.initDefaultProxies(arena, environ);
+    const status: Status = .{ .w = stderr, .tty = Io.File.stderr().isTty(io) catch false };
+    var r: Run = .{
+        .io = io,
+        .arena = arena,
+        .stderr = stderr,
+        .h = .{
+            .io = io,
+            .client = &client,
+            .endpoint = shared.endpoint,
+            .authorization = if (token) |t| try std.fmt.allocPrint(arena, "Bearer {s}", .{t}) else null,
+            .user_agent = "model-hoarder/" ++ build_options.version,
+            .notice = status,
+            .cache = openCache(io, arena, environ, shared.max_age),
+        },
+        .status = status,
+        .list_buf = try gpa.alloc(u8, variants.max_list_bytes),
+        .listing_buf = try gpa.alloc(u8, hub.max_listing_bytes),
+    };
+    defer if (r.h.cache) |*c| c.close(io);
+    defer gpa.free(r.list_buf);
+    defer gpa.free(r.listing_buf);
+    if (shared.archive) |dir| try readArchive(&r, dir);
+
+    var wanted: std.ArrayList(Wanted) = .empty;
+    for (jobs) |job| {
+        const got = switch (job) {
+            .pick => |options| try pickJob(&r, options) orelse return false,
+            .add => |args| try addJob(&r, args) orelse return false,
+        };
+        for (got) |w| try r.archived.append(arena, .{
+            .repo = try std.fmt.allocPrint(arena, "{s}/{s}", .{ w.spec.owner, w.spec.name }),
+            .files = if (w.spec.patterns.len > 0) w.spec.patterns else null,
+        });
+        try wanted.appendSlice(arena, got);
+    }
+    if (shared.budget) |budget| {
+        var total: u64 = 0;
+        for (wanted.items) |w| total +|= w.size;
+        if (total > budget) {
+            try stderr.print("model-hoarder: {f} picked, over the {f} budget; nothing written\n", .{ script.gb(total), script.gb(budget) });
+            return false;
+        }
+    }
+    return writeScriptOf(&r, shared, wanted.items, commands);
+}
+
+/// The repositories under `dir` with a manifest, `OWNER/NAME.sha256`.
+fn readArchive(r: *Run, path: []const u8) !void {
+    var root = Io.Dir.cwd().openDir(r.io, path, .{ .iterate = true }) catch |err| {
+        try r.stderr.print("model-hoarder: can't read the archive {f}\n", .{Escaped{ .text = path }});
+        return err;
+    };
+    defer root.close(r.io);
+    var owners = root.iterate();
+    while (try owners.next(r.io)) |owner| {
+        if (owner.kind != .directory or !spec.isName(owner.name)) continue;
+        var dir = root.openDir(r.io, owner.name, .{ .iterate = true }) catch continue;
+        defer dir.close(r.io);
+        var it = dir.iterate();
+        while (try it.next(r.io)) |e| {
+            if (e.kind != .file or !std.mem.endsWith(u8, e.name, manifest_suffix)) continue;
+            const name = e.name[0 .. e.name.len - manifest_suffix.len];
+            if (!spec.isName(name)) continue;
+            if (r.archived.items.len == max_archived) return error.ArchiveTooLarge;
+            const repo = try std.fmt.allocPrint(r.arena, "{s}/{s}", .{ owner.name, name });
+            const text = dir.readFileAlloc(r.io, e.name, r.arena, .limited(max_manifest_bytes)) catch |err| {
+                try r.stderr.print("model-hoarder: can't read the manifest {s}{s}: {s}\n", .{ repo, manifest_suffix, failureMessage(err) });
+                return err;
+            };
+            try r.archived.append(r.arena, .{ .repo = repo, .files = try manifestFiles(r.arena, text, repo) });
+        }
+    }
+}
+
+const manifest_suffix = ".sha256";
+
+/// The most repositories an archive may hold.
+const max_archived = 100_000;
+/// The longest manifest read.
+const max_manifest_bytes = 64 << 20;
+
+/// A repository archived, or wanted by an earlier job.
+const Held = struct {
+    /// `OWNER/NAME`.
+    repo: []const u8,
+    /// Its files, as its manifest lists them, or the patterns an earlier
+    /// job wanted; null for all of it.
+    files: ?[]const []const u8,
+};
+
+/// The files a manifest lists, `SHA256  OWNER/NAME/PATH` a line, as paths in
+/// the repository; lines not of that form are skipped.
+fn manifestFiles(arena: std.mem.Allocator, text: []const u8, repo: []const u8) ![]const []const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    var lines = std.mem.tokenizeScalar(u8, text, '\n');
+    while (lines.next()) |line| {
+        const sep = std.mem.indexOf(u8, line, "  ") orelse continue;
+        const path = line[sep + 2 ..];
+        if (path.len <= repo.len + 1 or !std.mem.startsWith(u8, path, repo) or path[repo.len] != '/') continue;
+        try out.append(arena, path[repo.len + 1 ..]);
+    }
+    return out.items;
+}
+
+/// Whether `repo` is held with a `kind` variant: any of an MLX repository,
+/// or, of a GGUF one, a file of its quantization, as one repository holds
+/// many.
+fn isHeld(r: *const Run, repo: []const u8, kind: pick.Kind) bool {
+    for (r.archived.items) |a| {
+        if (!std.ascii.eqlIgnoreCase(a.repo, repo)) continue;
+        const files = a.files orelse return true;
+        switch (kind) {
+            .mlx_4bit => return true,
+            .gguf_q4_k_m => for (files) |f| if (isQuantFile(f)) return true,
+        }
+    }
+    return false;
+}
+
+/// `add`'s repositories, with the format and quantization their names say.
+fn addJob(r: *Run, args: []const []const u8) !?[]Wanted {
+    var out: std.ArrayList(Wanted) = .empty;
+    for (args) |text| {
+        const s = spec.parse(r.arena, text) catch |err| {
+            try r.stderr.print("model-hoarder: {f}: {s}\n", .{ Escaped{ .text = text }, specMessage(err) });
+            return null;
+        };
+        var facts: script.Facts = @splat(null);
+        const c = variants.classify(try std.fmt.allocPrint(r.arena, "{s}/{s}", .{ s.owner, s.name }), &.{});
+        facts[@backingInt(script.Fact.format)] = switch (c.format) {
+            .mlx => "MLX",
+            .gguf => "GGUF",
+            .weights => null,
+        };
+        facts[@backingInt(script.Fact.quant)] = quantName(c.quant);
+        try out.append(r.arena, .{ .spec = s, .facts = facts });
+    }
+    return out.items;
+}
+
+/// A quantization as the index shows it, `4-bit`; none when unknown.
+fn quantName(q: variants.Quant) ?[]const u8 {
+    return switch (q) {
+        .@"2bit" => "2-bit",
+        .@"3bit" => "3-bit",
+        .@"4bit" => "4-bit",
+        .@"5bit" => "5-bit",
+        .@"6bit" => "6-bit",
+        .@"8bit" => "8-bit",
+        .mxfp4 => "MXFP4",
+        .nvfp4 => "NVFP4",
+        .mxfp8 => "MXFP8",
+        .fp8 => "FP8",
+        .awq => "AWQ",
+        .gptq => "GPTQ",
+        else => null,
+    };
+}
+
+/// The candidates a run's `pick` lines share, from one models.dev folder:
+/// every general model, with its popularity, and the lookups of its variants.
+const Pool = struct {
+    models_dev: []const u8,
+    cands: []pick.Candidate,
+    eval: Evaluator,
+};
+
+/// The pool for `models_dev`, read once a run; null after reporting that
+/// some of its files couldn't be read, as their models would be missing.
+fn poolFor(r: *Run, models_dev: []const u8) !?*Pool {
+    if (r.pool) |*p| if (std.mem.eql(u8, p.models_dev, models_dev)) return p;
+    const arena = r.arena;
+    const found = try readCatalog(r.io, arena, .{ .models_dev = models_dev }, r.stderr);
+    if (found.failed > 0) {
+        try r.stderr.print("model-hoarder: couldn't read {d} of models.dev's files, so their models would be missing; nothing written\n", .{found.failed});
+        return null;
+    }
+    var models: std.ArrayList(catalog.Model) = .empty;
+    for (found.models) |m| if (m.repos.len > 0 and catalog.isGeneral(m)) try models.append(arena, m);
+    // Popularity: each model's repositories' recent downloads; and its
+    // base's parameter count, so a rule skips models too big for its band.
+    const cands = try arena.alloc(pick.Candidate, models.items.len);
+    var unread: usize = 0;
+    for (models.items, cands, 1..) |m, *c, i| {
+        r.status.show("[{d}/{d}] downloads of {s}/{s}", .{ i, models.items.len, m.lab, m.id });
+        c.* = .{ .model = m, .popularity = 0 };
+        for (m.repos, 0..) |repo, ri| {
+            const body = r.h.get(arena, try std.fmt.allocPrint(arena, "/api/models/{s}?expand%5B%5D=downloads&expand%5B%5D=safetensors", .{repo}), r.list_buf) catch {
+                unread += 1;
+                continue;
+            };
+            const info = hub.parseInfo(arena, body) orelse continue;
+            c.popularity +|= info.downloads orelse 0;
+            if (ri == 0) c.params = info.params;
+        }
+    }
+    r.status.clear();
+    if (unread > 0) try r.stderr.print("model-hoarder: couldn't read the downloads of {d} repositories; counted as none\n", .{unread});
+    const lookups = try arena.alloc(?Evaluator.Variants, cands.len);
+    @memset(lookups, null);
+    r.pool = .{ .models_dev = models_dev, .cands = cands, .eval = .{
+        .h = r.h,
+        .arena = arena,
+        .cands = cands,
+        .found = lookups,
+        .list_buf = r.list_buf,
+        .listing_buf = r.listing_buf,
+        .status = r.status,
+        .stderr = r.stderr,
+    } };
+    return &r.pool.?;
+}
+
+/// Applies a `pick` line's rule; the models it takes that aren't archived or
+/// picked by an earlier line are wanted, with their facts and why. Null after
+/// reporting a failed lookup.
+fn pickJob(r: *Run, options: PickOptions) !?[]Wanted {
+    const arena = r.arena;
+    const pool = try poolFor(r, options.models_dev) orelse return null;
+    const cands = pool.cands;
+    for (cands) |*c| c.eligible = inWindow(c.model.release_date, options.since, options.before) and !isExcluded(options.exclude, c.model);
+    const rule = options.rule;
+    pool.eval.rule = rule;
+    const peer_scores = try pick.peerScores(arena, cands, rule);
+    const picks = try pick.select(arena, cands, rule, peer_scores, &pool.eval, Evaluator.fit);
+    r.status.clear();
+    if (pool.eval.failed > 0) {
+        try r.stderr.print("model-hoarder: {d} lookups failed, so the picks would be missing models; nothing written\n", .{pool.eval.failed});
+        return null;
+    }
+
+    // Picks archived, as the same variant in any repository, or picked by an
+    // earlier line, fill the rule's places but aren't wanted again.
+    var out: std.ArrayList(Wanted) = .empty;
+    var total: u64 = 0;
+    var held: usize = 0;
+    for (picks) |p| {
+        const c = cands[p.candidate];
+        const id = try std.fmt.allocPrint(arena, "{s}/{s}", .{ c.model.lab, c.model.id });
+        const taken = for (r.picked.items) |m| {
+            if (std.mem.eql(u8, m, id)) break true;
+        } else for (p.choice.equivalents) |e| {
+            if (isHeld(r, e, p.choice.kind)) break true;
+        } else isHeld(r, try std.fmt.allocPrint(arena, "{s}/{s}", .{ p.choice.spec.owner, p.choice.spec.name }), p.choice.kind);
+        if (taken) {
+            held += 1;
+            continue;
+        }
+        try r.picked.append(arena, id);
+        total += p.choice.size;
+        var note: Io.Writer.Allocating = .init(arena);
+        const w = &note.writer;
+        try w.print("{f}, {s} #{d}{s}: {s}, needs {f}; {d} downloads", .{ Band{ .rule = rule }, @tagName(rule.by), p.rank, if (rule.labs == .top_labs) " of its lab" else "", id, script.gb(p.choice.memory), c.popularity });
+        if (p.score) |s| try w.print("; score {d:.2} among its size", .{s});
+        try out.append(arena, .{
+            .spec = p.choice.spec,
+            .size = p.choice.size,
+            .facts = try factsOf(arena, p.choice, c, rule, pick.scoreRank(peer_scores, p.candidate)),
+            .note = note.written(),
+        });
+    }
+    var eligible: usize = 0;
+    var scored: usize = 0;
+    for (cands, peer_scores) |c, s| {
+        eligible += @intFromBool(c.eligible);
+        scored += @intFromBool(c.eligible and s != null);
+    }
+    try r.stderr.print("model-hoarder: {f}, {s} {d}: {d} candidates, {d} scored among their size, {d} looked up so far; {d} taken, {d} of them already, {f} new\n", .{ Band{ .rule = rule }, @tagName(rule.by), rule.count, eligible, scored, pool.eval.evaluated, picks.len, held, script.gb(total) });
+    return out.items;
+}
+
+/// A size as options write it, in GB: `12.5GB`, `32GB`.
+const SizeLabel = struct {
+    bytes: u64,
+    pub fn format(s: SizeLabel, w: *Io.Writer) Io.Writer.Error!void {
+        try w.print("{d}GB", .{@as(f64, @floatFromInt(s.bytes)) / 1e9});
+    }
+};
+
+/// A rule's band, as `up to 12.0 GB`, `32.0 to 128.0 GB`, or `resident up to
+/// 12.0 GB`.
+const Band = struct {
+    rule: pick.Rule,
+    pub fn format(b: Band, w: *Io.Writer) Io.Writer.Error!void {
+        switch (b.rule.hold) {
+            .whole => {},
+            .resident => try w.writeAll("resident "),
+        }
+        if (b.rule.lo > 0) try w.print("{f} to {f}", .{ script.Gb{ .bytes = b.rule.lo, .bare = true }, script.gb(b.rule.hi) }) else try w.print("up to {f}", .{script.gb(b.rule.hi)});
+    }
+};
+
+fn isExcluded(exclude: []const []const u8, m: catalog.Model) bool {
+    for (exclude) |x| {
+        const slash = std.mem.indexOfScalar(u8, x, '/') orelse continue;
+        if (std.mem.eql(u8, x[0..slash], m.lab) and std.mem.eql(u8, x[slash + 1 ..], m.id)) return true;
+    }
+    return false;
+}
+
+/// What the archive's index shows of a pick; `rank`, its place by score
+/// among the peers of `band`, a rule's.
+fn factsOf(arena: std.mem.Allocator, choice: pick.Choice, c: pick.Candidate, band: pick.Rule, rank: ?usize) !script.Facts {
+    var f: script.Facts = @splat(null);
+    f[@backingInt(script.Fact.format)], f[@backingInt(script.Fact.quant)] = switch (choice.kind) {
+        .mlx_4bit => .{ "MLX", "4-bit" },
+        .gguf_q4_k_m => .{ "GGUF", gguf_quant },
+    };
+    if (choice.active) |a| f[@backingInt(script.Fact.active)] = try std.fmt.allocPrint(arena, "{f}", .{script.Gb{ .bytes = a, .bare = true }});
+    f[@backingInt(script.Fact.downloads)] = try std.fmt.allocPrint(arena, "{d}", .{c.popularity});
+    if (rank) |n| f[@backingInt(script.Fact.rank)] = try std.fmt.allocPrint(arena, "{f} #{d}", .{ SizeLabel{ .bytes = band.hi }, n });
+    for (script.benchmarks, 0..) |b, bi| {
+        var best: ?f64 = null;
+        for (c.model.benchmarks) |e| {
+            if (!std.ascii.eqlIgnoreCase(e.name, b.name)) continue;
+            if (b.version) |v| if (!std.mem.eql(u8, e.version orelse "", v)) continue;
+            const x = switch (e.score) {
+                .number => |x| x,
+                .text => continue,
+            };
+            if (std.math.isFinite(x) and (best == null or x > best.?)) best = x;
+        }
+        if (best) |x| f[script.fact_keys.len - script.benchmarks.len + bi] = try std.fmt.allocPrint(arena, "{d:.1}", .{x});
+    }
+    return f;
+}
+
+/// Lists each wanted repository at its commit and writes the script.
+fn writeScriptOf(r: *Run, shared: Shared, wanted: []const Wanted, commands: []const []const u8) !bool {
+    var repos: std.ArrayList(script.Repo) = .empty;
+    var entries: std.ArrayList(script.Entry) = .empty;
+    var failures: std.ArrayList([]const u8) = .empty;
+    var skipped: usize = 0;
+    for (wanted, 1..) |w, i| {
+        const s = w.spec;
+        r.status.show("[{d}/{d}] {s}/{s}", .{ i, wanted.len, s.owner, s.name });
+        const found = readRepo(r.h, r.arena, s, r.listing_buf, r.status) catch |err| {
+            r.status.clear();
+            const message = try std.fmt.allocPrint(r.arena, "{s}/{s}: {s}", .{ s.owner, s.name, repoMessage(err) });
+            try r.stderr.print("model-hoarder: {s}\n", .{message});
+            try failures.append(r.arena, message);
+            continue;
+        };
+        r.status.clear();
+        try r.stderr.print("model-hoarder: {s} at {s}: {d} files, {f}\n", .{ found.repo.id, found.repo.sha[0..12], found.repo.files, script.gb(found.repo.bytes) });
+        if (found.skipped > 0) {
+            try r.stderr.print("model-hoarder: {s}: left out {d} files whose names are unsafe in a shell\n", .{ found.repo.id, found.skipped });
+            skipped += found.skipped;
+        }
+        var repo = found.repo;
+        repo.facts = w.facts;
+        repo.note = w.note;
+        try repos.append(r.arena, repo);
+        try entries.appendSlice(r.arena, found.entries);
+    }
+
+    var out: Io.Writer.Allocating = .init(r.arena);
+    try script.write(&out.writer, .{
+        .endpoint = shared.endpoint,
+        .version = build_options.version,
+        .date = try today(r.io, r.arena),
+        .commands = commands,
+        .repos = repos.items,
+        .failures = failures.items,
+    }, entries.items, shared.progress, shared.parallel);
+    try Io.File.stdout().writeStreamingAll(r.io, out.written());
+    return failures.items.len == 0 and skipped == 0;
+}
+
+/// A base's parameter total, and its shape if its config fits the total;
+/// null if the Hub gives no total, or the base is missing or gated to the
+/// token. Failed requests pass up, so a failed lookup isn't taken for a
+/// model of unknown size or shape.
+fn baseShapeAndTotal(h: Hub, arena: std.mem.Allocator, s: spec.Spec, buf: []u8) RepoError!?struct { shape: ?variants.shape.Shape, total: u64 } {
+    const info = h.get(arena, try std.fmt.allocPrint(arena, "/api/models/{s}/{s}?expand%5B%5D=safetensors", .{ s.owner, s.name }), buf) catch |err| return switch (err) {
+        error.NotFound, error.Forbidden => null,
+        else => err,
+    };
+    const total = variants.shape.parseTotal(arena, info) orelse return null;
+    const config = h.get(arena, try std.fmt.allocPrint(arena, "/{s}/{s}/resolve/main/config.json", .{ s.owner, s.name }), buf) catch |err| return switch (err) {
+        error.NotFound, error.Forbidden => .{ .shape = null, .total = total },
+        else => err,
+    };
+    return .{ .shape = variants.shape.parse(arena, config, total), .total = total };
+}
+
+/// One base's variants: asks its owner, then each uploader not yet asked.
+fn baseVariants(h: Hub, arena: std.mem.Allocator, s: spec.Spec, uploaders: []const []const u8, list_buf: []u8, listing_buf: []u8, status: Status) RepoError![]variants.Variant {
+    var asked: std.ArrayList([]const u8) = .empty;
+    try asked.append(arena, s.owner);
+    for (uploaders) |u| {
+        for (asked.items) |a| {
+            if (std.ascii.eqlIgnoreCase(a, u)) break;
+        } else try asked.append(arena, u);
+    }
+    var all: std.ArrayList(variants.Variant) = .empty;
+    for (asked.items) |u| {
+        status.show("{s}/{s}: asking {s}", .{ s.owner, s.name, u });
+        const path = try std.fmt.allocPrint(arena, "/api/models?filter=base_model:quantized:{s}/{s}&author={s}&limit=1000&expand%5B%5D=downloads&expand%5B%5D=likes&expand%5B%5D=tags", .{ s.owner, s.name, u });
+        const body = try h.get(arena, path, list_buf);
+        try all.appendSlice(arena, variants.parseList(arena, body, u) catch |err| return switch (err) {
+            error.OutOfMemory => error.OutOfMemory,
+            error.InvalidList => error.InvalidListing,
+            error.TooMany => error.TooManyFiles,
+        });
+    }
+    for (all.items) |*v| if (v.isMlx4()) {
+        status.show("{s}/{s}: sizing {s}", .{ s.owner, s.name, v.repo });
+        const slash = std.mem.indexOfScalar(u8, v.repo, '/').?;
+        const body = try h.get(arena, try hub.listingPath(arena, v.repo[0..slash], v.repo[slash + 1 ..], "main"), listing_buf);
+        var total: u64 = 0;
+        for ((try hub.parseRevision(arena, body)).files) |f| total += f.size;
+        v.size = total;
+    };
+    return all.items;
+}
+
+/// `variants`' bases, from `--list` and the arguments, or null after
+/// reporting a malformed one.
+fn readSpecs(io: Io, arena: std.mem.Allocator, list: ?[]const u8, args: []const []const u8, stderr: *Io.Writer) !?[]spec.Spec {
+    var specs: std.ArrayList(spec.Spec) = .empty;
+    if (list) |path| {
+        const text = readList(io, arena, path) catch |err| {
+            try stderr.print("model-hoarder: can't read {f}\n", .{Escaped{ .text = path }});
+            return err;
+        };
+        var diag: spec.Diagnostic = .{};
+        const listed = spec.parseList(arena, text, &diag) catch |err| {
+            try stderr.print("model-hoarder: {f}, line {d}: {s}\n", .{ Escaped{ .text = path }, diag.line, specMessage(err) });
+            return error.InvalidList;
+        };
+        try specs.appendSlice(arena, listed);
+    }
+    for (args) |text| {
+        try specs.append(arena, spec.parse(arena, text) catch |err| {
+            try stderr.print("model-hoarder: {f}: {s}\n", .{ Escaped{ .text = text }, specMessage(err) });
+            return null;
+        });
+    }
+    return specs.items;
+}
+
+fn specMessage(err: spec.ListError) []const u8 {
+    return switch (err) {
+        error.TooLong => "longer than 512 characters",
+        error.MissingSlash => "not OWNER/NAME",
+        error.InvalidOwner => "the owner isn't a Hugging Face name",
+        error.InvalidName => "the name isn't a Hugging Face name",
+        error.InvalidRevision => "the revision isn't a branch, tag, or commit name",
+        error.EmptyPattern => "an empty pattern",
+        error.InvalidPattern => "a pattern with a control character or non-ASCII byte",
+        error.TooManyPatterns => "more than 32 patterns",
+        error.TooManySpecs => "more than 1000 repositories",
+        error.TooLarge => "over 1 MiB",
+        error.OutOfMemory => "out of memory",
+    };
+}
+
+fn readList(io: Io, arena: std.mem.Allocator, path: []const u8) ![]u8 {
+    if (std.mem.eql(u8, path, "-")) {
+        var buf: [4096]u8 = undefined;
+        var r = Io.File.stdin().readerStreaming(io, &buf);
+        return r.interface.allocRemaining(arena, .limited(spec.max_list_bytes)) catch |err| switch (err) {
+            error.StreamTooLong => error.ListTooLarge,
+            else => err,
+        };
+    }
+    return Io.Dir.cwd().readFileAlloc(io, path, arena, .limited(spec.max_list_bytes)) catch |err| switch (err) {
+        error.FileNotFound => error.ListNotFound,
+        error.StreamTooLong => error.ListTooLarge,
+        else => err,
+    };
+}
+
+/// The token from `--token-file`, else `$HF_HOME/token`, else
+/// `~/.cache/huggingface/token`, as Hugging Face's own tools keep it; none
+/// if the default file is absent. A file others can read is refused.
+fn readToken(io: Io, arena: std.mem.Allocator, environ: *const std.process.Environ.Map, explicit: ?[]const u8) !?[]const u8 {
+    const path = explicit orelse if (environ.get("HF_HOME")) |home|
+        try std.fs.path.join(arena, &.{ home, "token" })
+    else
+        try std.fs.path.join(arena, &.{ environ.get("HOME") orelse return error.NoHome, ".cache", "huggingface", "token" });
+    const file = Io.Dir.cwd().openFile(io, path, .{}) catch |err| switch (err) {
+        error.FileNotFound => return if (explicit == null) null else error.TokenNotFound,
+        else => return err,
+    };
+    defer file.close(io);
+    if (@TypeOf(Io.File.Permissions.default_file).has_executable_bit) {
+        if ((try file.stat(io)).permissions.toMode() & 0o077 != 0) return error.TokenReadableByOthers;
+    }
+    var buf: [256]u8 = undefined;
+    var r = file.reader(io, &buf);
+    const text = r.interface.allocRemaining(arena, .limited(256)) catch return error.InvalidToken;
+    const token = std.mem.trim(u8, text, " \t\r\n");
+    if (token.len == 0) return error.InvalidToken;
+    for (token) |c| if (!std.ascii.isAlphanumeric(c) and c != '_' and c != '-') return error.InvalidToken;
+    return token;
+}
+
+/// Today's date, UTC, as `YYYY-MM-DD`.
+fn today(io: Io, arena: std.mem.Allocator) ![]const u8 {
+    const secs: u64 = @intCast(@max(0, Io.Clock.real.now(io).toSeconds()));
+    const day = (std.time.epoch.EpochSeconds{ .secs = secs }).getEpochDay();
+    const year_day = day.calculateYearDay();
+    const month_day = year_day.calculateMonthDay();
+    return std.fmt.allocPrint(arena, "{d:0>4}-{d:0>2}-{d:0>2}", .{ year_day.year, month_day.month.numeric(), @as(u8, month_day.day_index) + 1 });
+}
+
+test "parses arguments" {
+    const t = std.testing;
+    var arena_state: std.heap.ArenaAllocator = .init(t.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var culprit: ?[]const u8 = null;
+    const parse = struct {
+        fn f(a: std.mem.Allocator, args: []const []const u8, c: *?[]const u8) ParseError!Command {
+            return parseArgs(a, args, c);
+        }
+    }.f;
+    try t.expectEqual(Command.help, try parse(arena, &.{ "model-hoarder", "--help" }, &culprit));
+    try t.expectEqual(Command.help, try parse(arena, &.{ "model-hoarder", "add", "--help" }, &culprit));
+    try t.expectEqual(Command.version, try parse(arena, &.{ "model-hoarder", "--version" }, &culprit));
+    try t.expectError(error.MissingCommand, parse(arena, &.{"model-hoarder"}, &culprit));
+    try t.expectError(error.UnknownCommand, parse(arena, &.{ "model-hoarder", "get" }, &culprit));
+    try t.expectError(error.NoRepos, parse(arena, &.{ "model-hoarder", "add" }, &culprit));
+    try t.expectError(error.MissingValue, parse(arena, &.{ "model-hoarder", "add", "--progress" }, &culprit));
+    try t.expectError(error.InvalidProgress, parse(arena, &.{ "model-hoarder", "add", "--progress", "dots", "a/b" }, &culprit));
+    try t.expectEqualStrings("dots", culprit.?);
+    try t.expectError(error.RepeatedOption, parse(arena, &.{ "model-hoarder", "add", "--parallel", "2", "--parallel", "3", "a/b" }, &culprit));
+    try t.expectError(error.UnknownOption, parse(arena, &.{ "model-hoarder", "add", "--list", "x" }, &culprit));
+    try t.expectError(error.UnknownOption, parse(arena, &.{ "model-hoarder", "add", "--archive", "x", "a/b" }, &culprit));
+    try t.expectError(error.InvalidEndpoint, parse(arena, &.{ "model-hoarder", "add", "--endpoint", "https://h/x", "a/b" }, &culprit));
+    try t.expectError(error.InvalidExclude, parse(arena, &.{ "model-hoarder", "pick", "--exclude", "nolab" }, &culprit));
+    for ([_][]const u8{ "0", "x", "101", "" }) |bad| try t.expectError(error.InvalidRules, parse(arena, &.{ "model-hoarder", "pick", "--memory", "12.5GB", "--popular", bad }, &culprit));
+    for ([_][]const []const u8{
+        &.{ "--popular", "3" },
+        &.{ "--memory", "32GB..12.5GB", "--popular", "3" },
+        &.{ "--memory", "x", "--popular", "3" },
+        &.{ "--memory", "12.5", "--popular", "3" },
+        &.{ "--memory", "12.5PB", "--popular", "3" },
+        &.{ "--memory", "12.5GB", "--resident", "12.5GB", "--popular", "3" },
+    }) |args| try t.expectError(error.InvalidBand, parse(arena, try std.mem.concat(arena, []const u8, &.{ &.{ "model-hoarder", "pick" }, args }), &culprit));
+    try t.expectError(error.InvalidRanking, parse(arena, &.{ "model-hoarder", "pick", "--memory", "12.5GB" }, &culprit));
+    try t.expectError(error.InvalidRanking, parse(arena, &.{ "model-hoarder", "pick", "--memory", "12.5GB", "--popular", "3", "--best", "3" }, &culprit));
+    try t.expectError(error.InvalidLabs, parse(arena, &.{ "model-hoarder", "pick", "--memory", "12.5GB", "--popular", "3", "--one-per-lab", "--top-labs", "2" }, &culprit));
+    try t.expectError(error.NoBatch, parse(arena, &.{ "model-hoarder", "batch" }, &culprit));
+    try t.expectError(error.ExtraArgument, parse(arena, &.{ "model-hoarder", "batch", "a", "b" }, &culprit));
+
+    const o = (try parse(arena, &.{ "model-hoarder", "add", "a/b", "--progress", "quiet", "c/d:*.gguf", "--endpoint", "http://127.0.0.1:8080" }, &culprit)).add;
+    try t.expectEqual(script.Progress.quiet, o.shared.progress);
+    try t.expectEqualStrings("http://127.0.0.1:8080", o.shared.endpoint);
+    try t.expectEqual(@as(usize, 2), o.own.len);
+    try t.expectEqualStrings("c/d:*.gguf", o.own[1]);
+
+    const p = (try parse(arena, &.{ "model-hoarder", "pick", "--resident", "12.5GB..32GB", "--best", "5", "--top-labs", "20", "--exclude", "a/b", "--archive", "dir", "--exclude", "c/d", "--budget", "1.5TB" }, &culprit)).pick;
+    try t.expectEqual(pick.Rule{ .lo = 12_500_000_000, .hi = 32_000_000_000, .hold = .resident, .by = .best, .count = 5, .labs = .{ .top_labs = 20 } }, p.own.rule);
+    try t.expectEqual(@as(usize, 2), p.own.exclude.len);
+    try t.expectEqualStrings("dir", p.shared.archive.?);
+    try t.expectEqual(@as(?u64, 1_500_000_000_000), p.shared.budget);
+    // A batch's lines leave the shared options to the batch command.
+    try t.expectError(error.BatchOption, parseJob(arena, &.{ "pick", "--memory", "12.5GB", "--popular", "3", "--archive", "dir" }, &culprit));
+    try t.expectError(error.BatchOption, parseJob(arena, &.{ "add", "--progress", "quiet", "a/b" }, &culprit));
+    try t.expectError(error.NotInBatch, parseJob(arena, &.{ "set", "--memory", "12.5GB" }, &culprit));
+    try t.expectEqual(@as(usize, 1), (try parseJob(arena, &.{ "add", "a/b@main" }, &culprit)).add.len);
+    try t.expectEqual(pick.Labs.one_per_lab, (try parseJob(arena, &.{ "pick", "--memory", "32GB", "--popular", "3", "--one-per-lab" }, &culprit)).pick.rule.labs);
+}
+
+test "checks endpoints" {
+    const t = std.testing;
+    for ([_][]const u8{ "https://huggingface.co", "https://hf-mirror.com", "http://127.0.0.1:8080", "http://localhost:1" }) |good| try t.expect(isEndpoint(good));
+    for ([_][]const u8{ "", "huggingface.co", "https://", "https://h/", "https://h:x", "https://h:70000", "https://a b", "ftp://h", "https://h'" }) |bad| try t.expect(!isEndpoint(bad));
+}
+
+test "a GGUF's quantization is its largest group of files" {
+    const t = std.testing;
+    var arena_state: std.heap.ArenaAllocator = .init(t.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const f = struct {
+        fn f(path: []const u8, size: u64) hub.File {
+            return .{ .path = path, .size = size, .sha256 = null };
+        }
+    }.f;
+    // A split model beside a draft head, an old copy, another quantization, and a layout.
+    const split = try quantFiles(arena, &.{
+        f("M-Q4_K_M/M-Q4_K_M-00001-of-00002.gguf", 50),
+        f("M-Q4_K_M/M-Q4_K_M-00002-of-00002.gguf", 40),
+        f("MTP/mtp-M-Q4_K_M.gguf", 5),
+        f("Old_Support/M-Q4_K_M.gguf_file", 90),
+        f("M-Q8_0.gguf", 200),
+        f("layouts/M-Q4_K_M.layout.json", 1),
+    });
+    try t.expectEqualStrings("M-Q4_K_M/M-Q4_K_M-*-of-*.gguf", split.?.pattern);
+    try t.expectEqual(@as(u64, 90), split.?.size);
+    const one = try quantFiles(arena, &.{ f("M-Q4_K_M.gguf", 10), f("M-UD-Q4_K_M.gguf", 9) });
+    try t.expectEqualStrings("M-Q4_K_M.gguf", one.?.pattern);
+    try t.expectEqual(@as(?@TypeOf(one.?), null), try quantFiles(arena, &.{f("M-Q8_0.gguf", 1)}));
+}
+
+test "an archived GGUF repository holds a quantization only if its manifest has it" {
+    const t = std.testing;
+    var arena_state: std.heap.ArenaAllocator = .init(t.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const hash = "8111d5afb0715dbf5a31396d31432cb56370ba23f6650a035ea0fc8a20b4e500";
+    const q8 = try manifestFiles(arena, hash ++ "  u/m-GGUF/M-Q8_0.gguf\n" ++ hash ++ "  u/m-GGUF/README.md\nnot a line\n", "u/m-GGUF");
+    try t.expectEqual(@as(usize, 2), q8.len);
+    try t.expectEqualStrings("M-Q8_0.gguf", q8[0]);
+    const q4 = try manifestFiles(arena, hash ++ "  u/q-GGUF/d/M-Q4_K_M.gguf\n", "u/q-GGUF");
+    var r: Run = undefined;
+    r.archived = .empty;
+    try r.archived.append(arena, .{ .repo = "u/m-GGUF", .files = q8 });
+    try r.archived.append(arena, .{ .repo = "u/q-GGUF", .files = q4 });
+    try r.archived.append(arena, .{ .repo = "u/whole", .files = null });
+    try r.archived.append(arena, .{ .repo = "mlx/m-4bit", .files = &.{} });
+    try t.expect(!isHeld(&r, "u/m-GGUF", .gguf_q4_k_m));
+    try t.expect(isHeld(&r, "U/Q-gguf", .gguf_q4_k_m));
+    try t.expect(isHeld(&r, "u/whole", .gguf_q4_k_m));
+    try t.expect(isHeld(&r, "mlx/m-4bit", .mlx_4bit));
+    try t.expect(!isHeld(&r, "mlx/other", .mlx_4bit));
+}
+
+test "resident takes only models too big to hold whole, in either format" {
+    const t = std.testing;
+    const gb = 1_000_000_000;
+    var found = [_]?Evaluator.Variants{.{}};
+    var e: Evaluator = .{
+        .h = undefined,
+        .arena = t.allocator,
+        .cands = &.{},
+        .found = &found,
+        .list_buf = &.{},
+        .listing_buf = &.{},
+        .status = undefined,
+        .stderr = undefined,
+        .rule = .{ .hi = 12 * gb, .hold = .resident, .by = .popular, .count = 1 },
+    };
+    const est: variants.shape.Estimate = .{ .resident = 4 * gb, .per_token = 100_000_000, .fit = undefined };
+    const gguf: pick.Choice = .{ .spec = .{ .owner = "u", .name = "m-GGUF" }, .kind = .gguf_q4_k_m, .size = 10 * gb, .memory = 10 * gb };
+    // A GGUF of 10 GB, with no MLX variant, fits whole in 12 GB.
+    found[0] = .{ .gguf = .{ .choice = gguf, .est = est } };
+    try t.expectEqual(@as(?pick.Choice, null), try e.fit(0));
+    // At 20 GB it doesn't, so its 4 GB resident part is taken.
+    var big = gguf;
+    big.size = 20 * gb;
+    found[0] = .{ .gguf = .{ .choice = big, .est = est } };
+    try t.expectEqual(@as(u64, 4 * gb), (try e.fit(0)).?.memory);
+    // Unless an MLX variant fits whole.
+    found[0].?.mlx = .{ .spec = .{ .owner = "mlx", .name = "m-4bit" }, .size = 11 * gb, .memory = 11 * gb };
+    try t.expectEqual(@as(?pick.Choice, null), try e.fit(0));
+}
+
+fn fuzzManifest(_: void, smith: *std.testing.Smith) anyerror!void {
+    var buf: [4096]u8 = undefined;
+    const len = smith.slice(&buf);
+    var arena_state: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena_state.deinit();
+    const files = try manifestFiles(arena_state.allocator(), buf[0..len], "o/n");
+    // Every file is a non-empty path within one line.
+    for (files) |f| try std.testing.expect(f.len > 0 and std.mem.indexOfScalar(u8, f, '\n') == null);
+}
+
+test "fuzz: arbitrary manifests" {
+    try std.testing.fuzz({}, fuzzManifest, .{ .corpus = &.{ "h  o/n/a.gguf\nh  o/n/\nh  o/nx/b\n", "  o/n/", "h o/n/a" } });
+}
+
+test "sizes as options write them" {
+    var buf: [32]u8 = undefined;
+    for ([_]struct { u64, []const u8 }{ .{ 12_500_000_000, "12.5GB" }, .{ 32_000_000_000, "32GB" }, .{ 512_000_000_000, "512GB" } }) |c|
+        try std.testing.expectEqualStrings(c[1], try std.fmt.bufPrint(&buf, "{f}", .{SizeLabel{ .bytes = c[0] }}));
+}

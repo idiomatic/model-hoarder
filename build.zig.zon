@@ -1,0 +1,14 @@
+.{
+    .name = .model_hoarder,
+    // The one place the version lives; the build passes it to the code.
+    .version = "0.0.0",
+    .fingerprint = 0x303fd366d51389ad, // Changing this has security and trust implications.
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "LICENSE",
+    },
+}

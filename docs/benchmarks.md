@@ -1,0 +1,43 @@
+# Benchmarks
+
+The benchmarks model-hoarder reads, shows, or watches: what each measures, its versions, and how many models models.dev reports it for. Maintained: update it when the models.dev submodule is refreshed, when the index's columns change, or when a benchmark comes into view.[^user-catalog]
+
+## Coverage
+
+* **Counted:** open-weight models in [vendor/models.dev](../vendor/models.dev) with an entry, by name (ignoring case) and version, at submodule commit `8290d399` (December 22, 2026); `model-hoarder benchmarks` lists every entry.[^user-catalog]
+* **Recount:** `model-hoarder benchmarks | awk -F'\t' 'NR>1{m[tolower($3)"\t"$4"\t"$1"/"$2]=1} END{for(k in m){split(k,a,"\t"); c[a[1]"\t"a[2]]++} for(b in c) print c[b]"\t"b}' | sort -rn`.[^memory]
+
+## Catalog
+
+| Benchmark | Version | Models | Measures | Source | Used |
+|---|---|--:|---|---|---|
+| GPQA Diamond | | 98 | Graduate-level science multiple choice, 198 questions | [paper](https://arxiv.org/abs/2311.12022) | index column; opencode.ai |
+| SWE-bench Verified | | 40 | Resolving real GitHub issues in Python repositories; 500 human-checked tasks | [swebench.com](https://www.swebench.com) | index column |
+| DeepSWE | 1.1 | 40 | Long-horizon coding agents on 113 original tasks in 91 repositories and 5 languages, run on mini-swe-agent | [deepswe.datacurve.ai](https://deepswe.datacurve.ai) | opencode.ai; the notes |
+| DeepSWE | none | 9 | As 1.1, version unstated | | |
+| Terminal-Bench | 2.1 | 32 | Agents completing tasks in a terminal | [tbench.ai](https://www.tbench.ai) | index column; opencode.ai |
+| Terminal-Bench | 4.0 | 24 | As 2.1, later task set | | |
+| Terminal-Bench | 4.1 | 23 | As 2.1, later task set | | the notes, as v4 |
+| Terminal-Bench | 2.0 | 4 | As 2.1, earlier task set | | |
+| SWE-bench Pro | none | 29 | Harder, longer software-engineering tasks than SWE-bench | | opencode.ai |
+| SWE-bench Pro | 2, 1 | 7, 4 | | | |
+| Humanity's Last Exam | | 28 | Expert-written questions across many fields | [lastexam.ai](https://lastexam.ai) | index column, as HLE; opencode.ai |
+| BrowseComp | | 15 | Agents finding hard-to-find facts by browsing the web | [OpenAI](https://openai.com/index/browsecomp/) | opencode.ai |
+| Agents' Last Exam | | 12 | Unknown | | the notes, as ALE-cli |
+| ProgramBench | | 7 | Unknown | | the notes |
+| GDPval-AA | 2, v2, 2.1, none | 4, 1, 2, 3 | Artificial Analysis's run of GDPval: economically valuable work tasks | [Artificial Analysis](https://artificialanalysis.ai) | the notes, as v2.1 |
+| FrontierFinance | | 0 | Unknown | | the notes |
+| StepCodeBench | | 0 | Unknown | | the notes |
+| DRACO | | 0 | Unknown | | the notes |
+
+* **Used:** "index column" is a column of the archive's index ([download-script.md](download-script.md#index)); "opencode.ai" is its benchmark picker's six, which the user observed on December 22, 2026, presumably from models.dev; "the notes" is the user's list of benchmarks to evaluate models by: DeepSWE v1.1, ProgramBench, Agents' Last Exam (ALE-cli), FrontierFinance, StepCodeBench, Terminal-Bench v4, GDPval-AA v2.1, and DRACO, from their notes of December 2026 ([notes-2026-12.md](notes-2026-12.md)).[^user-catalog]
+* **Measures:** from each benchmark's own page where linked, as an agent recalls them; "Unknown" where no source was at hand.[^memory]
+* **Unlisted:** models.dev has about 100 other benchmarks, each reported for fewer models, such as SciCode (16), NL2Repo (14), and SWE-bench Multilingual (12).
+
+## Findings
+
+* **Versions written differently:** GDPval-AA appears as `2` and `v2`, which `pick`'s scores count as different benchmarks; a version's leading `v` could be dropped when grouping, or corrected upstream.[^memory]
+* **Index columns and opencode.ai's:** the index shows SWE-bench Verified, which opencode.ai's picker doesn't; opencode.ai shows DeepSWE 1.1 (40 models), SWE-bench Pro (29), and BrowseComp (15), which the index doesn't. Whether to follow opencode.ai's six is open.[^user-catalog]
+
+[^user-catalog]: The user's request, December 22, 2026, to maintain a benchmark catalog, with opencode.ai's picker as an example; the layout and counts are an agent's.
+[^memory]: Suggested by an agent, with no source.

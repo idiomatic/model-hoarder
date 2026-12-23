@@ -1,0 +1,3 @@
+# A voice chat model, taking speech in; models.dev gives it no type, so it read
+# as a general chat model, and batch 2's plan picked it as one.
+type = "speech"

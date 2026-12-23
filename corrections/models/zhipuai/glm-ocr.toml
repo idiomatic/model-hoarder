@@ -1,0 +1,3 @@
+# An OCR model, for reading documents and images, not a general text model.
+# models.dev gives it no type, so it read as a general chat model.
+type = "extraction"

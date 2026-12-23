@@ -1,0 +1,7 @@
+# Batch 0: four models chosen by hand from the user's notes before batch 1,
+# pinned at their commits as of December 22, 2026; formerly archive.sh.
+# 87 files, 197.3 GB.
+add mlx-community/gemma-4-31b-it-4bit@696d436c404745a59f30e4939a658162b0a9e57f
+add mlx-community/Qwen3.6-35B-A3B-8bit@e06a74e6236a60c8367e1a3214e83d8b61b637b0
+add mlx-community/Qwen3.8-27B-8bit@1159008f24a3f97d7afd366fcfee9a79f3bd2b94
+add mlx-community/Qwen3.8-Flash-Next-4bit@07b5dc6c54600a359b87f1e53e7adf6351c72a2c

@@ -1,0 +1,4 @@
+# PaddleOCR-VL is an OCR model: models.dev gives it no type, so it read as a
+# general chat model. Its Hugging Face task is image-text-to-text, which misses
+# this too.
+type = "extraction"

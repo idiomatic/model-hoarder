@@ -1,0 +1,19 @@
+# Build output and Zig's fetched packages
+.zig-cache/
+zig-out/
+zig-pkg/
+
+# Local resources and scratch output, never committed
+/local/
+/var/
+
+# Agentic conventions
+.coordination/
+*.egress/
+
+# Secrets, should one be put here again
+.huggingface.token
+
+# Editors and the system
+*~
+.DS_Store

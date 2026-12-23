@@ -1,0 +1,5 @@
+[submodule "vendor/models.dev"]
+	path = vendor/models.dev
+	url = https://github.com/anomalyco/models.dev
+	branch = dev
+	shallow = true
