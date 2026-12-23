@@ -53,7 +53,6 @@ Deprioritized: planned, but not pursued until scores come to matter more than po
 * **Cells:** batch 1 takes one variant per model: MLX 4-bit, or GGUF Q4_K_M for a resident band; more per model, and originals, are for later batches.
 * **Variant sources:** for batch 1, the most downloaded of the same variant wins, as `pick` does.
 * **Between runs:** additions settled by `--archive` ([docs/selection.md](docs/selection.md)); whether a run reports models dropped or updated since the last, and whether dropped files are kept, is open.
-* **Overlapping bands:** a model taken in one band also fills its place, and its lab's, in a later line whose band it fits, as Qwen3.6-35B-A3B, taken partly resident up to 12.5 GB, kept Qwen3.5-27B out up to 32 GB in batch 2; whether it should count only where taken, or where its variant is shared, is open, and today's behavior stays until decided.[^user-overlap]
 * **Normalizing scores:** batch 1 uses mean percentiles within matching models.dev entries (see [docs/selection.md](docs/selection.md)); combining independent evaluators, and models with no entries, are for later batches.
 * **Quantized scores:** whether and how to weigh a variant's quality loss, given no common source for it.
 * **Scraping:** how to keep the OpenRouter and Ollama scrapers working as their pages change, and what a run does when one fails.
@@ -107,5 +106,4 @@ From the security audit of December 22, 2026, at `bccfaed`, by trust boundary; n
 [^user-back-burner]: The user's decision, December 22, 2026, to put Artificial Analysis and self-testing on the back burner, and to document the plan; its details are an agent's proposals from that day, after a look at DeepSWE and Artificial Analysis's API that the user prompted.
 [^user-name]: The user's choice, December 22, 2026, of model-hoarder over model-archive and an agent's other proposals (hoarder, llm-hoarder, stockpile, larder).
 [^user-lists]: The user's request, December 22, 2026, to simplify or eliminate list files, and choice of batch files of command lines.
-[^user-overlap]: Left open by the user, December 22, 2026, when asked.
 [^memory]: Suggested by an agent, with no source.

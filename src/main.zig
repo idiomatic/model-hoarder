@@ -1325,7 +1325,7 @@ const Run = struct {
     listing_buf: []u8,
     /// Where small files are hashed, `max_small_file` bytes.
     small_buf: []u8,
-    /// Models picked by an earlier job, as `LAB/MODEL`.
+    /// Repositories picked by an earlier job, as `OWNER/NAME`.
     picked: std.ArrayList([]const u8) = .empty,
     /// The candidates `pick` lines share.
     pool: ?Pool = null,
@@ -1463,6 +1463,20 @@ fn manifestFiles(arena: std.mem.Allocator, text: []const u8, repo: []const u8) !
 /// Whether `repo` is held with a `kind` variant: any of an MLX repository,
 /// or, of a GGUF one, a file of its quantization, as one repository holds
 /// many.
+/// Whether `choice`'s variant, in `chosen`, its repository, or in any of its
+/// equivalents, is archived or picked by an earlier line; another variant of
+/// the same model doesn't count, so lines are independent but for repeats.
+fn isTaken(r: *const Run, choice: pick.Choice, chosen: []const u8) bool {
+    for (choice.equivalents) |e| if (isPicked(r, e) or isHeld(r, e, choice.kind)) return true;
+    return isPicked(r, chosen) or isHeld(r, chosen, choice.kind);
+}
+
+/// Whether an earlier line picked `repo`.
+fn isPicked(r: *const Run, repo: []const u8) bool {
+    for (r.picked.items) |p| if (std.ascii.eqlIgnoreCase(p, repo)) return true;
+    return false;
+}
+
 fn isHeld(r: *const Run, repo: []const u8, kind: pick.Kind) bool {
     for (r.archived.items) |a| {
         if (!std.ascii.eqlIgnoreCase(a.repo, repo)) continue;
@@ -1569,9 +1583,9 @@ fn poolFor(r: *Run, models_dev: []const u8) !?*Pool {
     return &r.pool.?;
 }
 
-/// Applies a `pick` line's rule; the models it takes that aren't archived or
-/// picked by an earlier line are wanted, with their facts and why. Null after
-/// reporting a failed lookup.
+/// Applies a `pick` line's rule; the models it takes whose variant isn't
+/// archived or picked by an earlier line are wanted, with their facts and
+/// why. Null after reporting a failed lookup.
 fn pickJob(r: *Run, options: PickOptions) !?[]Wanted {
     const arena = r.arena;
     const pool = try poolFor(r, options.models_dev) orelse return null;
@@ -1587,24 +1601,21 @@ fn pickJob(r: *Run, options: PickOptions) !?[]Wanted {
         return null;
     }
 
-    // Picks archived, as the same variant in any repository, or picked by an
-    // earlier line, fill the rule's places but aren't wanted again.
+    // Picks whose variant is archived or picked by an earlier line, in any
+    // repository, fill the rule's places but aren't wanted again; another
+    // variant of the same model is.
     var out: std.ArrayList(Wanted) = .empty;
     var total: u64 = 0;
     var held: usize = 0;
     for (picks) |p| {
         const c = cands[p.candidate];
         const id = try std.fmt.allocPrint(arena, "{s}/{s}", .{ c.model.lab, c.model.id });
-        const taken = for (r.picked.items) |m| {
-            if (std.mem.eql(u8, m, id)) break true;
-        } else for (p.choice.equivalents) |e| {
-            if (isHeld(r, e, p.choice.kind)) break true;
-        } else isHeld(r, try std.fmt.allocPrint(arena, "{s}/{s}", .{ p.choice.spec.owner, p.choice.spec.name }), p.choice.kind);
-        if (taken) {
+        const chosen = try std.fmt.allocPrint(arena, "{s}/{s}", .{ p.choice.spec.owner, p.choice.spec.name });
+        if (isTaken(r, p.choice, chosen)) {
             held += 1;
             continue;
         }
-        try r.picked.append(arena, id);
+        try r.picked.append(arena, chosen);
         total += p.choice.size;
         var note: Io.Writer.Allocating = .init(arena);
         const w = &note.writer;
@@ -1997,6 +2008,22 @@ test "an archived GGUF repository holds a quantization only if its manifest has 
     try t.expect(isHeld(&r, "u/whole", .gguf_q4_k_m));
     try t.expect(isHeld(&r, "mlx/m-4bit", .mlx_4bit));
     try t.expect(!isHeld(&r, "mlx/other", .mlx_4bit));
+}
+
+test "a variant an earlier line picked is taken; another variant of the model isn't" {
+    const t = std.testing;
+    var r: Run = undefined;
+    r.archived = .empty;
+    r.picked = .empty;
+    try r.picked.append(t.allocator, "u/m-GGUF");
+    defer r.picked.deinit(t.allocator);
+    const gguf: pick.Choice = .{ .spec = .{ .owner = "u", .name = "m-GGUF" }, .kind = .gguf_q4_k_m, .size = 1, .memory = 1 };
+    const mlx: pick.Choice = .{ .spec = .{ .owner = "mlx", .name = "m-4bit" }, .kind = .mlx_4bit, .size = 1, .memory = 1, .equivalents = &.{"lms/m-MLX-4bit"} };
+    try t.expect(isTaken(&r, gguf, "u/m-GGUF"));
+    try t.expect(!isTaken(&r, mlx, "mlx/m-4bit"));
+    // The same variant from another uploader is.
+    try r.picked.append(t.allocator, "LMS/m-mlx-4bit");
+    try t.expect(isTaken(&r, mlx, "mlx/m-4bit"));
 }
 
 test "resident takes only models too big to hold whole, in either format" {

@@ -30,7 +30,7 @@ How `pick` chooses models, line by line, and so how a batch does. The options ar
 
 * **`--memory BAND`:** models whose whole variant needs memory in BAND, `[MIN..]MAX`, each a size with its unit, more than MIN (none if omitted) and at most MAX: `12GB`, `12GB..32GB`.[^user-memory-groups]
 * **`--resident BAND`:** models too big to hold whole in BAND, as neither their MLX 4-bit nor their GGUF fits it, but whose resident part fits it, the rest read from storage as needed, reading at most 1 GB per token. Today these are mixture-of-experts models, whose experts are read as a token needs them, by llama.cpp from a GGUF.[^user-resident]
-* **Overlap:** bands may overlap, and a model may fit more than one, as a mixture-of-experts model may be held whole in 32 GB or partly resident in 12; what an earlier line took counts as taken for later ones.
+* **Overlap:** bands may overlap, and a model may fit more than one, as a mixture-of-experts model may be held whole in 32 GB or partly resident in 12; a model is taken in each band whose rule ranks it, as the variant that band chooses.[^user-independent]
 * **Active size:** the GB a mixture-of-experts variant uses per token, shown in the index: from the active parameters a name states by convention (`35B-A3B`: 3 billion), the model's id, its base's, or its variant's, at the variant's bytes per parameter (its size over the base's total, else 0.55), else from the base's config as `variants` estimates it. The name comes first because a config's estimate counts embedding tables, of which a token reads only a row, as read in full: Qwen4-35B-A3B's came to 14.5 GB, its name's to 1.7.[^user-active]
 * **Limit:** `--resident` assumes llama.cpp, which reads GGUF experts from storage as needed; the estimates are as `variants`' are.[^memory]
 
@@ -45,7 +45,7 @@ How `pick` chooses models, line by line, and so how a batch does. The options ar
 ## Archived and taken
 
 * **Archived:** with `--archive DIR`, the repositories there with a manifest, `OWNER/NAME.sha256`, count as archived, up to 100,000. A model a rule takes is archived if any repository holding its chosen variant is, its chosen one or the same format and quantization from another uploader, so a change in which uploader is most downloaded doesn't take it again, while another variant of it, such as an 8-bit one, doesn't count. A GGUF repository holds many quantizations, so it counts only if its manifest lists a `.gguf` file with `Q4_K_M` in its name.[^user-lists]
-* **Taken:** in a batch, a model an earlier line took counts as taken for later lines.
+* **Taken:** in a batch, a variant an earlier line took, in any repository, as for archived ones, counts as taken for later lines; another variant of the same model doesn't, so each line takes what it would alone, and the script holds each repository once.[^user-independent]
 * **Places:** an archived or taken model fills its place in the rule's count and its lab's, but isn't written again or counted toward the budget, so a rerun writes only what has changed since, and rules don't skip past held models to take weaker ones.[^user-lists]
 * **Budget:** `--budget SIZE` caps what a run adds, as `5TB`; over it, nothing is written.
 
@@ -72,4 +72,5 @@ How `pick` chooses models, line by line, and so how a batch does. The options ar
 [^user-lists]: The user's request, December 22, 2026, to simplify or eliminate list files, and choice of batch files of command lines; reading the archive's manifests, notes in the script, and `--exclude` are an agent's proposal, approved.
 [^user-notes]: The user's notes, `notes.md`, folded into the docs in December 2026.
 [^user-rank]: The user's redesign of the Score column, December 22, 2026: a rank, as `32GB #1`, headed Rank, with no marker for resident bands.
+[^user-independent]: The user's choice, December 23, 2026, of independent lines, a batch's complexity coming from layering batches and running scripts partly, as repeats cost little; settling the overlap left open on December 22, 2026.
 [^memory]: Suggested by an agent, with no source.

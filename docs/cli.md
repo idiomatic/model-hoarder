@@ -97,7 +97,7 @@ Applies one rule, so many models whose variant needs a band of memory, by popula
 Runs a batch file, the record of one batch of the archive, and writes one download script to stdout for all its lines.[^user-lists]
 
 * **File:** the batch's spec: a `pick` or `add` command a line, without `model-hoarder`, each self-contained, with every value written out rather than left to defaults, which may change, and comments saying what was chosen and why; words separated by spaces, without quoting; blank lines and lines starting with `#` are skipped; up to 64 KiB, and 256 words a line, a longer line refused. Batches are kept in [batches/](../batches/README.md), `RANKING-SZ.txt` for a ranking and size group.[^user-pick]
-* **Order:** each line's picks count as taken for the lines after it, so no model is picked twice, and one a later line ranks fills its place there.
+* **Independent:** each line takes what it would alone; a variant an earlier line took fills its place in a later line's ranking but isn't written twice, while another variant of the same model is, so the script holds each repository once; see [selection.md](selection.md#archived-and-taken).[^user-independent]
 * **Options:** `--archive`, `--budget`, and the script's options go on the `batch` command, applying to every line; a line giving one is refused, so a batch's lines say only what to pick.
 * **Header:** the script's header says `# made by: model-hoarder batch FILE`, then each of its commands, `#   LINE`.
 * **Example:** `model-hoarder batch batches/popular-512GB.txt --archive /path/to/archive --budget 5TB > scripts/popular-512GB.sh`; run against an archive that already holds the batch, it writes an empty script.
@@ -133,4 +133,5 @@ Runs a batch file, the record of one batch of the archive, and writes one downlo
 [^audit-timeouts]: The security audit of December 22, 2026, which found a stalled peer could hang a run, as std.http.Client has no timeout; 300 seconds, an agent's choice, room for a 64 MiB small file at about 1.7 Mbit/s.
 [^audit-endpoint]: The security audit of December 22, 2026, which found tokens could go to `http://` endpoints, and a script's endpoint could hide another host after an `@`; one check for both, an agent's fix.
 [^audit-totals]: The security audit of December 22, 2026, which found what a hostile Hub, models.dev change, or archive could make a run hold had no total; the caps, an agent's, each many times what's seen.
+[^user-independent]: The user's choice, December 23, 2026, of independent lines, a batch's complexity coming from layering batches and running scripts partly, as repeats cost little; settling the overlap left open on December 22, 2026.
 [^memory]: Suggested by an agent, with no source.
