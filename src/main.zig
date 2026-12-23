@@ -46,6 +46,10 @@ const max_small_file = 64 << 20;
 /// The most bytes of such files hashed for one repository, as each is
 /// downloaded to be; a model's configs and tokenizer take a few MB.
 const max_small_total = 256 << 20;
+/// The most such files hashed for one repository, each its own request,
+/// so a hostile listing can't prolong a run without end; a model has a few
+/// dozen.
+const max_small_files = 1000;
 
 /// Options of `candidates` and `benchmarks`, which read models.dev.
 const CatalogOptions = struct {
@@ -734,6 +738,7 @@ const RepoError = error{
     TooLarge,
     InvalidListing,
     TooManyFiles,
+    TooManySmallFiles,
     SizeMismatch,
     RateLimited,
     TimedOut,
@@ -758,6 +763,7 @@ fn repoMessage(err: RepoError) []const u8 {
         error.TooLarge => "the Hub's answer is larger than expected",
         error.InvalidListing => "the Hub's listing is malformed",
         error.TooManyFiles => "it has over 100,000 files",
+        error.TooManySmallFiles => std.fmt.comptimePrint("it has over {d} files outside Git LFS", .{max_small_files}),
         error.SizeMismatch => "a small file's size differs from its listing",
         error.RateLimited => "the Hub kept refusing for too many requests (HTTP 429)",
         error.TimedOut => std.fmt.comptimePrint("the Hub didn't answer in full within {d} seconds", .{Hub.default_timeout_seconds}),
@@ -930,6 +936,9 @@ fn readRepo(h: Hub, arena: std.mem.Allocator, s: spec.Spec, listing_buf: []u8, s
     var entries: std.ArrayList(script.Entry) = .empty;
     var found: Found = .{ .repo = .{ .id = id, .sha = rev.sha, .files = 0, .bytes = 0, .gated = gated }, .entries = &.{}, .skipped = 0 };
     var small: u64 = 0;
+    var smalls: usize = 0;
+    for (rev.files) |f| smalls += @intFromBool(f.sha256 == null);
+    if (smalls > max_small_files) return error.TooManySmallFiles;
     for (rev.files) |f| {
         if (f.sha256 != null and !spec.selects(s.patterns, f.path)) continue;
         if (!script.isSafePath(f.path)) {

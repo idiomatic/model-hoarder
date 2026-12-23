@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* A repository with over 1,000 files outside Git LFS fails, rather than its small files being hashed one request each without end.
 * A selection of a repository's files, as a GGUF quantization, downloads to a folder of its own, `OWNER/NAME@LABEL`, as `unsloth/X-GGUF@q4_k_m`, so selections of one repository no longer replace each other.
 * `pick` and `batch` take `--variant`: `mlx-4bit`, `mlx-8bit`, `gguf-q4_k_m`, `gguf-q8_0`, or `original`, the base repository's own weights; GGUF variants may be held whole too, and a batch's variant names its script, as `popular-12GB-gguf-q4_k_m.sh`.
 * Download scripts are a plan of data under a preamble of at most 625 characters, a staged copy keeping its manifest and starting over under another: `want` appends an index row unless its commit is there, and `hoard` skips a repository whose manifest in place is its own, else fetches it into `.hoard/`, checks it, moves it into place with its manifest, and marks its row `verified`; a run tries every repository, then exits 1 if any failed. The header is shorter, and the index has no prose or footnotes, a row per commit, and a Status of `wanted` or `verified`.

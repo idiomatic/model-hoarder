@@ -114,6 +114,14 @@ const Hub = struct {
                 try request.respond("aaa", .{});
             } else if (std.mem.eql(u8, target, "/api/models/" ++ repo ++ "/revision/main?blobs=true")) {
                 try request.respond(listing, .{});
+            } else if (std.mem.eql(u8, target, "/api/models/o/many/revision/main?blobs=true")) {
+                // 1,001 files outside LFS, one over the cap.
+                var many_buf: [64 << 10]u8 = undefined;
+                var many: Io.Writer = .fixed(&many_buf);
+                try many.writeAll("{\"sha\":\"" ++ sha ++ "\",\"siblings\":[");
+                for (0..1001) |i| try many.print("{s}{{\"rfilename\":\"f{d}\",\"size\":1}}", .{ if (i == 0) "" else ",", i });
+                try many.writeAll("]}");
+                try request.respond(many.buffered(), .{});
             } else if (std.mem.eql(u8, target, "/api/models/o/gated/revision/main?blobs=true")) {
                 try request.respond("{\"sha\":\"" ++ gated_sha ++ "\",\"gated\":\"manual\",\"siblings\":[{\"rfilename\":\"a.txt\",\"size\":3},{\"rfilename\":\"b.txt\",\"size\":3}]}", .{});
             } else if (std.mem.startsWith(u8, target, "/" ++ repo ++ "/resolve/" ++ sha ++ "/") or
@@ -246,10 +254,11 @@ test "add: reports failures, and still writes what it found" {
     const endpoint = try std.fmt.allocPrint(arena, "http://127.0.0.1:{d}", .{port});
 
     // No token: a missing repository and a gated one fail; the open one is written.
-    const r = try run(arena, home, &.{ exe, "add", "--endpoint", endpoint, "--progress", "quiet", "o/missing", "o/gated", repo ++ ":nothing" });
+    const r = try run(arena, home, &.{ exe, "add", "--endpoint", endpoint, "--progress", "quiet", "o/missing", "o/gated", "o/many", repo ++ ":nothing" });
     try testing.expectEqual(@as(?u8, 1), exitCode(r.term));
     try testing.expect(std.mem.indexOf(u8, r.stderr, "o/missing: not found") != null);
     try testing.expect(std.mem.indexOf(u8, r.stderr, "o/gated: gated:") != null);
+    try testing.expect(std.mem.indexOf(u8, r.stderr, "o/many: it has over 1000 files outside Git LFS") != null);
     try testing.expect(std.mem.indexOf(u8, r.stdout, "# failed: o/missing: not found") != null);
     try testing.expect(std.mem.indexOf(u8, r.stdout, "\nhoard '" ++ nothing ++ "' '" ++ sha ++ "' <<'EOF'\n") != null);
     try testing.expect(std.mem.indexOf(u8, r.stdout, " -sS -w '%{response_code} %{filename_effective}\\n' ") != null);
