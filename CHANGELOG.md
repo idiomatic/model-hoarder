@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* A repository whose selected files' names would pass Linux's 128 KiB limit on one curl argument fails, rather than writing a script that can't run.
 * The cache folder is made private if it existed with looser permissions, and its entries are read only if regular files.
 * The token file and models.dev's files are read only if regular files, not links, FIFOs, or devices.
 * `candidates` and `benchmarks` escape C1 controls and bidirectional overrides from models.dev, as `\u{XXXX}`.

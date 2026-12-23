@@ -68,17 +68,16 @@ From the code review of December 22, 2026, at `48a84bb`. The high and medium fin
 * **L6, messages:** `InvalidDate`'s names only `--since`; `InvalidRules` means a bad count; a big file outside LFS reports `TooLarge` as the Hub's answer.
 * **L7, undocumented behavior:** a model with no parameter count never scores; `topLabs` counts in-window models outside the band and breaks ties by name; `add` lines don't count toward `--budget`, which uses variants' sizes, not listings'; the batch header omits `batch`'s own options; `add` scripts have no `# made by:` line; unsafe file names aren't `# failed:` lines, as [docs/cli.md](docs/cli.md) says.
 * **L8, lenient parsing:** sizes and `--max-age` accept `1e3`, `1_000`, and hex floats; a listing's duplicate file names aren't refused.
-* **L9, robustness:** no `HOME` fails a run though the token is optional; no notice while waiting out a 429 when stderr isn't a terminal; a `-Z` glob over 128 KiB would pass Linux's argument limit (inferred); the script reads the token only from `$HOME/.cache/huggingface`, not `$HF_HOME`; its usage comment omits `date` and `mv`; `cache.isPinned` can pin an answer for an owner named `revision`.
+* **L9, robustness:** no `HOME` fails a run though the token is optional; no notice while waiting out a 429 when stderr isn't a terminal; the script reads the token only from `$HOME/.cache/huggingface`, not `$HF_HOME`; its usage comment omits `date` and `mv`; `cache.isPinned` can pin an answer for an owner named `revision`.
 * **L11, test gaps:** another uploader's variant taken by an earlier line; overlapping bands; the budget leaving out held picks; the 64 KiB batch limit; sizes' edge cases; invalid dates; ties and group sizes in `scores`; `topLabs`' tie-break; the index's sorting by size and reset at a new commit; gated `curl` lines; `TooManyFiles`; unsafe names end to end.
 
 ### Security
 
 From the security audit of December 22, 2026, at `bccfaed`, by trust boundary; none high. Kept out of anything pushed until the user decides.
 
-* **S-L7, long `-Z` lines:** one glob URL per repository can pass Linux's 128 KiB argument limit (inferred). Fix: split past about 100 KB.
 * **S-I, smaller points:** entries of `.unknown` type are skipped silently; `corrections/` is read from the current folder whatever `--models-dev` says; [SECURITY.md](SECURITY.md) lacks totals and CI as boundaries, and the planned API keys' reader; the model-files fuzz target checks only `benchmarks`' columns; `script.write` doesn't check `header.failures` or ids starting `-` or `.`; a runner's `~/.curlrc` applies (`curl -q` would ignore it); `sha256sum -c */*.sha256` on a received copy reads whatever a hostile manifest names; `A.bin` and `a.bin` collide on case-insensitive disks; a `*` in a Hub path makes a GGUF pattern match more than was sized; Hugging Face's login tool may write the token 0644, which the refusal message could explain.
 * **Sound:** the token's origin check, file checks, and character set; redirects capped and not followed by std; no decompression; bodies in fixed buffers; cache keys the SHA-256 of the full URL; every script value allow-listed (no shell, awk, glob, or Markdown injection); curl drops the token on cross-host redirects (8.14.1); the TOML parser's bounds; CI pinned by commit, Zig by SHA-256, tokens read-only but the release job's.
-* **Not covered:** std's TLS, proxy, and HTTP framing; Windows token permissions; BusyBox and GNU tools and Linux for S-L7; real terminals for S-L8; long fuzzing.
+* **Not covered:** std's TLS, proxy, and HTTP framing; Windows token permissions; real terminals for S-L8; long fuzzing.
 
 ### Security, second audit
 

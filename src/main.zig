@@ -50,6 +50,10 @@ const max_small_total = 256 << 20;
 /// so a hostile listing can't prolong a run without end; a model has a few
 /// dozen.
 const max_small_files = 1000;
+/// The longest URL glob the script may pass curl for one repository: Linux
+/// refuses an argument over 128 KiB (`MAX_ARG_STRLEN`), and this leaves room
+/// for a selection's label.
+const max_glob_bytes = 120_000;
 
 /// Options of `candidates` and `benchmarks`, which read models.dev.
 const CatalogOptions = struct {
@@ -740,6 +744,7 @@ const RepoError = error{
     InvalidListing,
     TooManyFiles,
     TooManySmallFiles,
+    GlobTooLong,
     SizeMismatch,
     RateLimited,
     TimedOut,
@@ -765,6 +770,7 @@ fn repoMessage(err: RepoError) []const u8 {
         error.InvalidListing => "the Hub's listing is malformed",
         error.TooManyFiles => "it has over 100,000 files",
         error.TooManySmallFiles => std.fmt.comptimePrint("it has over {d} files outside Git LFS", .{max_small_files}),
+        error.GlobTooLong => std.fmt.comptimePrint("its files' names total over {d} characters, too long for one curl argument on Linux; select fewer files", .{max_glob_bytes}),
         error.SizeMismatch => "a small file's size differs from its listing",
         error.RateLimited => "the Hub kept refusing for too many requests (HTTP 429)",
         error.TimedOut => std.fmt.comptimePrint("the Hub didn't answer in full within {d} seconds", .{Hub.default_timeout_seconds}),
@@ -963,8 +969,22 @@ fn readRepo(h: Hub, arena: std.mem.Allocator, s: spec.Spec, listing_buf: []u8, s
         found.repo.files += 1;
         found.repo.bytes += f.size;
     }
+    if (globBytes(h.endpoint, id, entries.items) > max_glob_bytes) return error.GlobTooLong;
     found.entries = entries.items;
     return found;
+}
+
+/// The length of the script's URL glob for a repository's files,
+/// `ENDPOINT/OWNER/NAME/resolve/COMMIT/{FILE,...}`.
+fn globBytes(endpoint: []const u8, id: []const u8, entries: []const script.Entry) usize {
+    var n = endpoint.len + 1 + id.len + "/resolve/".len + 40 + "/{}".len;
+    for (entries) |e| n += e.file.len + 1;
+    return n;
+}
+
+test "a repository's URL glob counts every file's name" {
+    const e: script.Entry = .{ .repo = "o/n", .commit = @splat('0'), .file = "abc", .size = 1, .sha256 = @splat('0') };
+    try std.testing.expectEqual(@as(usize, "https://h/o/n/resolve/".len + 40 + "/{abc,abc}".len + 1), globBytes("https://h", "o/n", &.{ e, e }));
 }
 
 /// A transient status line on stderr, when it's a terminal.
