@@ -38,7 +38,7 @@ And scripts for repositories named by hand, and for the named lists:
 | [modelfit-studio-128-text.sh](scripts/modelfit-studio-128-text.sh) | 8 | 437.3 |
 | [modelfit-studio-256-text.sh](scripts/modelfit-studio-256-text.sh) | 16 | 1164.9 |
 
-A model may be in several scripts; the archive holds it once. `batch0.sh` to `batch2.sh`, in the same folder, are the scripts the archive was first written with.
+A model may be in several scripts; the archive holds it once.
 
 Copy a script into the archive's root and run it there; rerun it to resume:
 
