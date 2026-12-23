@@ -123,6 +123,21 @@ const Hub = struct {
                     continue;
                 }
                 @memset(body_buf[0..size], 'a');
+                // A resume, `Range: bytes=N-`, as the Hub answers it: the
+                // rest (206), or 416 for a file already whole.
+                var from: ?usize = null;
+                var hs = request.iterateHeaders();
+                while (hs.next()) |header| if (std.ascii.eqlIgnoreCase(header.name, "range") and std.mem.startsWith(u8, header.value, "bytes=") and std.mem.endsWith(u8, header.value, "-")) {
+                    from = std.fmt.parseInt(usize, header.value[6 .. header.value.len - 1], 10) catch null;
+                };
+                var range_buf: [64]u8 = undefined;
+                if (from) |n| {
+                    if (n >= size) {
+                        try request.respond("", .{ .status = .range_not_satisfiable, .extra_headers = &.{.{ .name = "content-range", .value = try std.fmt.bufPrint(&range_buf, "bytes */{d}", .{size}) }} });
+                    } else try request.respond(body_buf[n..size], .{ .status = .partial_content, .extra_headers = &.{.{ .name = "content-range", .value = try std.fmt.bufPrint(&range_buf, "bytes {d}-{d}/{d}", .{ n, size - 1, size }) }} });
+                    if (!request.head.keep_alive) return;
+                    continue;
+                }
                 try request.respond(body_buf[0..size], .{});
             } else try request.respond("{\"error\":\"Repository not found\"}", .{ .status = .unauthorized });
             if (!request.head.keep_alive) return;
@@ -199,16 +214,16 @@ test "add: selects files, hashes small ones, and runs" {
 
     // The selected LFS file, with the listing's hash, and every small file.
     const s = r.stdout;
-    try testing.expect(std.mem.indexOf(u8, s, "echo '" ++ repo ++ ": 8 files,") != null);
-    try testing.expect(std.mem.indexOf(u8, s, "-o '#1/#2' '" ++ "http://127.0.0.1:") != null);
-    try testing.expect(std.mem.indexOf(u8, s, "/{" ++ repo ++ "}/resolve/" ++ sha ++ "/{model.safetensors}'\n") != null);
-    try testing.expect(std.mem.indexOf(u8, s, " '8111d5afb0715dbf5a31396d31432cb56370ba23f6650a035ea0fc8a20b4e500  " ++ repo ++ "/model.safetensors'") != null);
-    try testing.expectEqual(@as(usize, 1), std.mem.count(u8, s, "\nmkdir -p 'hf-internal-testing' && printf '%s\\n' '"));
+    try testing.expect(std.mem.indexOf(u8, s, "\nhoard '" ++ repo ++ "' '" ++ sha ++ "' public '8 files,") != null);
+    try testing.expect(std.mem.indexOf(u8, s, " --parallel-max 1 ") != null);
+    try testing.expect(std.mem.indexOf(u8, s, "-o '.partial/#1/#2' \"http://127.0.0.1:") != null);
+    try testing.expect(std.mem.indexOf(u8, s, "\n8111d5afb0715dbf5a31396d31432cb56370ba23f6650a035ea0fc8a20b4e500  " ++ repo ++ "/model.safetensors\n") != null);
+    try testing.expectEqual(@as(usize, 1), std.mem.count(u8, s, "<<'EOF'\n"));
     try testing.expect(std.mem.indexOf(u8, s, "pytorch_model.bin") == null);
     var buf: [64]u8 = undefined;
-    const config_line = try std.fmt.allocPrint(arena, " '{s}  " ++ repo ++ "/config.json'", .{shaOfAs(807, &buf)});
+    const config_line = try std.fmt.allocPrint(arena, "\n{s}  " ++ repo ++ "/config.json\n", .{shaOfAs(807, &buf)});
     try testing.expect(std.mem.indexOf(u8, s, config_line) != null);
-    try testing.expectEqual(@as(usize, 8), std.mem.count(u8, s, "\ncurl "));
+    try testing.expectEqual(@as(usize, 8), std.mem.count(u8, s, "  " ++ repo ++ "/"));
 }
 
 test "add: reports failures, and still writes what it found" {
@@ -232,7 +247,7 @@ test "add: reports failures, and still writes what it found" {
     try testing.expect(std.mem.indexOf(u8, r.stderr, "o/missing: not found") != null);
     try testing.expect(std.mem.indexOf(u8, r.stderr, "o/gated: gated:") != null);
     try testing.expect(std.mem.indexOf(u8, r.stdout, "# failed: o/missing: not found") != null);
-    try testing.expect(std.mem.indexOf(u8, r.stdout, "echo '" ++ repo ++ ": 7 files,") != null);
+    try testing.expect(std.mem.indexOf(u8, r.stdout, "\nhoard '" ++ repo ++ "' '" ++ sha ++ "' public '7 files,") != null);
     try testing.expect(std.mem.indexOf(u8, r.stdout, " -sS -w '%{response_code} %{filename_effective}\\n' ") != null);
 
     // With a token: the gated repository's lines read it, and so does the listing.
@@ -246,9 +261,9 @@ test "add: reports failures, and still writes what it found" {
     try testing.expect(hub.saw_auth);
     try testing.expectEqual(@as(usize, 1), cdn.requests);
     try testing.expect(!cdn.saw_auth);
-    try testing.expect(std.mem.indexOf(u8, g.stdout, "/{o/gated}/resolve/" ++ gated_sha ++ "/{a.txt,b.txt}'\n") != null);
-    try testing.expect(std.mem.indexOf(u8, g.stdout, "echo 'o/gated: 2 files,") != null);
-    try testing.expect(std.mem.indexOf(u8, g.stdout, "--variable \"tok@$HOME/.cache/huggingface/token\" --expand-header 'Authorization: Bearer {{tok:trim}}' -o '#1/#2' 'http://127.0.0.1:") != null);
+    try testing.expect(std.mem.indexOf(u8, g.stdout, "\nhoard 'o/gated' '" ++ gated_sha ++ "' gated '2 files,") != null);
+    try testing.expect(std.mem.indexOf(u8, g.stdout, "  o/gated/a.txt\n") != null and std.mem.indexOf(u8, g.stdout, "  o/gated/b.txt\nEOF\n") != null);
+    try testing.expect(std.mem.indexOf(u8, g.stdout, "set -- --variable \"tok@$HOME/.cache/huggingface/token\" --expand-header 'Authorization: Bearer {{tok:trim}}'") != null);
 
     // A token file others can read is refused; Windows has no modes.
     if (builtin.os.tag == .windows) return;
@@ -412,7 +427,7 @@ test "pick and batch: take what fits, write a script, and skip what's archived" 
     try testing.expectEqual(@as(?u8, 0), exitCode(r.term));
     try testing.expect(std.mem.indexOf(u8, r.stderr, "up to 12.5 GB, popular 10: 1 candidates, 0 scored among their size, 1 looked up so far; 1 taken, 0 of them already, 0.0 GB new") != null);
     try testing.expect(std.mem.indexOf(u8, r.stdout, "\n# made by: model-hoarder pick --endpoint ") != null);
-    try testing.expect(std.mem.indexOf(u8, r.stdout, "\n# up to 12.5 GB, popular #1: lab/base, needs 0.0 GB; 42 downloads\necho 'mlx-community/base-4bit: 10 files,") != null);
+    try testing.expect(std.mem.indexOf(u8, r.stdout, "\n# up to 12.5 GB, popular #1: lab/base, needs 0.0 GB; 42 downloads\nwant 'mlx-community/base-4bit' ") != null);
     try testing.expect(std.mem.indexOf(u8, r.stdout, "/tree/" ++ sha ++ ") | MLX 4-bit | 0.0 (0.0) | 42 |  |  |  |  | '\n") != null);
 
     // Outside the band, or held only partly resident, it isn't taken.
@@ -429,7 +444,7 @@ test "pick and batch: take what fits, write a script, and skip what's archived" 
     const archive = try std.fs.path.join(arena, &.{ root, "archive" });
     try tmp.dir.writeFile(io, .{ .sub_path = "archive/mlx-community/base-8bit.sha256", .data = "" });
     const other = try run(arena, "/nonexistent", try std.mem.concat(arena, []const u8, &.{ pick, &.{ "--archive", archive } }));
-    try testing.expect(std.mem.indexOf(u8, other.stdout, "echo 'mlx-community/base-4bit: ") != null);
+    try testing.expect(std.mem.indexOf(u8, other.stdout, "\nhoard 'mlx-community/base-4bit' ") != null);
     try tmp.dir.writeFile(io, .{ .sub_path = "archive/mlx-community/base-4bit.sha256", .data = "" });
     const held = try run(arena, "/nonexistent", try std.mem.concat(arena, []const u8, &.{ pick, &.{ "--archive", archive } }));
     try testing.expectEqual(@as(?u8, 0), exitCode(held.term));
@@ -554,7 +569,25 @@ test "cache: a second run asks the Hub nothing, unless --max-age 0" {
     try testing.expect(hub.requests > asked);
 }
 
-test "add: one curl -Z line per repository, run with the system's curl" {
+/// Runs `sh SCRIPT` in `dir`.
+fn runScript(arena: std.mem.Allocator, dir: []const u8, script: []const u8) !Run {
+    const r = try std.process.run(arena, io, .{ .argv = &.{ "sh", script }, .cwd = .{ .path = dir } });
+    return .{ .term = r.term, .stdout = r.stdout, .stderr = r.stderr };
+}
+
+fn expectScript(r: Run, code: u8) !void {
+    if (exitCode(r.term) != code) {
+        std.debug.print("exit {any}\nstdout:\n{s}\nstderr:\n{s}\n", .{ r.term, r.stdout, r.stderr });
+        return error.TestScriptFailed;
+    }
+}
+
+fn exists(dir: Io.Dir, path: []const u8) bool {
+    dir.access(io, path, .{}) catch return false;
+    return true;
+}
+
+test "script: stages, checks, and moves into place, run with the system's sh and curl" {
     if (builtin.os.tag == .windows) return error.SkipZigTest;
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
@@ -570,64 +603,110 @@ test "add: one curl -Z line per repository, run with the system's curl" {
     // The 7 small files only: the stand-in serves `a`s, which the LFS file's hash wouldn't match.
     const r = try run(arena, home, &.{ exe, "add", "--progress", "quiet", "--endpoint", endpoint, repo ++ ":nothing" });
     try testing.expectEqual(@as(?u8, 0), exitCode(r.term));
-    try testing.expectEqual(@as(usize, 1), std.mem.count(u8, r.stdout, "\ncurl -Z --parallel-max 4 "));
-    try testing.expectEqual(@as(usize, 1), std.mem.count(u8, r.stdout, "\nmkdir -p "));
+    try testing.expectEqual(@as(usize, 1), std.mem.count(u8, r.stdout, "curl -Z --parallel-max 4 "));
     try tmp.dir.writeFile(io, .{ .sub_path = "archive.sh", .data = r.stdout });
     try tmp.dir.createDirPath(io, "archive");
     // The user's prose: a line like a row, outside the table, and no final newline.
     const prose = "# Mine\n\n| [" ++ repo ++ "](mine) | prose | x |\n\nNotes.";
     try tmp.dir.writeFile(io, .{ .sub_path = "archive/README.md", .data = prose });
     const archive = try std.fs.path.join(arena, &.{ home, "archive" });
-    const script_path = try std.fs.path.join(arena, &.{ home, "archive.sh" });
-    // Twice: each prints a line per file from curl, no OK lines from the check, and
-    // marks the repository verified in README.md.
-    for (0..2) |_| {
-        const ran = try std.process.run(arena, io, .{ .argv = &.{ "sh", script_path }, .cwd = .{ .path = archive } });
-        if (exitCode(ran.term) != 0 or ran.stderr.len > 0 or std.mem.count(u8, ran.stdout, " " ++ repo ++ "/") != 7 or std.mem.indexOf(u8, ran.stdout, ": OK") != null) {
-            std.debug.print("stdout:\n{s}\nstderr:\n{s}\n", .{ ran.stdout, ran.stderr });
-            return error.TestScriptFailed;
-        }
-    }
-    const got = try tmp.dir.readFileAlloc(io, "archive/" ++ repo ++ "/tokenizer.json", arena, .limited(1 << 20));
-    try testing.expectEqual(@as(usize, 17454), got.len);
+    const script = try std.fs.path.join(arena, &.{ home, "archive.sh" });
     const row = "| [" ++ repo ++ "](" ++ "http://127.0.0.1:";
+
+    // A first run: a line per file from curl, no OK lines from the check;
+    // the repository and its manifest move into place, verified.
+    const first = try runScript(arena, archive, script);
+    try expectScript(first, 0);
+    try testing.expectEqual(@as(usize, 7), std.mem.count(u8, first.stdout, "200 .partial/" ++ repo ++ "/"));
+    try testing.expect(std.mem.indexOf(u8, first.stdout, ": OK") == null);
+    try testing.expectEqual(@as(usize, 17454), (try tmp.dir.readFileAlloc(io, "archive/" ++ repo ++ "/tokenizer.json", arena, .limited(1 << 20))).len);
+    try testing.expect(exists(tmp.dir, "archive/" ++ repo ++ ".sha256"));
+    try testing.expect(exists(tmp.dir, "archive/.partial/.checked"));
+    try testing.expect(!exists(tmp.dir, "archive/.partial/hf-internal-testing"));
     var readme = try tmp.dir.readFileAlloc(io, "archive/README.md", arena, .limited(1 << 20));
     try testing.expect(std.mem.startsWith(u8, readme, prose ++ "\n\nThe table below is kept by"));
     try testing.expect(std.mem.indexOf(u8, readme, "\n| Model | Variant | Size (GB)[^ix-size] |") != null);
     try testing.expectEqual(@as(usize, 1), std.mem.count(u8, readme, row));
     try testing.expect(std.mem.indexOf(u8, readme, " | verified ") != null);
-    try testing.expectError(error.FileNotFound, tmp.dir.access(io, "archive/README.md.tmp", .{}));
+    try testing.expect(!exists(tmp.dir, "archive/README.md.tmp"));
 
+    // A rerun reads nothing of what's in place: no transfer, no check, so a
+    // file damaged in place is left for the manifests' check, as on a copy.
     try tmp.dir.writeFile(io, .{ .sub_path = "archive/README.md", .data = try std.mem.concat(arena, u8, &.{ readme, "\nMore notes.\n" }) });
-    // A damaged file fails its check, and the row says so; the index lines
-    // alone keep that status.
-    try tmp.dir.writeFile(io, .{ .sub_path = "archive/" ++ repo ++ "/tokenizer.json", .data = "x" });
-    const checks = try std.fmt.allocPrint(arena, "grep -e '^command' -e '^sha256sum' -e '^ix' {s} | sh", .{script_path});
-    const bad = try std.process.run(arena, io, .{ .argv = &.{ "sh", "-c", checks }, .cwd = .{ .path = archive } });
-    try testing.expect(std.mem.indexOf(u8, bad.stdout, "tokenizer.json: FAILED") != null);
-    // The check lines alone run quietly, without the index's functions.
-    const plain = try std.fmt.allocPrint(arena, "grep -e '^command' -e '^sha256sum' {s} | sh", .{script_path});
-    const alone = try std.process.run(arena, io, .{ .argv = &.{ "sh", "-c", plain }, .cwd = .{ .path = archive } });
-    try testing.expect(std.mem.indexOf(u8, alone.stdout, "tokenizer.json: FAILED") != null);
-    try testing.expect(std.mem.indexOf(u8, alone.stderr, "ixcheck") == null);
-    // The manifests check the archive without the script, as on a copy.
-    const manifests = try std.process.run(arena, io, .{ .argv = &.{ "sh", "-c", "sha256sum -c */*.sha256" }, .cwd = .{ .path = archive } });
-    try testing.expect(std.mem.indexOf(u8, manifests.stdout, "vocab.json: OK") != null);
-    try testing.expect(std.mem.indexOf(u8, manifests.stdout, "tokenizer.json: FAILED") != null);
-    const index_only = try std.fmt.allocPrint(arena, "grep '^ix' {s} | sh", .{script_path});
-    _ = try std.process.run(arena, io, .{ .argv = &.{ "sh", "-c", index_only }, .cwd = .{ .path = archive } });
+    try tmp.dir.writeFile(io, .{ .sub_path = "archive/" ++ repo ++ "/vocab.json", .data = "x" });
+    const again = try runScript(arena, archive, script);
+    try expectScript(again, 0);
+    try testing.expect(std.mem.indexOf(u8, again.stdout, repo ++ ": in the archive\n") != null);
+    try testing.expect(std.mem.indexOf(u8, again.stdout, "200 ") == null);
+    const audit = try std.process.run(arena, io, .{ .argv = &.{ "sh", "-c", "sha256sum -c */*.sha256" }, .cwd = .{ .path = archive } });
+    try testing.expect(std.mem.indexOf(u8, audit.stdout, "tokenizer.json: OK") != null);
+    try testing.expect(std.mem.indexOf(u8, audit.stdout, "vocab.json: FAILED") != null);
+
+    // An archive left by scripts before staging is checked once, in place:
+    // the damaged repository goes back to `.partial/` without its bad file,
+    // and the script finishes it, resuming the rest (416), fetching that
+    // one; a manifest without its folder, never fetched, is deleted.
+    try tmp.dir.deleteFile(io, "archive/.partial/.checked");
+    try tmp.dir.createDirPath(io, "archive/o");
+    try tmp.dir.writeFile(io, .{ .sub_path = "archive/o/never.sha256", .data = "" });
+    const init = try runScript(arena, archive, script);
+    try expectScript(init, 0);
+    try testing.expect(std.mem.indexOf(u8, init.stdout, repo ++ ": checking what an earlier script left\n") != null);
+    try testing.expect(std.mem.indexOf(u8, init.stdout, "vocab.json: FAILED") != null);
+    try testing.expectEqual(@as(usize, 1), std.mem.count(u8, init.stdout, "200 .partial/" ++ repo ++ "/vocab.json"));
+    try testing.expectEqual(@as(usize, 6), std.mem.count(u8, init.stdout, "416 .partial/" ++ repo ++ "/"));
+    try testing.expectEqual(@as(usize, 10419), (try tmp.dir.readFileAlloc(io, "archive/" ++ repo ++ "/vocab.json", arena, .limited(1 << 20))).len);
+    try testing.expect(!exists(tmp.dir, "archive/o/never.sha256"));
+    try testing.expect(exists(tmp.dir, "archive/.partial/.checked"));
+
+    // An interrupted download resumes (206). A file staged whole but wrong
+    // fails its check and is deleted; the run exits 1, the row says failed,
+    // and the next run fetches it afresh.
+    try tmp.dir.deleteTree(io, "archive/" ++ repo);
+    try tmp.dir.deleteFile(io, "archive/" ++ repo ++ ".sha256");
+    try tmp.dir.createDirPath(io, "archive/.partial/" ++ repo);
+    try tmp.dir.writeFile(io, .{ .sub_path = "archive/.partial/" ++ repo ++ "/tokenizer.json", .data = "aaaa" });
+    var wrong: [807]u8 = @splat('b');
+    try tmp.dir.writeFile(io, .{ .sub_path = "archive/.partial/" ++ repo ++ "/config.json", .data = &wrong });
+    const bad = try runScript(arena, archive, script);
+    try expectScript(bad, 1);
+    try testing.expect(std.mem.indexOf(u8, bad.stdout, "206 .partial/" ++ repo ++ "/tokenizer.json") != null);
+    try testing.expect(std.mem.indexOf(u8, bad.stdout, "416 .partial/" ++ repo ++ "/config.json") != null);
+    try testing.expect(std.mem.indexOf(u8, bad.stdout, repo ++ "/config.json: FAILED") != null);
+    try testing.expect(!exists(tmp.dir, "archive/.partial/" ++ repo ++ "/config.json"));
+    try testing.expect(!exists(tmp.dir, "archive/" ++ repo));
+    readme = try tmp.dir.readFileAlloc(io, "archive/README.md", arena, .limited(1 << 20));
+    try testing.expect(std.mem.indexOf(u8, readme, " | failed ") != null);
+    const fixed = try runScript(arena, archive, script);
+    try expectScript(fixed, 0);
+    try testing.expect(std.mem.indexOf(u8, fixed.stdout, "200 .partial/" ++ repo ++ "/config.json") != null);
+    try testing.expectEqual(@as(usize, 17454), (try tmp.dir.readFileAlloc(io, "archive/" ++ repo ++ "/tokenizer.json", arena, .limited(1 << 20))).len);
     readme = try tmp.dir.readFileAlloc(io, "archive/README.md", arena, .limited(1 << 20));
     try testing.expectEqual(@as(usize, 1), std.mem.count(u8, readme, row));
-    try testing.expect(std.mem.indexOf(u8, readme, " | failed ") != null);
+    try testing.expect(std.mem.indexOf(u8, readme, " | verified ") != null);
     // Prose before and after the table is the user's, and stays.
     try testing.expect(std.mem.startsWith(u8, readme, prose ++ "\n\nThe table below is kept by"));
-    try testing.expect(std.mem.endsWith(u8, readme, "\n\n[^ix-size]: On disk; for a mixture-of-experts model, the GB used per token follows in parentheses.\n[^ix-downloads]: Recent downloads of the model from its own Hugging Face repositories, not counting quantizations.\n[^ix-rank]: Its rank by score among models of its size: the band of memory it was picked for, by its upper bound, and its place there among the models with scores from the benchmarks models.dev lists.\n[^ix-benchmark]: GPQA Diamond, SWE-bench Verified, Terminal-Bench 2.1, and Humanity’s Last Exam (HLE), as models.dev reports them, in percent.\n[^ix-status]: Planned until a script has downloaded its files and checked them, then verified or failed, with the date.\n\nMore notes.\n"));
+    try testing.expect(std.mem.endsWith(u8, readme, "\n\n[^ix-size]: On disk; for a mixture-of-experts model, the GB used per token follows in parentheses.\n[^ix-downloads]: Recent downloads of the model from its own Hugging Face repositories, not counting quantizations.\n[^ix-rank]: Its rank by score among models of its size: the band of memory it was picked for, by its upper bound, and its place there among the models with scores from the benchmarks models.dev lists.\n[^ix-benchmark]: GPQA Diamond, SWE-bench Verified, Terminal-Bench 2.1, and Humanity’s Last Exam (HLE), as models.dev reports them, in percent.\n[^ix-status]: Wanted until a script has downloaded its files and checked them, then verified or failed, with the date.\n\nMore notes.\n"));
+
+    // A repository gone from the Hub fails, and the run goes on to the next,
+    // then exits 1.
+    try tmp.dir.deleteTree(io, "archive/" ++ repo);
+    try tmp.dir.deleteFile(io, "archive/" ++ repo ++ ".sha256");
+    const at = std.mem.indexOf(u8, r.stdout, "\nhoard '").?;
+    const gone = "\nhoard 'o/gone' '" ++ sha ++ "' public '1 files, 0.0 GB' <<'EOF'\n" ++ &@as([64]u8, @splat('0')) ++ "  o/gone/x\nEOF\n";
+    try tmp.dir.writeFile(io, .{ .sub_path = "gone.sh", .data = try std.mem.concat(arena, u8, &.{ r.stdout[0..at], gone, r.stdout[at..] }) });
+    const partly = try runScript(arena, archive, try std.fs.path.join(arena, &.{ home, "gone.sh" }));
+    try expectScript(partly, 1);
+    try testing.expect(std.mem.indexOf(u8, partly.stdout, "o/gone: not finished; a rerun resumes it\n") != null);
+    try testing.expect(exists(tmp.dir, "archive/" ++ repo ++ "/tokenizer.json"));
+    try testing.expect(!exists(tmp.dir, "archive/o/gone"));
 
     // A symbolic link planted in the archive stops the script before it writes anything.
     try tmp.dir.writeFile(io, .{ .sub_path = "victim", .data = "mine" });
     _ = try std.process.run(arena, io, .{ .argv = &.{ "ln", "-s", "../victim", "README.md.tmp" }, .cwd = .{ .path = archive } });
-    const linked = try std.process.run(arena, io, .{ .argv = &.{ "sh", script_path }, .cwd = .{ .path = archive } });
-    try testing.expectEqual(@as(?u8, 1), exitCode(linked.term));
+    readme = try tmp.dir.readFileAlloc(io, "archive/README.md", arena, .limited(1 << 20));
+    const linked = try runScript(arena, archive, script);
+    try expectScript(linked, 1);
     try testing.expect(std.mem.indexOf(u8, linked.stderr, "Not run: this folder holds symbolic links") != null);
     try testing.expectEqualStrings("mine", try tmp.dir.readFileAlloc(io, "victim", arena, .limited(64)));
     try testing.expectEqualStrings(readme, try tmp.dir.readFileAlloc(io, "archive/README.md", arena, .limited(1 << 20)));

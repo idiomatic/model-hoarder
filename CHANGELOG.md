@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Download scripts stage downloads in `.partial/` and move a repository into place, with its manifest, only once every file checks, so the archive holds only verified files; a rerun skips what's in place without reading it, a file whole but wrong is deleted to be fetched again, and a run tries every repository, then exits 1 if any failed. The script is a plan written as data, `want` and `hoard` lines over shell functions, rather than lines that run alone; an archive's first run checks once what earlier scripts left. The index's `planned` status is now `wanted`.
 * Totals are capped, so a hostile Hub, models.dev change, or archive can't exhaust memory: models.dev's files at 64 MiB and 1,024 keys a table, small files at 256 MiB a repository, 10 MLX variants sized a base, and manifests at 256 MiB.
 * A value the index can't hold, as an absurd score, is left blank with a warning, rather than stopping the script.
 * A run waits out the Hub's 429s for at most an hour in all.
