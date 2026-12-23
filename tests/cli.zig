@@ -285,6 +285,17 @@ test "add: reports failures, and still writes what it found" {
     try testing.expectEqual(@as(?u8, 1), exitCode(loose.term));
     try testing.expect(std.mem.indexOf(u8, loose.stderr, "readable by other users") != null);
     try testing.expectEqual(@as(usize, 0), loose.stdout.len);
+
+    // A token file that's a link or a FIFO is refused, without blocking on
+    // the FIFO.
+    try writeToken(tmp.dir, 0o600);
+    try tmp.dir.symLink(io, ".cache/huggingface/token", "link", .{});
+    _ = try std.process.run(arena, io, .{ .argv = &.{ "mkfifo", try std.fs.path.join(arena, &.{ home, "fifo" }) } });
+    for ([_][]const u8{ "link", "fifo" }) |name| {
+        const odd = try run(arena, home, &.{ exe, "add", "--endpoint", endpoint, "--token-file", try std.fs.path.join(arena, &.{ home, name }), "o/gated" });
+        try testing.expectEqual(@as(?u8, 1), exitCode(odd.term));
+        try testing.expect(std.mem.indexOf(u8, odd.stderr, "not a regular file") != null);
+    }
 }
 
 test "usage errors exit 2 with the synopsis" {

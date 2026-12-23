@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* The token file and models.dev's files are read only if regular files, not links, FIFOs, or devices.
 * `candidates` and `benchmarks` escape C1 controls and bidirectional overrides from models.dev, as `\u{XXXX}`.
 * A repository with over 1,000 files outside Git LFS fails, rather than its small files being hashed one request each without end.
 * A selection of a repository's files, as a GGUF quantization, downloads to a folder of its own, `OWNER/NAME@LABEL`, as `unsloth/X-GGUF@q4_k_m`, so selections of one repository no longer replace each other.

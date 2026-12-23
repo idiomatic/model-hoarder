@@ -645,7 +645,7 @@ fn readCatalog(io: Io, arena: std.mem.Allocator, options: CatalogOptions, stderr
             const s = scratch.allocator();
             const name = try s.dupe(u8, e.name);
             const id = name[0 .. name.len - ".toml".len];
-            const text = lab_dir.readFileAlloc(io, name, s, .limited(toml.max_bytes)) catch |err| {
+            const text = readRegularFile(io, lab_dir, name, s, toml.max_bytes) catch |err| {
                 try stderr.print("model-hoarder: skipped models/{s}/{s}: {s}\n", .{ lab, name, failureMessage(err) });
                 failed += 1;
                 continue;
@@ -701,6 +701,7 @@ fn failureMessage(err: anyerror) []const u8 {
         error.ListTooLarge => "the list file is over 1 MiB",
         error.InvalidList => "the list file has an invalid line",
         error.NoHome => "HOME isn't set, so there's no default token file",
+        error.NotRegularFile => "not a regular file: a link, FIFO, device, or folder",
         error.WriteFailed => "can't write the script to standard output",
         error.ModelsDevNotFound => "no models folder there; run git submodule update --init, or give --models-dev DIR",
         error.TooManyModelFiles => "more than 100,000 model files",
@@ -1938,6 +1939,35 @@ fn readList(io: Io, arena: std.mem.Allocator, path: []const u8) ![]u8 {
     };
 }
 
+/// Opens `sub_path` for reading if it's a regular file, not a link, FIFO,
+/// device, or folder: checked before opening, so a FIFO can't block the
+/// open; opened without following a link, so one swapped in since fails;
+/// and checked again once open, by inode.
+fn openRegularFile(io: Io, dir: Io.Dir, sub_path: []const u8) !Io.File {
+    const before = try dir.statFile(io, sub_path, .{ .follow_symlinks = false });
+    if (before.kind != .file) return error.NotRegularFile;
+    const file = dir.openFile(io, sub_path, .{ .follow_symlinks = false, .allow_directory = false }) catch |err| switch (err) {
+        error.SymLinkLoop => return error.NotRegularFile,
+        else => return err,
+    };
+    errdefer file.close(io);
+    const after = try file.stat(io);
+    if (after.kind != .file or after.inode != before.inode) return error.NotRegularFile;
+    return file;
+}
+
+/// Reads all of a regular file, `openRegularFile`, up to `limit` bytes.
+fn readRegularFile(io: Io, dir: Io.Dir, sub_path: []const u8, gpa: std.mem.Allocator, limit: usize) ![]u8 {
+    const file = try openRegularFile(io, dir, sub_path);
+    defer file.close(io);
+    var buf: [4096]u8 = undefined;
+    var r = file.reader(io, &buf);
+    return r.interface.allocRemaining(gpa, .limited(limit)) catch |err| switch (err) {
+        error.ReadFailed => return r.err.?,
+        else => |e| return e,
+    };
+}
+
 /// The token from `--token-file`, else `$HF_HOME/token`, else
 /// `~/.cache/huggingface/token`, as Hugging Face's own tools keep it; none
 /// if the default file is absent. A file others can read is refused.
@@ -1946,7 +1976,7 @@ fn readToken(io: Io, arena: std.mem.Allocator, environ: *const std.process.Envir
         try std.fs.path.join(arena, &.{ home, "token" })
     else
         try std.fs.path.join(arena, &.{ environ.get("HOME") orelse return error.NoHome, ".cache", "huggingface", "token" });
-    const file = Io.Dir.cwd().openFile(io, path, .{}) catch |err| switch (err) {
+    const file = openRegularFile(io, Io.Dir.cwd(), path) catch |err| switch (err) {
         error.FileNotFound => return if (explicit == null) null else error.TokenNotFound,
         else => return err,
     };
