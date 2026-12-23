@@ -1,0 +1,72 @@
+#https://modelfit.io/s/?m=mac-studio.m5-ultra.256.g64&storage=4tb&ctx=32
+#
+# The user's list from modelfit.io for a Mac Studio (M5 Ultra, 256 GB), text
+# only, with its quality scores; resolved by an agent on December 22, 2026,
+# to GGUF repositories pinned at their commits that day. A repository and
+# quantization given are kept; an Ollama tag's quantization is kept where it
+# names one, else Q4_K_M, Ollama's usual default (some defaults there are no
+# longer GGUF), MXFP4 for gpt-oss as Ollama has it; from the most downloaded
+# repository of those `pick` asks with that file, unless noted. Text only,
+# so no `mmproj` image encoder. A named batch may repeat what other batches
+# hold, the user's rule.
+
+# quality 45.3
+# Qwen3.8 Flash Next, as given: 111.3 GB.
+add unsloth/Qwen3.8-Flash-Next-GGUF@f5d175de2cf7f720d45d6064019a81fcf056e986:UD-Q4_K_XL/*
+
+# quality 42.1
+# qwen3.8:27b: lmstudio-community's, as unsloth's has only UD-Q4_K_M; 16.8 GB.
+add lmstudio-community/Qwen3.8-27B-GGUF@5a7da681f60570ab5b439a587e912d2e5eddb582:Qwen3.8-27B-Q4_K_M.gguf
+
+# quality 36.8
+# laguna-s-2.1:q4_K_M, Poolside's Laguna S 2.1: bartowski's, 71.8 GB.
+# Poolside's own Q4_K_M file is 96.0 GB, as is Ollama's tag, which Ollama
+# reports as Q8_0.
+add bartowski/Laguna-S-2.1-GGUF@66e90acc3ff8d007a084c0360ae6ffcd3ede66e7:Laguna-S-2.1-Q4_K_M/*
+
+# quality 34.1
+# Ling 3.0 Flash, as given: 77.8 GB.
+add bartowski/Ling-3.0-flash-GGUF@7e1a1243566501d52af98e9aa7a7a61986279c6d:Ling-3.0-flash-Q4_K_M/*
+
+# quality 33.5
+# qwen3.5:122b-a10b: 76.5 GB.
+add unsloth/Qwen3.5-122B-A10B-GGUF@51eab4d59d53f573fb9206cb3ce613f1d0aa392b:Q4_K_M/*
+
+# quality 31.0
+# qwen3.6:35b-a3b-q8_0: 36.9 GB.
+add unsloth/Qwen3.6-35B-A3B-GGUF@a483e9e6cbd595906af30beda3187c2663a1118c:Qwen3.6-35B-A3B-Q8_0.gguf
+
+# quality 28.5
+# gemma4:26b, Gemma 4 26B A4B IT: bartowski's, as unsloth's has only
+# UD-Q4_K_M; 17.0 GB.
+add bartowski/google_gemma-4-26B-A4B-it-GGUF@10f3b41bcf8d3047f4e136e7197ffc2dd1654c9d:google_gemma-4-26B-A4B-it-Q4_K_M.gguf
+
+# quality 27.6
+# gpt-oss:120b: MXFP4, its native format, as Ollama's; lmstudio-community's,
+# as unsloth's has none; 63.4 GB.
+add lmstudio-community/gpt-oss-120b-GGUF@ffa0c82eff830f6644fa19b14ef2c0e11f7cd1e8:gpt-oss-120b-MXFP4-*.gguf
+
+# quality 25.5
+# nemotron-3-super:120b, Nemotron 3 Super 120B A12B: lmstudio-community's,
+# as unsloth's has only UD-Q4_K_M; 86.1 GB.
+add lmstudio-community/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF@16410500b9bdc62081c34cc2dff52471e001f970:NVIDIA-Nemotron-3-Super-120B-A12B-Q4_K_M-*.gguf
+
+# quality 23.3
+# qwen3.5:9b: 5.7 GB.
+add unsloth/Qwen3.5-9B-GGUF@3885219b6810b007914f3a7950a8d1b469d598a5:Qwen3.5-9B-Q4_K_M.gguf
+
+# quality ???
+# Hy4 flash, as given: the plain Q4_K_M, without the MTP or pruned files
+# beside it; 168.3 GB. Tencent's AngelSlim, an uploader pick doesn't use.
+add AngelSlim/Hy4-flash-GGUF@c50d4dd30be42f2b91138e5731de0e2f32ad56b2:Hy4-flash-Q4_K_M-0000?-of-00002.gguf
+# ornith-1.5:122b: Ornith's own, as unsloth's has no Q4_K_M; 75.8 GB.
+add ornith-ai/Ornith-1.5-122B-GGUF@8d5893d767c449a4f18dd08f4bb6d0d6d4426175:Ornith-1.5-122B-Q4_K_M.gguf
+# MiniMax-M3.1-Flash, as given: 194.0 GB.
+add unsloth/MiniMax-M3.1-Flash-GGUF@b17b7f5459c0b8f127ea12ee774409b282521d6a:UD-Q3_K_XL/*
+# Kolibri 1, as given: 49.8 GB.
+add bartowski/Kolibri-1-GGUF@fe9a717affe3b5c314e79303e0382697aa83e6d2:Kolibri-1-Q4_K_M.gguf
+# ripple-preview:65b-q4_K_M, Ripple 65B Preview: AtomicChat's, an uploader
+# pick doesn't use, as none it asks has a GGUF; the user's choice. 38.8 GB.
+add AtomicChat/Ripple-65B-Preview-GGUF@df550a7178a87bbfb6ee2bdbd37603c553d536ee:Ripple-65B-Preview-Q4_K_M.gguf
+# devstral-2:123b, Devstral 2 123B Instruct 2512: 74.9 GB.
+add unsloth/Devstral-2-123B-Instruct-2512-GGUF@1f2bfbe35f7f9071d9b318374bf5eeffefab4459:Q4_K_M/*

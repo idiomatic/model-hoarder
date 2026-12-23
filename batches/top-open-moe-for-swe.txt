@@ -1,0 +1,29 @@
+# Top open mixture-of-experts models for software engineering: the user's
+# list, resolved by an agent on December 22, 2026, pinned at each
+# repository's commit that day. A GGUF 4-bit from unsloth, the most
+# downloaded GGUF uploader of those `pick` asks, with the BF16 `mmproj`
+# image encoder for a multimodal model, unless noted. A named batch may
+# repeat what other batches hold, the user's rule.
+
+# Kimi K3.1 Pro: about 2.8T parameters; none of pick's uploaders has a GGUF.
+# Its native weights, 1561.4 GB, the user's choice, though batch 2 deferred
+# Kimi K3.x as needing more than 512 GB.
+add moonshotai/Kimi-K3.1-Pro@c51ef0766d2cef8b78c972f97710245f9866c939
+
+# GLM-5.3: unsloth publishes no Q4_K_M; UD-Q4_K_XL, its nearest 4-bit,
+# 467.3 GB. Text only.
+add unsloth/GLM-5.3-GGUF@346b3591c7f28d1a23716f97a065ecf12ec14771:UD-Q4_K_XL/*
+
+# DeepSeek V4.1 Flash: the September original, not its 1017 or 1214
+# updates, of which unsloth's GGUFs are; its native weights, 510.3 GB,
+# already compact (FP8 and int8), for vLLM and SGLang; the user's choice.
+add deepseek-ai/DeepSeek-V4.1-Flash@314113f8a7dadb388215396ba5fbee2c610a04d6
+
+# MiniMax-M3.1-Flash: batch 2 holds its MLX 4-bit,
+# mlx-community/MiniMax-M3.1-Flash-oQ4e-mtp, for mlx-lm; this GGUF is for
+# llama.cpp, the user's choice. unsloth publishes no Q4_K_M; UD-Q4_K_XL,
+# its nearest 4-bit, 251.1 GB with its image encoder.
+add unsloth/MiniMax-M3.1-Flash-GGUF@b17b7f5459c0b8f127ea12ee774409b282521d6a:UD-Q4_K_XL/*,mmproj-BF16.gguf
+
+# Qwen3.5 397B A17B.
+add unsloth/Qwen3.5-397B-A17B-GGUF@da33c16fa4440f831149fcf53b98a22bc07785e5:Q4_K_M/*,mmproj-BF16.gguf

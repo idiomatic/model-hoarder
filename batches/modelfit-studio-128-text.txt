@@ -1,0 +1,44 @@
+# https://modelfit.io/s/?m=mac-studio.m5-max.128&storage=2tb&ctx=32
+#
+# The user's list from modelfit.io for a Mac Studio (M5 Max, 128 GB), text
+# only, with its quality scores; resolved by an agent on December 22, 2026,
+# to GGUF repositories pinned at their commits that day. A repository and
+# quantization given are kept; an Ollama tag's quantization is kept where it
+# names one, else Q4_K_M, Ollama's usual default (some defaults there are no
+# longer GGUF); from the most downloaded repository of those `pick` asks
+# with that file. Text only, so no `mmproj` image encoder. A named batch may
+# repeat what other batches hold, the user's rule.
+
+# quality 45.3
+# Qwen3.8 Flash Next, as given: 93.7 GB.
+add unsloth/Qwen3.8-Flash-Next-GGUF@f5d175de2cf7f720d45d6064019a81fcf056e986:UD-IQ4_XS/*
+
+# quality 42.1
+# qwen3.8:27b: lmstudio-community's, as unsloth's has only UD-Q4_K_M; 16.8 GB.
+add lmstudio-community/Qwen3.8-27B-GGUF@5a7da681f60570ab5b439a587e912d2e5eddb582:Qwen3.8-27B-Q4_K_M.gguf
+
+# quality 36.8
+# laguna-s-2.1:q4_K_M, Poolside's Laguna S 2.1: bartowski's, 71.8 GB.
+# Poolside's own Q4_K_M file is 96.0 GB, as is Ollama's tag, which Ollama
+# reports as Q8_0.
+add bartowski/Laguna-S-2.1-GGUF@66e90acc3ff8d007a084c0360ae6ffcd3ede66e7:Laguna-S-2.1-Q4_K_M/*
+
+# quality 34.1
+# Ling 3.0 Flash, as given: 77.8 GB.
+add bartowski/Ling-3.0-flash-GGUF@7e1a1243566501d52af98e9aa7a7a61986279c6d:Ling-3.0-flash-Q4_K_M/*
+
+# quality 33.5
+# qwen3.5:122b-a10b: 76.5 GB.
+add unsloth/Qwen3.5-122B-A10B-GGUF@51eab4d59d53f573fb9206cb3ce613f1d0aa392b:Q4_K_M/*
+
+# quality 31.0
+# qwen3.6:35b-a3b-q8_0: 36.9 GB.
+add unsloth/Qwen3.6-35B-A3B-GGUF@a483e9e6cbd595906af30beda3187c2663a1118c:Qwen3.6-35B-A3B-Q8_0.gguf
+
+# quality 29.3
+# qwen3.5:35b-a3b-q8_0: 36.9 GB.
+add unsloth/Qwen3.5-35B-A3B-GGUF@bc014a17be43adabd7066b7a86075ff935c6a4e2:Qwen3.5-35B-A3B-Q8_0.gguf
+
+# quality 28.5
+# gemma4:26b-a4b-it-q8_0: 26.9 GB.
+add unsloth/gemma-4-26B-A4B-it-GGUF@c099eb48e663fd284577b04978a94ffccb261841:gemma-4-26B-A4B-it-Q8_0.gguf
