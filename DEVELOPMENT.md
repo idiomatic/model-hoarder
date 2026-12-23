@@ -62,6 +62,8 @@ Deprioritized: planned, but not pursued until scores come to matter more than po
 
 ## Findings
 
+### Code review
+
 From the code review of December 22, 2026, at `48a84bb`. The high and medium findings, and the low ones on wording, comments, and dead code, were fixed the same day; these remain, numbered as the review numbered them.
 
 * **L1, `ssd`:** `variants`' `fits` column still says `ssd` where selection says resident and storage; it's output users see, so renaming it is the user's call.
@@ -73,12 +75,32 @@ From the code review of December 22, 2026, at `48a84bb`. The high and medium fin
 * **L9, robustness:** no `HOME` fails a run though the token is optional; no notice while waiting out a 429 when stderr isn't a terminal; a `-Z` glob over 128 KiB would pass Linux's argument limit (inferred); the script reads the token only from `$HOME/.cache/huggingface`, not `$HF_HOME`; its usage comment omits `date` and `mv`; `cache.isPinned` can pin an answer for an owner named `revision`.
 * **L11, test gaps:** another uploader's variant in the archive; overlapping bands; the budget leaving out held picks; the 64 KiB batch limit; sizes' edge cases; invalid dates; `ArchiveTooLarge`; ties and group sizes in `scores`; `topLabs`' tie-break; the index's sorting by size and reset at a new commit; gated `curl` lines; `TooManyFiles`; unsafe names end to end.
 
+### Security
+
+From the security audit of December 22, 2026, at `bccfaed`, by trust boundary; none high. Kept out of anything pushed until the user decides.
+
+* **S-M1, no timeouts:** [src/main.zig](src/main.zig) `get` (std.http.Client has no read or idle timeout; 429, 3xx, and error bodies drained uncapped). Attacker: a hostile `--endpoint` or redirect target, or a stalled network path. Impact: `add`, `variants`, `pick`, and `batch` hang forever (reproduced on loopback). Fix: a deadline per request through `std.Io`, discarded bodies capped or the connection closed; the timeouts in [docs/cli.md](docs/cli.md).
+* **S-M2, run-wide growth:** `readRepo` buffers each small file (up to 64 MiB, up to 100,000 a listing) in the run's arena and caches it forever; `baseVariants` sizes every MLX 4-bit of up to 33 uploaders; models.dev's files (up to 100,000 of 64 KiB, about 80× in the arena, quadratic duplicate-key checks) and the archive's manifests (up to 100,000 of 64 MiB) all go into one arena. Attacker: a hostile endpoint or Hub, a merged models.dev change, a writer to the archive. Impact: memory and cache disk exhausted, hours of CPU. Fix: hash small files as they stream, an arena per file or repository, caps on totals (bytes across manifests, keys a TOML file, variants sized a base), a cache size limit with pruning; totals in [SECURITY.md](SECURITY.md).
+* **S-M3, symlinks in the archive:** [src/script/root.zig](src/script/root.zig) `ixtable`/`ixadd`/`ixcheck` (`README.md`, `README.md.tmp`), manifest lines (`> 'O/N.sha256'`), and `curl -C - --create-dirs` follow links planted in the archive. Attacker: anyone who can write to the archive before a run, as on a shared share. Impact, confirmed: a private file copied into a world-readable README, files outside overwritten, downloaded bytes appended to a file outside (a `.bashrc`); under the documented container, only within the mount. Fix: the prelude refuses symlinked `README.md`/`.tmp` and removes the `.tmp` first; manifests removed before writing; a repository skipped if `O`, `O/N`, or anything under it is a link; a `Limit:` that the archive must be writable only by the account running the script.
+* **S-L1, cache entry crash:** [src/cache/root.zig](src/cache/root.zig) entry header: `model-hoarder cache 1\n0` without a final newline traps in `toss` (confirmed). Attacker: a writer to the cache folder. Fix: `takeDelimiter`, a fuzz target, and a [SECURITY.md](SECURITY.md) row.
+* **S-L2, cache folder:** a pre-existing cache folder keeps its permissions, and entries are opened following links (a FIFO hangs the run); expired entries are never deleted. Fix: check owner and mode, open entries without following links, regular files only, prune.
+* **S-L3, plaintext token:** `isEndpoint` accepts `http://` for any host, and the token goes to it; https-to-http redirects are followed. Fix: `http://` only for loopback, no downgrade on redirect.
+* **S-L4, script endpoint:** [src/script/root.zig](src/script/root.zig) `isSafeEndpoint` accepts `@` (`https://huggingface.co@evil.example` sends a runner's token to `evil.example`, inferred), `http://`, `?`, `#`; the gated header names huggingface.co whatever the endpoint. Fix: one validator, hosts `[A-Za-z0-9.-]` with an optional port, `https` for gated lines, the real host in the header.
+* **S-L5, Retry-After:** waits have no run-wide bound (10 × 300 s a request). Fix: a total wait budget, documented under rate limits.
+* **S-L6, one bad fact fails the script:** a score of 1e16 or a saturated download sum exceeds 16 characters, and `script.write` refuses the whole script. Fix: drop the fact with a warning, or bound scores and downloads.
+* **S-L7, long `-Z` lines:** one glob URL per repository can pass Linux's 128 KiB argument limit (inferred). Fix: split past about 100 KB.
+* **S-L8, terminal escapes:** `candidates`' and `benchmarks`' `Field` passes C1 controls (U+009B) and bidirectional overrides from models.dev. Fix: escape them; extend the fuzz target.
+* **S-L9, swapped entries:** the archive's and models.dev's entries are typed from the listing, then reopened following links (a FIFO hangs, a link reads outside, matched by path only); `--token-file` takes a FIFO. Fix: open without following, `fstat`, regular files only.
+* **S-I, smaller points:** entries of `.unknown` type are skipped silently (an archive on such a filesystem reads as empty); `corrections/` is read from the current folder whatever `--models-dev` says; [SECURITY.md](SECURITY.md) lacks the archive's entries, totals, and CI as boundaries, and the planned API keys' reader; the model-files fuzz target checks only `benchmarks`' columns; `script.write` doesn't check `header.failures` or ids starting `-` or `.`; a runner's `~/.curlrc` applies (`curl -q` would ignore it); `sha256sum -c */*.sha256` on a received copy reads whatever a hostile manifest names; `A.bin` and `a.bin` collide on case-insensitive disks; a `*` in a Hub path makes a GGUF pattern match more than was sized; Hugging Face's login tool may write the token 0644, which the refusal message could explain.
+* **Sound:** the token's origin check, file checks, and character set; redirects capped and not followed by std; no decompression; bodies in fixed buffers; cache keys the SHA-256 of the full URL; every script value allow-listed (no shell, awk, glob, or Markdown injection); curl drops the token on cross-host redirects (8.14.1); the TOML parser's bounds; CI pinned by commit, Zig by SHA-256, tokens read-only but the release job's.
+* **Not covered:** std's TLS, proxy, and HTTP framing; Windows token permissions; BusyBox and GNU tools and Linux for S-L7; real terminals for S-L8; long fuzzing.
+
 ## Routine
 
 | Task | Last | Commit |
 |---|---|---|
 | Code review | 2026-12-22 | `48a84bb` |
-| Security audit | Never | |
+| Security audit | 2026-12-22 | `bccfaed` |
 | Documentation audit | Never | |
 
 [^user]: The user's description when creating the project.
