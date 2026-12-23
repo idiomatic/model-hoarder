@@ -107,7 +107,7 @@ Runs a batch file, the record of one group of the archive, writing one download 
 
 `add`, `variants`, `pick`, and `batch` keep the Hub's successful answers, so a repeated run asks again only for what may have changed.[^user-cache]
 
-* **Where:** `$XDG_CACHE_HOME/model-hoarder/`, else `~/.cache/model-hoarder/`, a folder of mode 0700 with entries of mode 0600, as answers to requests with a token may be gated; one file per request, named by the SHA-256 of its URL. Without either, or if it can't be opened, nothing is cached.
+* **Where:** `$XDG_CACHE_HOME/model-hoarder/`, else `~/.cache/model-hoarder/`, a folder of mode 0700 with entries of mode 0600, as answers to requests with a token may be gated; an existing folder others could reach is made 0700, and the cache is skipped if that fails; an entry that isn't a regular file, as a link or FIFO, is ignored;[^audit-cache] one file per request, named by the SHA-256 of its URL. Without either, or if it can't be opened, nothing is cached.
 * **About a commit:** a listing at `/revision/COMMIT` or a file at `/resolve/COMMIT/` never changes, so it's kept until deleted.
 * **Everything else:** downloads, variant lists, model info, configs, and listings at a branch expire after `--max-age HOURS`, 24 by default; `--max-age 0` asks afresh, refreshing the cache.
 * **Kept:** only HTTP 200 answers, never errors, 429s, or 404s; a damaged or truncated entry is ignored and asked for again.
@@ -134,6 +134,7 @@ Runs a batch file, the record of one group of the archive, writing one download 
 [^user-units]: The user's choice, December 22, 2026, of units written in values, as `12.5GB` and `5TB`.
 [^audit-2-small]: The security audit of December 23, 2026 (S2-L2), which found a hostile listing naming many tiny files could prolong a run without end; 1,000, an agent's choice, as a model has a few dozen.
 [^audit-escapes]: The security audit of December 22, 2026 (S-L8), which found models.dev's text could pass C1 controls and bidirectional overrides to a terminal.
+[^audit-cache]: The security audit of December 22, 2026 (S-L2), which found a pre-existing cache folder kept its permissions and a FIFO entry could hang a run.
 [^audit-timeouts]: The security audit of December 22, 2026, which found a stalled peer could hang a run, as std.http.Client has no timeout; 300 seconds, an agent's choice, room for a 64 MiB small file at about 1.7 Mbit/s.
 [^audit-endpoint]: The security audit of December 22, 2026, which found tokens could go to `http://` endpoints, and a script's endpoint could hide another host after an `@`; one check for both, an agent's fix.
 [^audit-totals]: The security audit of December 22, 2026, which found what a hostile Hub, models.dev change, or archive could make a run hold had no total; the caps, an agent's, each many times what's seen.

@@ -18,9 +18,15 @@ pub const Cache = struct {
     /// Now, in seconds since the epoch, fixed for a run.
     now: i64,
 
-    /// Opens, creating if need be, the cache folder at `path`.
+    /// Opens, creating if need be, the cache folder at `path`; one that
+    /// already existed is made 0700 if others could reach it, which fails
+    /// unless the user owns it.
     pub fn open(io: Io, path: []const u8, max_age: i64) !Cache {
         const dir = try Io.Dir.cwd().createDirPathOpen(io, path, .{ .permissions = if (Io.File.Permissions.has_executable_bit) .fromMode(0o700) else .default_dir });
+        errdefer dir.close(io);
+        if (Io.File.Permissions.has_executable_bit) {
+            if ((try dir.stat(io)).permissions.toMode() & 0o077 != 0) try dir.setPermissions(io, .fromMode(0o700));
+        }
         return .{ .dir = dir, .max_age = max_age, .now = Io.Clock.real.now(io).toSeconds() };
     }
 
@@ -31,8 +37,14 @@ pub const Cache = struct {
     /// The cached answer for `url`, copied into `buf`, if fresh and it fits.
     pub fn get(c: Cache, io: Io, url: []const u8, buf: []u8) ?[]u8 {
         const name = key(url);
-        var file = c.dir.openFile(io, &name, .{}) catch return null;
+        // A regular file only, not followed if a link, and checked before
+        // opening, so a FIFO can't block the open.
+        const st = c.dir.statFile(io, &name, .{ .follow_symlinks = false }) catch return null;
+        if (st.kind != .file) return null;
+        var file = c.dir.openFile(io, &name, .{ .follow_symlinks = false, .allow_directory = false }) catch return null;
         defer file.close(io);
+        const opened = file.stat(io) catch return null;
+        if (opened.kind != .file or opened.inode != st.inode) return null;
         var head_buf: [128]u8 = undefined;
         var r = file.reader(io, &head_buf);
         const fetched, const len = readHead(&r.interface) orelse return null;
@@ -142,6 +154,37 @@ test "keeps answers, expires the unpinned, and ignores damaged entries" {
         defer file.close(io);
         try testing.expectEqual(@as(std.posix.mode_t, 0o600), (try file.stat(io)).permissions.toMode() & 0o777);
     }
+}
+
+test "reads only regular entries, and makes a loose folder private" {
+    if (!Io.File.Permissions.has_executable_bit) return;
+    const io = testing.io;
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const path = try std.fs.path.join(arena, &.{ try tmp.dir.realPathFileAlloc(io, ".", arena), "cache" });
+    try tmp.dir.createDirPath(io, "cache");
+    {
+        var loose = try tmp.dir.openDir(io, "cache", .{});
+        defer loose.close(io);
+        try loose.setPermissions(io, .fromMode(0o755));
+    }
+    var c = try Cache.open(io, path, 3600);
+    defer c.close(io);
+    try testing.expectEqual(@as(std.posix.mode_t, 0o700), (try c.dir.stat(io)).permissions.toMode() & 0o777);
+    // A link to a valid entry, and a FIFO, are misses, the FIFO without
+    // blocking.
+    var buf: [64]u8 = undefined;
+    const pinned = "https://h/o/n/resolve/71034c5d8bde858ff824298bdedc65515b97d2b9/a";
+    const other = "https://h/o/n/resolve/71034c5d8bde858ff824298bdedc65515b97d2b9/b";
+    c.put(io, other, "aaa");
+    try c.dir.symLink(io, &key(other), &key(pinned), .{});
+    try testing.expectEqual(@as(?[]u8, null), c.get(io, pinned, &buf));
+    const fifo = "https://h/o/n/resolve/71034c5d8bde858ff824298bdedc65515b97d2b9/c";
+    _ = try std.process.run(arena, io, .{ .argv = &.{ "mkfifo", try std.fs.path.join(arena, &.{ path, &key(fifo) }) } });
+    try testing.expectEqual(@as(?[]u8, null), c.get(io, fifo, &buf));
 }
 
 test "refuses a header cut short" {

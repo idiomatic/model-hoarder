@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* The cache folder is made private if it existed with looser permissions, and its entries are read only if regular files.
 * The token file and models.dev's files are read only if regular files, not links, FIFOs, or devices.
 * `candidates` and `benchmarks` escape C1 controls and bidirectional overrides from models.dev, as `\u{XXXX}`.
 * A repository with over 1,000 files outside Git LFS fails, rather than its small files being hashed one request each without end.
