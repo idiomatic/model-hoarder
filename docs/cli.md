@@ -12,9 +12,9 @@ usage: model-hoarder add [--progress meter|quiet] [--parallel N]
                           (--popular N | --best N)
                           [--one-per-lab | --top-labs L]
                           [--since DATE] [--before DATE] [--exclude LAB/MODEL]...
-                          [--models-dev DIR] [--budget SIZE]
+                          [--models-dev DIR] [--variant VARIANT] [--budget SIZE]
                           [SCRIPT-OPTION...]
-       model-hoarder batch FILE [--budget SIZE] [SCRIPT-OPTION...]
+       model-hoarder batch FILE [--variant VARIANT] [--budget SIZE] [SCRIPT-OPTION...]
        model-hoarder candidates [--models-dev DIR] [--since DATE]
        model-hoarder benchmarks [--models-dev DIR] [--since DATE]
        model-hoarder variants [--list FILE] [--uploaders LIST] [--ram SIZE]
@@ -89,6 +89,7 @@ Applies one rule, so many models whose variant needs a band of memory, by popula
 * **`--since DATE`, `--before DATE`:** `YYYY-MM-DD` or `YYYY-MM`: only models released on or after `--since` and before `--before`, compared as text, so `--before 2026-07` ends with June.
 * **`--exclude LAB/MODEL`:** a model never picked, as models.dev names it, up to 256 times.[^user-lists]
 * **`--models-dev DIR`:** as for `candidates`.
+* **`--variant VARIANT`:** the variant taken: `mlx-4bit`, `mlx-8bit`, `gguf-q4_k_m`, `gguf-q8_0`, or `original`, the base repository's own weights; with `--resident`, a GGUF one. Without it, `mlx-4bit` for `--memory` and `gguf-q4_k_m` for `--resident`. See [selection.md](selection.md#variants).[^user-variant]
 * **`--budget SIZE`:** the most the picks may total, as `5TB`; none by default. Over it, nothing is written, and the total goes to stderr.
 * **Exit status:** 1, with nothing written, if a lookup fails, a models.dev file can't be read, or the picks exceed `--budget`.
 
@@ -98,8 +99,8 @@ Runs a batch file, the record of one group of the archive, writing one download 
 
 * **File:** a `pick` or `add` command a line, without `model-hoarder`, each self-contained, every value written out rather than left to defaults, which may change, with comments saying what was chosen and why; words separated by spaces, unquoted; blank lines and lines starting with `#` skipped; up to 64 KiB, and 256 words a line, a longer line refused. Batches are in [batches/](../batches/README.md).[^user-pick]
 * **Independent:** each line takes what it would alone, and the script holds each repository once; see [selection.md](selection.md#taken).[^user-independent]
-* **Options:** `--budget` and SCRIPT-OPTIONs go on the `batch` command, applying to every line; a line giving one is refused.
-* **Example:** `model-hoarder batch batches/popular-512GB.txt --budget 5TB > scripts/popular-512GB.sh`. It plans from its lines alone, whatever's downloaded; the script skips what's in place.[^user-no-archive]
+* **Options:** `--variant`, `--budget`, and SCRIPT-OPTIONs go on the `batch` command, applying to every line; a line giving one is refused. With `--variant`, a `--resident` line takes nothing unless it's a GGUF variant, with a note on stderr, and the script's header records it, `# batch FILE --variant VARIANT:`.[^user-variant]
+* **Example:** `model-hoarder batch batches/popular-512GB.txt --variant gguf-q4_k_m --budget 5TB > scripts/popular-512GB-gguf-q4_k_m.sh`. It plans from its lines alone, whatever's downloaded; the script skips what's in place.[^user-no-archive]
 * **Exit status:** 1, with nothing written, if a line is malformed, a lookup fails, a models.dev file can't be read, or the picks exceed `--budget`.
 
 ## Cache
@@ -127,6 +128,7 @@ Runs a batch file, the record of one group of the archive, writing one download 
 [^user-parallel]: The user's suggestion, December 2026, of `curl -Z`; one line per repository through URL globs, 4 at once by default, is an agent's, approved.
 [^user-index]: The user's design, December 2026, over several rounds: an index of the archive in its `README.md`, kept by the script with `ixadd` and `ixcheck` lines and `awk`; an inline `sha256sum` check per repository, with a `shasum` fallback defined once; type, quantization, active size, and score columns; an `echo` line naming each repository before its download, its only progress line. The facts line, the benchmark columns, and the details are an agent's, approved.
 [^user-no-archive]: The user's direction, December 23, 2026, that `pick` and `batch` have no concern over what's already downloaded, removing `--archive`; what's in place is the script's to skip.
+[^user-variant]: The user's request, December 23, 2026, for scripts by variant, through a `--variant` switch on the batch command over the ranking-and-size files rather than a file per variant; the variants (`mlx-4bit`, `mlx-8bit`, `gguf-q4_k_m`, `gguf-q8_0`, `original`) and their spelling, the user's choices; the bytes per parameter and the resident rule's MLX of the same bits, an agent's.
 [^user-lists]: The user's request, December 22, 2026, to simplify or eliminate list files, and choice of batch files of command lines; reading the archive's manifests, notes in the script, and `--exclude` are an agent's proposal, approved.
 [^user-pick]: The user's redefinition, December 22, 2026: a batch as self-contained lines, each a rule of a band, a ranking, a count, and labs, as `--memory 32 --popular 10`; `pick` and the option names are an agent's, approved.
 [^user-units]: The user's choice, December 22, 2026, of units written in values, as `12.5GB` and `5TB`.

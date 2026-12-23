@@ -23,9 +23,9 @@ const usage =
     \\                          (--popular N | --best N)
     \\                          [--one-per-lab | --top-labs L]
     \\                          [--since DATE] [--before DATE] [--exclude LAB/MODEL]...
-    \\                          [--models-dev DIR] [--budget SIZE]
+    \\                          [--models-dev DIR] [--variant VARIANT] [--budget SIZE]
     \\                          [SCRIPT-OPTION...]
-    \\       model-hoarder batch FILE [--budget SIZE] [SCRIPT-OPTION...]
+    \\       model-hoarder batch FILE [--variant VARIANT] [--budget SIZE] [SCRIPT-OPTION...]
     \\       model-hoarder candidates [--models-dev DIR] [--since DATE]
     \\       model-hoarder benchmarks [--models-dev DIR] [--since DATE]
     \\       model-hoarder variants [--list FILE] [--uploaders LIST] [--ram SIZE]
@@ -104,8 +104,9 @@ const Verb = enum { add, candidates, benchmarks, variants, pick, batch };
 
 const PickFlag = enum { @"--memory", @"--resident", @"--popular", @"--best", @"--one-per-lab", @"--top-labs", @"--since", @"--before", @"--exclude", @"--models-dev" };
 
-/// Options `pick`, `add`, and `batch` share; `--budget` isn't `add`'s.
-const SharedFlag = enum { @"--progress", @"--parallel", @"--endpoint", @"--token-file", @"--max-age", @"--budget" };
+/// Options `pick`, `add`, and `batch` share; `--variant` and `--budget`
+/// aren't `add`'s.
+const SharedFlag = enum { @"--progress", @"--parallel", @"--endpoint", @"--token-file", @"--max-age", @"--variant", @"--budget" };
 
 /// A rule's count, 1 to `pick.max_count`.
 fn count(value: []const u8) ParseError!usize {
@@ -132,6 +133,7 @@ fn parseShared(shared: *Shared, flag: SharedFlag, value: []const u8) ParseError!
         .@"--token-file" => shared.token_file = value,
         .@"--max-age" => shared.max_age = try maxAge(value),
         .@"--budget" => shared.budget = try parseSize(value, error.InvalidBudget),
+        .@"--variant" => shared.variant = pick.Kind.parse(value) orelse return error.InvalidVariant,
     }
 }
 
@@ -209,6 +211,12 @@ fn parsePick(arena: std.mem.Allocator, args: []const []const u8, shared: *Shared
     culprit.* = null;
     if (band == null) return error.InvalidBand;
     if (by == null) return error.InvalidRanking;
+    // Without `--variant`, MLX 4-bit whole, and GGUF Q4_K_M resident.
+    options.rule.variant = if (options.rule.hold == .resident) .gguf_q4_k_m else .mlx_4bit;
+    if (shared.variant) |v| {
+        if (options.rule.hold == .resident and !v.isGguf()) return error.InvalidVariant;
+        options.rule.variant = v;
+    }
     options.exclude = exclude.items;
     return options;
 }
@@ -226,7 +234,7 @@ fn parseAdd(arena: std.mem.Allocator, args: []const []const u8, shared: *Shared,
             continue;
         }
         const flag = std.meta.stringToEnum(SharedFlag, arg) orelse return error.UnknownOption;
-        if (flag == .@"--budget") return error.UnknownOption;
+        if (flag == .@"--budget" or flag == .@"--variant") return error.UnknownOption;
         if (seen.contains(flag)) return error.RepeatedOption;
         seen.insert(flag);
         i += 1;
@@ -408,7 +416,7 @@ fn parseVariants(arena: std.mem.Allocator, args: []const []const u8, culprit: *?
 
 const CatalogFlag = enum { @"--models-dev", @"--since" };
 
-const ParseError = error{ MissingCommand, UnknownCommand, UnknownOption, MissingValue, InvalidProgress, InvalidEndpoint, InvalidDate, InvalidUploaders, InvalidRam, InvalidBudget, InvalidMaxAge, InvalidParallel, InvalidExclude, InvalidRules, InvalidBand, InvalidRanking, InvalidLabs, BatchOption, TooManyWords, NoBatch, NotInBatch, RepeatedOption, ExtraArgument, NoRepos, OutOfMemory };
+const ParseError = error{ MissingCommand, UnknownCommand, UnknownOption, MissingValue, InvalidProgress, InvalidEndpoint, InvalidDate, InvalidUploaders, InvalidRam, InvalidBudget, InvalidMaxAge, InvalidParallel, InvalidExclude, InvalidRules, InvalidBand, InvalidRanking, InvalidLabs, BatchOption, TooManyWords, NoBatch, NotInBatch, RepeatedOption, ExtraArgument, NoRepos, OutOfMemory, InvalidVariant };
 
 /// Parses `args`; on an error, `culprit` is the argument at fault, if any.
 fn parseArgs(arena: std.mem.Allocator, args: []const []const u8, culprit: *?[]const u8) ParseError!Command {
@@ -484,7 +492,8 @@ fn usageMessage(err: ParseError) []const u8 {
         error.InvalidBand => "pick takes one band, --memory or --resident, as 12GB or 32GB..128GB",
         error.InvalidRanking => "pick takes one ranking, --popular N or --best N",
         error.InvalidLabs => "pick takes --one-per-lab or --top-labs L, not both",
-        error.BatchOption => "--progress, --parallel, --endpoint, --token-file, --max-age, and --budget go on the batch command, not its lines",
+        error.InvalidVariant => "--variant takes mlx-4bit, mlx-8bit, gguf-q4_k_m, gguf-q8_0, or original; --resident, only a GGUF one",
+        error.BatchOption => "--progress, --parallel, --endpoint, --token-file, --max-age, --variant, and --budget go on the batch command, not its lines",
         error.TooManyWords => "more than 256 words on a line",
         error.NoBatch => "batch takes a FILE",
         error.NotInBatch => "a batch line is a pick or add command",
@@ -1002,7 +1011,13 @@ fn listVariants(io: Io, gpa: std.mem.Allocator, arena: std.mem.Allocator, enviro
     for (specs, 1..) |s, i| {
         const base = try std.fmt.allocPrint(arena, "{s}/{s}", .{ s.owner, s.name });
         status.show("[{d}/{d}] {s}", .{ i, specs.len, base });
-        const found = baseVariants(h, arena, s, options.uploaders, list_buf, listing_buf, status) catch |err| {
+        const found = baseVariants(h, arena, s, options.uploaders, list_buf, status) catch |err| {
+            status.clear();
+            try stderr.print("model-hoarder: {s}: {s}\n", .{ base, repoMessage(err) });
+            failed += 1;
+            continue;
+        };
+        sizeVariants(h, arena, s, found, .@"4bit", listing_buf, status) catch |err| {
             status.clear();
             try stderr.print("model-hoarder: {s}: {s}\n", .{ base, repoMessage(err) });
             failed += 1;
@@ -1032,135 +1047,195 @@ fn baseShape(h: Hub, arena: std.mem.Allocator, s: spec.Spec, buf: []u8) ?variant
     return (st orelse return null).shape;
 }
 
-/// The GGUF quantization taken for a model held partly resident, which needs
-/// llama.cpp to read its experts from storage.
-const gguf_quant = "Q4_K_M";
-/// GGUF repositories tried for it, most downloaded first.
+/// GGUF repositories tried for a quantization, most downloaded first.
 const max_gguf_tries = 3;
 
-/// Looks up candidates' variants, once each, for `pick.select`: `fit` gives a
-/// candidate's variant in `rule`'s band.
+/// A GGUF variant's quantization, as its files name it.
+fn ggufQuant(kind: pick.Kind) []const u8 {
+    return switch (kind) {
+        .gguf_q8_0 => "Q8_0",
+        else => "Q4_K_M",
+    };
+}
+
+/// Looks up candidates' variants for `pick.select`: `fit` gives a
+/// candidate's variant in `rule`'s band. A base's variants, shape, and
+/// parameter total are asked once; a kind's variant, when a rule first
+/// wants it.
 const Evaluator = struct {
     h: Hub,
     arena: std.mem.Allocator,
     cands: []const pick.Candidate,
     /// By candidate.
-    found: []?Variants,
+    found: []Variants,
     list_buf: []u8,
     listing_buf: []u8,
     status: Status,
     stderr: *Io.Writer,
     /// The rule `fit` answers for.
     rule: pick.Rule = .{ .hi = 0, .by = .popular, .count = 0 },
+    /// Models whose base was looked up.
     evaluated: usize = 0,
     /// Lookups that failed; a pick missing them isn't written.
     failed: usize = 0,
 
-    /// What a candidate's base has: its most downloaded whole MLX 4-bit
-    /// variant, and for a mixture-of-experts model, a GGUF Q4_K_M, with its
+    const kind_count = std.enums.values(pick.Kind).len;
+
+    /// A kind's variant, with, for a GGUF of a mixture-of-experts model, its
     /// split between experts and the rest.
+    const Hit = struct { choice: pick.Choice, est: ?variants.shape.Estimate = null };
+
+    const Base = struct {
+        spec: spec.Spec,
+        listed: []variants.Variant,
+        sizing: Sizing,
+        shape: ?variants.shape.Shape,
+        total: ?u64,
+    };
+
     const Variants = struct {
-        mlx: ?pick.Choice = null,
-        gguf: ?struct { choice: pick.Choice, est: variants.shape.Estimate } = null,
+        base: ?Base = null,
+        /// A lookup failed; the model is left out.
+        broken: bool = false,
+        hits: [kind_count]?Hit = @splat(null),
+        done: [kind_count]bool = @splat(false),
     };
 
     fn fit(e: *Evaluator, i: usize) anyerror!?pick.Choice {
-        const v = try e.lookup(i) orelse return null;
         const r = e.rule;
+        const v = try e.kindOf(i, r.variant) orelse return null;
         switch (r.hold) {
-            .whole => {
-                const m = v.mlx orelse return null;
-                return if (m.memory > r.lo and m.memory <= r.hi) m else null;
-            },
+            .whole => return if (v.choice.memory > r.lo and v.choice.memory <= r.hi) v.choice else null,
             .resident => {
-                const g = v.gguf orelse return null;
-                // Only models too big to hold whole in the band, in either format.
-                if (v.mlx) |m| if (m.memory <= r.hi) return null;
-                if (g.choice.size <= r.hi) return null;
-                if (g.est.resident <= r.lo or g.est.resident > r.hi or g.est.per_token > pick.max_token_bytes) return null;
-                var c = g.choice;
-                c.memory = g.est.resident;
+                const est = v.est orelse return null;
+                // Only models too big to hold whole in the band, as this GGUF
+                // or the MLX of its bits.
+                const mlx: pick.Kind = if (r.variant == .gguf_q8_0) .mlx_8bit else .mlx_4bit;
+                if (try e.kindOf(i, mlx)) |m| if (m.choice.memory <= r.hi) return null;
+                if (v.choice.size <= r.hi) return null;
+                if (est.resident <= r.lo or est.resident > r.hi or est.per_token > pick.max_token_bytes) return null;
+                var c = v.choice;
+                c.memory = est.resident;
                 return c;
             },
         }
     }
 
-    fn lookup(e: *Evaluator, i: usize) !?Variants {
-        if (e.found[i]) |v| return v;
-        e.evaluated += 1;
-        const v = e.find(i) catch |err| switch (err) {
+    /// Candidate `i`'s `kind` variant, looked up once; null if it has none,
+    /// or after reporting a failed lookup.
+    fn kindOf(e: *Evaluator, i: usize, kind: pick.Kind) !?Hit {
+        const v = &e.found[i];
+        const k = @backingInt(kind);
+        if (v.broken) return null;
+        if (v.done[k]) return v.hits[k];
+        const got = e.find(i, kind) catch |err| switch (err) {
             error.OutOfMemory => return err,
             else => {
                 e.status.clear();
                 const m = e.cands[i].model;
                 try e.stderr.print("model-hoarder: {s}/{s}: couldn't look up {s}: {s}\n", .{ m.lab, m.id, m.repos[0], anyMessage(err) });
                 e.failed += 1;
-                e.found[i] = .{};
+                v.broken = true;
                 return null;
             },
         };
-        e.found[i] = v;
-        return v;
+        v.done[k] = true;
+        v.hits[k] = got;
+        return got;
     }
 
-    fn find(e: *Evaluator, i: usize) !Variants {
+    fn base(e: *Evaluator, i: usize) !Base {
+        if (e.found[i].base) |b| return b;
+        e.evaluated += 1;
         const m = e.cands[i].model;
         const repo = m.repos[0];
         const slash = std.mem.indexOfScalar(u8, repo, '/').?;
         const s: spec.Spec = .{ .owner = repo[0..slash], .name = repo[slash + 1 ..] };
         e.status.show("[{d}] {s}/{s}: finding variants", .{ e.evaluated, m.lab, m.id });
-        const vs = try baseVariants(e.h, e.arena, s, &variants.default_uploaders, e.list_buf, e.listing_buf, e.status);
+        const vs = try baseVariants(e.h, e.arena, s, &variants.default_uploaders, e.list_buf, e.status);
         const st = try baseShapeAndTotal(e.h, e.arena, s, e.list_buf);
-        const least: u64 = if (st) |x| @intFromFloat(@as(f64, @floatFromInt(x.total)) * pick.min_bytes_per_param) else min_variant_bytes;
-        const sizing: Sizing = .{ .shape = if (st) |x| x.shape else null, .total = if (st) |x| x.total else null, .named = variants.shape.namedActive(m.id) orelse variants.shape.namedActive(s.name) };
-        var out: Variants = .{};
-
-        // The most downloaded whole MLX 4-bit variant; every whole one holds it.
-        var mlx_repos: std.ArrayList([]const u8) = .empty;
-        var best: ?variants.Variant = null;
-        for (vs) |v| if (v.isMlx4() and (v.size orelse 0) >= least) {
-            try mlx_repos.append(e.arena, v.repo);
-            if (best == null or v.downloads > best.?.downloads) best = v;
+        const b: Base = .{
+            .spec = s,
+            .listed = vs,
+            .sizing = .{ .shape = if (st) |x| x.shape else null, .total = if (st) |x| x.total else null, .named = variants.shape.namedActive(m.id) orelse variants.shape.namedActive(s.name) },
+            .shape = if (st) |x| x.shape else null,
+            .total = if (st) |x| x.total else null,
         };
-        if (best) |b| {
-            var c = mlxChoice(b, sizing);
-            c.equivalents = mlx_repos.items;
-            out.mlx = c;
-        }
+        e.found[i].base = b;
+        return b;
+    }
 
-        // A GGUF Q4_K_M, for llama.cpp, which reads experts from storage as
-        // needed; any GGUF repository may hold it, as an earlier line's files show.
-        const sh = (if (st) |x| x.shape else null) orelse return out;
-        if (sh != .moe) return out;
-        var ggufs: std.ArrayList(variants.Variant) = .empty;
-        var gguf_repos: std.ArrayList([]const u8) = .empty;
-        for (vs) |v| if (v.format == .gguf) {
-            try ggufs.append(e.arena, v);
-            try gguf_repos.append(e.arena, v.repo);
-        };
-        std.mem.sort(variants.Variant, ggufs.items, {}, moreDownloaded);
-        var scratch: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
-        defer scratch.deinit();
-        for (ggufs.items[0..@min(max_gguf_tries, ggufs.items.len)]) |g| {
-            _ = scratch.reset(.retain_capacity);
-            const gs = std.mem.indexOfScalar(u8, g.repo, '/').?;
-            e.status.show("[{d}] {s}/{s}: sizing {s}", .{ e.evaluated, m.lab, m.id, g.repo });
-            const body = e.h.get(e.arena, try hub.listingPath(e.arena, g.repo[0..gs], g.repo[gs + 1 ..], "main"), e.listing_buf) catch |err| switch (err) {
-                error.NotFound, error.Forbidden => continue,
-                else => return err,
-            };
-            const rev = try hub.parseRevision(scratch.allocator(), body);
-            const q = try quantFiles(scratch.allocator(), rev.files) orelse continue;
-            if (q.size < least) continue;
-            const patterns = try e.arena.alloc([]const u8, 1);
-            patterns[0] = try e.arena.dupe(u8, q.pattern);
-            out.gguf = .{
-                .choice = .{ .spec = .{ .owner = g.repo[0..gs], .name = g.repo[gs + 1 ..], .patterns = patterns }, .kind = .gguf_q4_k_m, .size = q.size, .memory = q.size, .active = sizing.active(q.size), .equivalents = gguf_repos.items },
-                .est = variants.shape.estimate(sh, q.size, q.size),
-            };
-            break;
+    fn find(e: *Evaluator, i: usize, kind: pick.Kind) !?Hit {
+        const b = try e.base(i);
+        const m = e.cands[i].model;
+        const least: u64 = if (b.total) |t| @intFromFloat(@as(f64, @floatFromInt(t)) * kind.bytesPerParam().least) else min_variant_bytes;
+        switch (kind) {
+            // The most downloaded whole MLX variant of its bits; every whole
+            // one holds it.
+            .mlx_4bit, .mlx_8bit => {
+                const quant: variants.Quant = if (kind == .mlx_8bit) .@"8bit" else .@"4bit";
+                try sizeVariants(e.h, e.arena, b.spec, b.listed, quant, e.listing_buf, e.status);
+                var repos: std.ArrayList([]const u8) = .empty;
+                var best: ?variants.Variant = null;
+                for (b.listed) |v| if (v.format == .mlx and v.quant == quant and (v.size orelse 0) >= least) {
+                    try repos.append(e.arena, v.repo);
+                    if (best == null or v.downloads > best.?.downloads) best = v;
+                };
+                var c = mlxChoice(best orelse return null, b.sizing);
+                c.kind = kind;
+                c.equivalents = repos.items;
+                return .{ .choice = c };
+            },
+            // A GGUF repository's files of the quantization, from the first of
+            // the most downloaded to have them; any GGUF repository may hold
+            // them, as an earlier line's files show.
+            .gguf_q4_k_m, .gguf_q8_0 => {
+                const quant = ggufQuant(kind);
+                var ggufs: std.ArrayList(variants.Variant) = .empty;
+                var repos: std.ArrayList([]const u8) = .empty;
+                for (b.listed) |v| if (v.format == .gguf) {
+                    try ggufs.append(e.arena, v);
+                    try repos.append(e.arena, v.repo);
+                };
+                std.mem.sort(variants.Variant, ggufs.items, {}, moreDownloaded);
+                var scratch: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+                defer scratch.deinit();
+                for (ggufs.items[0..@min(max_gguf_tries, ggufs.items.len)]) |g| {
+                    _ = scratch.reset(.retain_capacity);
+                    const gs = std.mem.indexOfScalar(u8, g.repo, '/').?;
+                    e.status.show("[{d}] {s}/{s}: sizing {s}", .{ e.evaluated, m.lab, m.id, g.repo });
+                    const body = e.h.get(e.arena, try hub.listingPath(e.arena, g.repo[0..gs], g.repo[gs + 1 ..], "main"), e.listing_buf) catch |err| switch (err) {
+                        error.NotFound, error.Forbidden => continue,
+                        else => return err,
+                    };
+                    const rev = try hub.parseRevision(scratch.allocator(), body);
+                    const q = try quantFiles(scratch.allocator(), rev.files, quant) orelse continue;
+                    if (q.size < least) continue;
+                    const patterns = try e.arena.alloc([]const u8, 1);
+                    patterns[0] = try e.arena.dupe(u8, q.pattern);
+                    return .{
+                        .choice = .{ .spec = .{ .owner = g.repo[0..gs], .name = g.repo[gs + 1 ..], .patterns = patterns }, .kind = kind, .size = q.size, .memory = q.size, .active = b.sizing.active(q.size), .equivalents = repos.items },
+                        .est = if (b.shape) |sh| if (sh == .moe) variants.shape.estimate(sh, q.size, q.size) else null else null,
+                    };
+                }
+                return null;
+            },
+            // The base repository's files, as published; one gated to the
+            // token has none.
+            .original => {
+                e.status.show("[{d}] {s}/{s}: sizing {s}/{s}", .{ e.evaluated, m.lab, m.id, b.spec.owner, b.spec.name });
+                const body = e.h.get(e.arena, try hub.listingPath(e.arena, b.spec.owner, b.spec.name, "main"), e.listing_buf) catch |err| switch (err) {
+                    error.NotFound, error.Forbidden => return null,
+                    else => return err,
+                };
+                var scratch: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+                defer scratch.deinit();
+                var total: u64 = 0;
+                for ((try hub.parseRevision(scratch.allocator(), body)).files) |f| total +|= f.size;
+                if (total < least) return null;
+                return .{ .choice = .{ .spec = b.spec, .kind = .original, .size = total, .memory = total, .active = b.sizing.active(total) } };
+            },
         }
-        return out;
     }
 };
 
@@ -1173,20 +1248,20 @@ fn moreDownloaded(_: void, a: variants.Variant, b: variants.Variant) bool {
     return std.mem.order(u8, a.repo, b.repo) == .lt;
 }
 
-/// Whether `path` is a GGUF file of `gguf_quant`.
-fn isQuantFile(path: []const u8) bool {
-    return std.mem.endsWith(u8, path, ".gguf") and std.mem.indexOf(u8, std.fs.path.basenamePosix(path), gguf_quant) != null;
+/// Whether `path` is a GGUF file of `quant`, as `Q4_K_M`.
+fn isQuantFile(path: []const u8, quant: []const u8) bool {
+    return std.mem.endsWith(u8, path, ".gguf") and std.mem.indexOf(u8, std.fs.path.basenamePosix(path), quant) != null;
 }
 
-/// A GGUF repository's `gguf_quant` model: of its files of that quantization,
+/// A GGUF repository's `quant` model: of its files of that quantization,
 /// grouped by name with any `-NNNNN-of-NNNNN` split suffix removed, the
 /// largest group, as a draft head (`MTP/`) or an old copy (`Old_Support/`)
 /// is smaller; a pattern for exactly its files, and their size.
-fn quantFiles(arena: std.mem.Allocator, files: []const hub.File) !?struct { pattern: []const u8, size: u64 } {
+fn quantFiles(arena: std.mem.Allocator, files: []const hub.File, quant: []const u8) !?struct { pattern: []const u8, size: u64 } {
     const Group = struct { key: []const u8, split: bool, size: u64 };
     var groups: std.ArrayList(Group) = .empty;
     for (files) |f| {
-        if (!isQuantFile(f.path)) continue;
+        if (!isQuantFile(f.path, quant)) continue;
         const stem = f.path[0 .. f.path.len - ".gguf".len];
         const split = splitSuffix(stem);
         const key = stem[0 .. stem.len - split];
@@ -1218,7 +1293,7 @@ fn splitSuffix(stem: []const u8) usize {
     return n;
 }
 
-/// An MLX 4-bit variant held whole in memory.
+/// An MLX variant held whole in memory.
 fn mlxChoice(v: variants.Variant, sizing: Sizing) pick.Choice {
     const size = v.size.?;
     var s = sizing;
@@ -1261,7 +1336,7 @@ fn writeCommand(io: Io, gpa: std.mem.Allocator, arena: std.mem.Allocator, enviro
         .batch => |c| {
             const b = try readBatch(io, arena, c.own, stderr) orelse return false;
             const commands = try arena.alloc([]const u8, b.commands.len + 1);
-            commands[0] = try commandLine(arena, &.{ "batch", c.own });
+            commands[0] = if (c.shared.variant) |v| try commandLine(arena, &.{ "batch", c.own, "--variant", v.name() }) else try commandLine(arena, &.{ "batch", c.own });
             for (commands[1..], b.commands) |*out, line| out.* = try commandLine(arena, &.{line});
             return runJobs(io, gpa, arena, environ, c.shared, b.jobs, commands, stderr);
         },
@@ -1308,6 +1383,8 @@ const Shared = struct {
     parallel: u16 = 4,
     /// The most the picks may total, in bytes; none by default.
     budget: ?u64 = null,
+    /// The variant every rule takes; without it, each rule's default.
+    variant: ?pick.Kind = null,
 };
 
 /// The Hub and buffers a run shares.
@@ -1364,7 +1441,19 @@ fn runJobs(io: Io, gpa: std.mem.Allocator, arena: std.mem.Allocator, environ: *c
     var wanted: std.ArrayList(Wanted) = .empty;
     for (jobs) |job| {
         const got = switch (job) {
-            .pick => |options| try pickJob(&r, options) orelse return false,
+            .pick => |options| pj: {
+                var o = options;
+                if (shared.variant) |v| {
+                    // A batch's variant applies to each line; only a GGUF's
+                    // experts can stay in storage.
+                    if (o.rule.hold == .resident and !v.isGguf()) {
+                        try stderr.print("model-hoarder: {f}: takes nothing as {s}, as only a GGUF can be held resident\n", .{ Band{ .rule = o.rule }, v.name() });
+                        break :pj &.{};
+                    }
+                    o.rule.variant = v;
+                }
+                break :pj try pickJob(&r, o) orelse return false;
+            },
             .add => |args| try addJob(&r, args) orelse return false,
         };
         for (got) |w| try r.taken.append(arena, .{
@@ -1407,8 +1496,8 @@ fn wants(r: *const Run, repo: []const u8, kind: pick.Kind) bool {
         if (!std.ascii.eqlIgnoreCase(a.repo, repo)) continue;
         const files = a.files orelse return true;
         switch (kind) {
-            .mlx_4bit => return true,
-            .gguf_q4_k_m => for (files) |f| if (isQuantFile(f)) return true,
+            .mlx_4bit, .mlx_8bit, .original => return true,
+            .gguf_q4_k_m, .gguf_q8_0 => for (files) |f| if (isQuantFile(f, ggufQuant(kind))) return true,
         }
     }
     return false;
@@ -1493,8 +1582,8 @@ fn poolFor(r: *Run, models_dev: []const u8) !?*Pool {
     }
     r.status.clear();
     if (unread > 0) try r.stderr.print("model-hoarder: couldn't read the downloads of {d} repositories; counted as none\n", .{unread});
-    const lookups = try arena.alloc(?Evaluator.Variants, cands.len);
-    @memset(lookups, null);
+    const lookups = try arena.alloc(Evaluator.Variants, cands.len);
+    @memset(lookups, .{});
     r.pool = .{ .models_dev = models_dev, .cands = cands, .eval = .{
         .h = r.h,
         .arena = arena,
@@ -1607,7 +1696,9 @@ fn factsOf(arena: std.mem.Allocator, choice: pick.Choice, c: pick.Candidate, ban
     var f: script.Facts = @splat(null);
     f[@backingInt(script.Fact.format)], f[@backingInt(script.Fact.quant)] = switch (choice.kind) {
         .mlx_4bit => .{ "MLX", "4-bit" },
-        .gguf_q4_k_m => .{ "GGUF", gguf_quant },
+        .mlx_8bit => .{ "MLX", "8-bit" },
+        .gguf_q4_k_m, .gguf_q8_0 => .{ "GGUF", ggufQuant(choice.kind) },
+        .original => .{ "Original", null },
     };
     if (choice.active) |a| f[@backingInt(script.Fact.active)] = try std.fmt.allocPrint(arena, "{f}", .{script.Gb{ .bytes = a, .bare = true }});
     f[@backingInt(script.Fact.downloads)] = try std.fmt.allocPrint(arena, "{d}", .{c.popularity});
@@ -1687,12 +1778,13 @@ fn baseShapeAndTotal(h: Hub, arena: std.mem.Allocator, s: spec.Spec, buf: []u8) 
     return .{ .shape = variants.shape.parse(arena, config, total), .total = total };
 }
 
-/// The most MLX 4-bit variants of one base sized, most downloaded first, so
-/// a base with many costs a bounded number of listings; a few are usual.
+/// The most MLX variants of one quantization sized per base, most
+/// downloaded first, so a base with many costs a bounded number of listings;
+/// a few are usual.
 const max_sized = 10;
 
 /// One base's variants: asks its owner, then each uploader not yet asked.
-fn baseVariants(h: Hub, arena: std.mem.Allocator, s: spec.Spec, uploaders: []const []const u8, list_buf: []u8, listing_buf: []u8, status: Status) RepoError![]variants.Variant {
+fn baseVariants(h: Hub, arena: std.mem.Allocator, s: spec.Spec, uploaders: []const []const u8, list_buf: []u8, status: Status) RepoError![]variants.Variant {
     var asked: std.ArrayList([]const u8) = .empty;
     try asked.append(arena, s.owner);
     for (uploaders) |u| {
@@ -1711,10 +1803,15 @@ fn baseVariants(h: Hub, arena: std.mem.Allocator, s: spec.Spec, uploaders: []con
             error.TooMany => error.TooManyFiles,
         });
     }
-    // The most downloaded MLX 4-bit variants are sized; each listing is
-    // parsed apart, as only its total is kept.
+    return all.items;
+}
+
+/// Sizes `vs`' most downloaded MLX variants of `quant`, at most `max_sized`,
+/// those not yet sized; each listing is parsed apart, as only its total is
+/// kept.
+fn sizeVariants(h: Hub, arena: std.mem.Allocator, s: spec.Spec, vs: []variants.Variant, quant: variants.Quant, listing_buf: []u8, status: Status) RepoError!void {
     var mlx: std.ArrayList(*variants.Variant) = .empty;
-    for (all.items) |*v| if (v.isMlx4()) try mlx.append(arena, v);
+    for (vs) |*v| if (v.format == .mlx and v.quant == quant) try mlx.append(arena, v);
     std.mem.sort(*variants.Variant, mlx.items, {}, struct {
         fn f(_: void, a: *variants.Variant, b: *variants.Variant) bool {
             return moreDownloaded({}, a.*, b.*);
@@ -1723,6 +1820,7 @@ fn baseVariants(h: Hub, arena: std.mem.Allocator, s: spec.Spec, uploaders: []con
     var scratch: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
     defer scratch.deinit();
     for (mlx.items[0..@min(max_sized, mlx.items.len)]) |v| {
+        if (v.size != null) continue;
         _ = scratch.reset(.retain_capacity);
         status.show("{s}/{s}: sizing {s}", .{ s.owner, s.name, v.repo });
         const slash = std.mem.indexOfScalar(u8, v.repo, '/').?;
@@ -1731,7 +1829,6 @@ fn baseVariants(h: Hub, arena: std.mem.Allocator, s: spec.Spec, uploaders: []con
         for ((try hub.parseRevision(scratch.allocator(), body)).files) |f| total +|= f.size;
         v.size = total;
     }
-    return all.items;
 }
 
 /// `variants`' bases, from `--list` and the arguments, or null after
@@ -1849,6 +1946,11 @@ test "parses arguments" {
     try t.expectError(error.UnknownOption, parse(arena, &.{ "model-hoarder", "add", "--list", "x" }, &culprit));
     try t.expectError(error.UnknownOption, parse(arena, &.{ "model-hoarder", "add", "--budget", "1TB", "a/b" }, &culprit));
     try t.expectError(error.UnknownOption, parse(arena, &.{ "model-hoarder", "pick", "--archive", "x" }, &culprit));
+    try t.expectError(error.UnknownOption, parse(arena, &.{ "model-hoarder", "add", "--variant", "mlx-8bit", "a/b" }, &culprit));
+    try t.expectError(error.InvalidVariant, parse(arena, &.{ "model-hoarder", "pick", "--memory", "12GB", "--popular", "1", "--variant", "mlx-4" }, &culprit));
+    try t.expectError(error.InvalidVariant, parse(arena, &.{ "model-hoarder", "pick", "--variant", "mlx-8bit", "--resident", "12GB", "--popular", "1" }, &culprit));
+    try t.expectEqual(pick.Kind.gguf_q4_k_m, (try parse(arena, &.{ "model-hoarder", "pick", "--resident", "12GB", "--popular", "1" }, &culprit)).pick.own.rule.variant);
+    try t.expectEqual(pick.Kind.original, (try parse(arena, &.{ "model-hoarder", "pick", "--memory", "12GB", "--popular", "1", "--variant", "original" }, &culprit)).pick.own.rule.variant);
     try t.expectError(error.InvalidEndpoint, parse(arena, &.{ "model-hoarder", "add", "--endpoint", "https://h/x", "a/b" }, &culprit));
     try t.expectError(error.InvalidExclude, parse(arena, &.{ "model-hoarder", "pick", "--exclude", "nolab" }, &culprit));
     for ([_][]const u8{ "0", "x", "101", "" }) |bad| try t.expectError(error.InvalidRules, parse(arena, &.{ "model-hoarder", "pick", "--memory", "12.5GB", "--popular", bad }, &culprit));
@@ -1873,12 +1975,13 @@ test "parses arguments" {
     try t.expectEqualStrings("c/d:*.gguf", o.own[1]);
 
     const p = (try parse(arena, &.{ "model-hoarder", "pick", "--resident", "12.5GB..32GB", "--best", "5", "--top-labs", "20", "--exclude", "a/b", "--exclude", "c/d", "--budget", "1.5TB" }, &culprit)).pick;
-    try t.expectEqual(pick.Rule{ .lo = 12_500_000_000, .hi = 32_000_000_000, .hold = .resident, .by = .best, .count = 5, .labs = .{ .top_labs = 20 } }, p.own.rule);
+    try t.expectEqual(pick.Rule{ .lo = 12_500_000_000, .hi = 32_000_000_000, .hold = .resident, .variant = .gguf_q4_k_m, .by = .best, .count = 5, .labs = .{ .top_labs = 20 } }, p.own.rule);
     try t.expectEqual(@as(usize, 2), p.own.exclude.len);
     try t.expectEqual(@as(?u64, 1_500_000_000_000), p.shared.budget);
     // A batch's lines leave the shared options to the batch command.
     try t.expectError(error.BatchOption, parseJob(arena, &.{ "pick", "--memory", "12.5GB", "--popular", "3", "--budget", "1TB" }, &culprit));
     try t.expectError(error.BatchOption, parseJob(arena, &.{ "add", "--progress", "quiet", "a/b" }, &culprit));
+    try t.expectError(error.BatchOption, parseJob(arena, &.{ "pick", "--memory", "12GB", "--popular", "1", "--variant", "mlx-8bit" }, &culprit));
     try t.expectError(error.NotInBatch, parseJob(arena, &.{ "set", "--memory", "12.5GB" }, &culprit));
     try t.expectEqual(@as(usize, 1), (try parseJob(arena, &.{ "add", "a/b@main" }, &culprit)).add.len);
     try t.expectEqual(pick.Labs.one_per_lab, (try parseJob(arena, &.{ "pick", "--memory", "32GB", "--popular", "3", "--one-per-lab" }, &culprit)).pick.rule.labs);
@@ -1902,12 +2005,16 @@ test "a GGUF's quantization is its largest group of files" {
         f("Old_Support/M-Q4_K_M.gguf_file", 90),
         f("M-Q8_0.gguf", 200),
         f("layouts/M-Q4_K_M.layout.json", 1),
-    });
+    }, "Q4_K_M");
     try t.expectEqualStrings("M-Q4_K_M/M-Q4_K_M-*-of-*.gguf", split.?.pattern);
     try t.expectEqual(@as(u64, 90), split.?.size);
-    const one = try quantFiles(arena, &.{ f("M-Q4_K_M.gguf", 10), f("M-UD-Q4_K_M.gguf", 9) });
+    const one = try quantFiles(arena, &.{ f("M-Q4_K_M.gguf", 10), f("M-UD-Q4_K_M.gguf", 9) }, "Q4_K_M");
     try t.expectEqualStrings("M-Q4_K_M.gguf", one.?.pattern);
-    try t.expectEqual(@as(?@TypeOf(one.?), null), try quantFiles(arena, &.{f("M-Q8_0.gguf", 1)}));
+    try t.expectEqual(@as(?@TypeOf(one.?), null), try quantFiles(arena, &.{f("M-Q8_0.gguf", 1)}, "Q4_K_M"));
+    // Another quantization, by its name.
+    const q8 = try quantFiles(arena, &.{ f("M-Q4_K_M.gguf", 10), f("M-Q8_0.gguf", 20) }, "Q8_0");
+    try t.expectEqualStrings("M-Q8_0.gguf", q8.?.pattern);
+    try t.expectEqual(@as(u64, 20), q8.?.size);
 }
 
 test "a variant an earlier line took is taken; another variant of the model isn't" {
@@ -1931,7 +2038,7 @@ test "a variant an earlier line took is taken; another variant of the model isn'
 test "resident takes only models too big to hold whole, in either format" {
     const t = std.testing;
     const gb = 1_000_000_000;
-    var found = [_]?Evaluator.Variants{.{}};
+    var found = [_]Evaluator.Variants{.{}};
     var e: Evaluator = .{
         .h = undefined,
         .arena = t.allocator,
@@ -1941,21 +2048,44 @@ test "resident takes only models too big to hold whole, in either format" {
         .listing_buf = &.{},
         .status = undefined,
         .stderr = undefined,
-        .rule = .{ .hi = 12 * gb, .hold = .resident, .by = .popular, .count = 1 },
+        .rule = .{ .hi = 12 * gb, .hold = .resident, .variant = .gguf_q4_k_m, .by = .popular, .count = 1 },
     };
+    const set = struct {
+        fn f(v: *Evaluator.Variants, kind: pick.Kind, hit: ?Evaluator.Hit) void {
+            v.done[@backingInt(kind)] = true;
+            v.hits[@backingInt(kind)] = hit;
+        }
+    }.f;
     const est: variants.shape.Estimate = .{ .resident = 4 * gb, .per_token = 100_000_000, .fit = undefined };
     const gguf: pick.Choice = .{ .spec = .{ .owner = "u", .name = "m-GGUF" }, .kind = .gguf_q4_k_m, .size = 10 * gb, .memory = 10 * gb };
     // A GGUF of 10 GB, with no MLX variant, fits whole in 12 GB.
-    found[0] = .{ .gguf = .{ .choice = gguf, .est = est } };
+    set(&found[0], .mlx_4bit, null);
+    set(&found[0], .gguf_q4_k_m, .{ .choice = gguf, .est = est });
     try t.expectEqual(@as(?pick.Choice, null), try e.fit(0));
-    // At 20 GB it doesn't, so its 4 GB resident part is taken.
+    // Whole, it's taken.
+    e.rule.hold = .whole;
+    try t.expectEqual(@as(u64, 10 * gb), (try e.fit(0)).?.memory);
+    e.rule.hold = .resident;
+    // At 20 GB it doesn't fit, so its 4 GB resident part is taken.
     var big = gguf;
     big.size = 20 * gb;
-    found[0] = .{ .gguf = .{ .choice = big, .est = est } };
+    set(&found[0], .gguf_q4_k_m, .{ .choice = big, .est = est });
     try t.expectEqual(@as(u64, 4 * gb), (try e.fit(0)).?.memory);
-    // Unless an MLX variant fits whole.
-    found[0].?.mlx = .{ .spec = .{ .owner = "mlx", .name = "m-4bit" }, .size = 11 * gb, .memory = 11 * gb };
+    // Unless the MLX of its bits fits whole.
+    set(&found[0], .mlx_4bit, .{ .choice = .{ .spec = .{ .owner = "mlx", .name = "m-4bit" }, .size = 11 * gb, .memory = 11 * gb } });
     try t.expectEqual(@as(?pick.Choice, null), try e.fit(0));
+    // A dense model's GGUF has no split, so it's never resident.
+    set(&found[0], .mlx_4bit, null);
+    set(&found[0], .gguf_q4_k_m, .{ .choice = big });
+    try t.expectEqual(@as(?pick.Choice, null), try e.fit(0));
+    // Q8_0 is weighed against the MLX 8-bit, not the 4-bit.
+    e.rule.variant = .gguf_q8_0;
+    var q8 = big;
+    q8.kind = .gguf_q8_0;
+    set(&found[0], .gguf_q8_0, .{ .choice = q8, .est = est });
+    set(&found[0], .mlx_4bit, .{ .choice = .{ .spec = .{ .owner = "mlx", .name = "m-4bit" }, .size = 11 * gb, .memory = 11 * gb } });
+    set(&found[0], .mlx_8bit, null);
+    try t.expectEqual(@as(u64, 4 * gb), (try e.fit(0)).?.memory);
 }
 
 test "sizes as options write them" {

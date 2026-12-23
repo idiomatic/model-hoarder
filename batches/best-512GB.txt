@@ -4,8 +4,9 @@
 # What: general text models with open weights, from models.dev, coding
 # models included; specialties (embedding, reranking, speech, OCR, image,
 # video, safety classifiers) are left out, with corrections/ fixing types
-# models.dev lacks. MLX 4-bit, the most useful soon on Apple silicon, or a
-# GGUF Q4_K_M where only part of a model is resident.
+# models.dev lacks. The variant is the batch command's `--variant`, its
+# script named for it, as popular-12GB-gguf-q4_k_m.sh; a resident rule
+# takes only a GGUF one.
 # Rules are those of batches 1 (from 2026-07 on) and 2 (the older, from
 # 2026-01 to 2026-06, the likeliest to disappear first), each as written;
 # regrouped by ranking and size on December 23, 2026, the user's choice. A

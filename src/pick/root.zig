@@ -14,12 +14,54 @@ const spec = @import("spec");
 /// when they stay in storage, in bytes.
 pub const max_token_bytes = 1_000_000_000;
 
-/// The variants a rule chooses among.
+/// The variants a rule chooses among, `--variant`'s values.
 pub const Kind = enum {
-    /// An MLX 4-bit repository, held whole in memory.
+    /// An MLX 4-bit repository.
     mlx_4bit,
-    /// A GGUF Q4_K_M, for llama.cpp, which reads experts from storage.
+    /// An MLX 8-bit repository.
+    mlx_8bit,
+    /// A GGUF repository's Q4_K_M files, for llama.cpp, which can also read
+    /// experts from storage.
     gguf_q4_k_m,
+    /// A GGUF repository's Q8_0 files.
+    gguf_q8_0,
+    /// The base repository's own weights, as published.
+    original,
+
+    /// As `--variant` and batch files write it: `mlx-4bit`, `gguf-q4_k_m`.
+    pub fn name(k: Kind) []const u8 {
+        return switch (k) {
+            .mlx_4bit => "mlx-4bit",
+            .mlx_8bit => "mlx-8bit",
+            .gguf_q4_k_m => "gguf-q4_k_m",
+            .gguf_q8_0 => "gguf-q8_0",
+            .original => "original",
+        };
+    }
+
+    pub fn parse(text: []const u8) ?Kind {
+        for (std.enums.values(Kind)) |k| if (std.mem.eql(u8, text, k.name())) return k;
+        return null;
+    }
+
+    /// Whether llama.cpp can serve it with its experts in storage, for
+    /// `--resident`.
+    pub fn isGguf(k: Kind) bool {
+        return k == .gguf_q4_k_m or k == .gguf_q8_0;
+    }
+
+    /// Bytes per parameter of a whole model in this variant: typical, for
+    /// placing score peers by parameter count, and the least and most, for
+    /// skipping models that can't fit a band; the least also tells a whole
+    /// model from a partial upload, as an MTP draft head. 4-bit variants keep
+    /// some tensors unquantized; originals range from MXFP4 to BF16.
+    pub fn bytesPerParam(k: Kind) struct { typical: f64, least: f64, most: f64 } {
+        return switch (k) {
+            .mlx_4bit, .gguf_q4_k_m => .{ .typical = 0.55, .least = 0.35, .most = 0.7 },
+            .mlx_8bit, .gguf_q8_0 => .{ .typical = 1.05, .least = 0.7, .most = 1.3 },
+            .original => .{ .typical = 2.0, .least = 0.35, .most = 2.2 },
+        };
+    }
 };
 
 /// A model's chosen variant.
@@ -114,6 +156,8 @@ pub const Rule = struct {
     lo: u64 = 0,
     hi: u64,
     hold: Hold = .whole,
+    /// The variant taken.
+    variant: Kind = .mlx_4bit,
     by: By,
     count: usize,
     labs: Labs = .any,
@@ -153,16 +197,9 @@ pub const max_lookups = 200;
 /// thousands of lookups.
 pub const max_count = 100;
 
-/// A 4-bit variant's typical bytes per parameter, for placing a model among
-/// a band's score peers by its parameter count alone.
-pub const peer_bytes_per_param = 0.55;
-/// The fewest bytes per parameter of a variant counted as a whole model;
-/// 4-bit ones have about 0.55, and partial uploads (an MTP draft head), or
-/// text towers of multimodal models, less.
-pub const min_bytes_per_param = 0.35;
-/// The most bytes per parameter of a 4-bit variant, with its unquantized
-/// embeddings and norms.
-pub const max_bytes_per_param = 0.7;
+/// A 4-bit variant's typical bytes per parameter, for an active size whose
+/// model's parameter total is unknown.
+pub const peer_bytes_per_param = Kind.mlx_4bit.bytesPerParam().typical;
 
 /// Applies `rule`. `fit(ctx, i)` returns candidate `i`'s variant in the
 /// rule's band, or null when it has none there; `peer_scores` are from
@@ -216,13 +253,14 @@ fn walk(arena: std.mem.Allocator, cands: []const Candidate, rule: Rule, order: [
 }
 
 /// Whether a model of `params` parameters could have a variant for `rule`: a
-/// variant counted whole takes `min_bytes_per_param` to `max_bytes_per_param`
-/// bytes a parameter, so a whole one fits the band only if those bounds meet
-/// it, and a `resident` one needs more than the band.
+/// whole one takes the least to the most bytes a parameter its kind does, so
+/// it fits the band only if those bounds meet it, and a `resident` one needs
+/// more than the band.
 fn couldFit(rule: Rule, params: u64) bool {
     const p: f64 = @floatFromInt(params);
-    const least = p * min_bytes_per_param;
-    const most = p * max_bytes_per_param;
+    const bpp = rule.variant.bytesPerParam();
+    const least = p * bpp.least;
+    const most = p * bpp.most;
     const lo: f64 = @floatFromInt(rule.lo);
     const hi: f64 = @floatFromInt(rule.hi);
     return switch (rule.hold) {
@@ -231,8 +269,8 @@ fn couldFit(rule: Rule, params: u64) bool {
     };
 }
 
-/// Scores among `rule`'s peers: the candidates whose estimated 4-bit size
-/// lies in its band, or for `resident`, above it, so a model is ranked against
+/// Scores among `rule`'s peers: the candidates whose estimated size in the
+/// rule's variant lies in its band, or for `resident`, above it, so a model is ranked against
 /// models of its size. Indexed by candidate; null for others, and for peers
 /// with too few benchmarks.
 pub fn peerScores(arena: std.mem.Allocator, cands: []const Candidate, rule: Rule) ![]?f64 {
@@ -240,7 +278,7 @@ pub fn peerScores(arena: std.mem.Allocator, cands: []const Candidate, rule: Rule
     var models: std.ArrayList(catalog.Model) = .empty;
     for (cands, 0..) |c, i| {
         const p = c.params orelse continue;
-        const size: u64 = @intFromFloat(@as(f64, @floatFromInt(p)) * peer_bytes_per_param);
+        const size: u64 = @intFromFloat(@as(f64, @floatFromInt(p)) * rule.variant.bytesPerParam().typical);
         const peer = switch (rule.hold) {
             .whole => size > rule.lo and size <= rule.hi,
             .resident => size > rule.hi,

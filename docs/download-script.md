@@ -88,7 +88,7 @@ rm -f .m;exit ${failed-0}
 
 The script appends a table of the archive's repositories to `README.md` in the archive's root, leaving what's already there, the user's prose, alone.[^user-index-prose][^user-tiny]
 
-* **Columns:** Model (the repository, linked at its commit), Variant (format and quantization, as `MLX 4-bit` or `GGUF Q4_K_M`), Size (GB), Downloads, Rank, GPQA, SWE-V, TB 2.1, HLE, and Status; numbers and Rank right-aligned.[^user-index-width]
+* **Columns:** Model (the repository, linked at its commit), Variant (format and quantization: `MLX 4-bit`, `MLX 8-bit`, `GGUF Q4_K_M`, `GGUF Q8_0`, or `Original`), Size (GB), Downloads, Rank, GPQA, SWE-V, TB 2.1, HLE, and Status; numbers and Rank right-aligned.[^user-index-width]
   * **Size:** on disk, with the GB used per token in parentheses for a mixture-of-experts model, following the `35B-A3B` convention.
   * **Rank:** a pick's place by score among models of its size, as `32GB #1`: the band it was picked for, by its upper bound, resident or not, and its place among the band's scored peers, ties sharing one; blank without a score.[^user-rank]
   * **Sources:** Variant comes from `pick`, or for a repository named by hand, from its name; Downloads, Rank, and the benchmarks come from `pick`, blank for repositories named by hand.

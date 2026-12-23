@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* `pick` and `batch` take `--variant`: `mlx-4bit`, `mlx-8bit`, `gguf-q4_k_m`, `gguf-q8_0`, or `original`, the base repository's own weights; GGUF variants may be held whole too, and a batch's variant names its script, as `popular-12GB-gguf-q4_k_m.sh`.
 * Download scripts are a plan of data under a preamble of at most 530 characters: `want` appends an index row unless its commit is there, and `hoard` skips a repository whose manifest in place is its own, else fetches it into `.hoard/`, checks it, moves it into place with its manifest, and marks its row `verified`; a run tries every repository, then exits 1 if any failed. The header is shorter, and the index has no prose or footnotes, a row per commit, and a Status of `wanted` or `verified`.
 * `pick` and `batch` no longer take `--archive`: they plan from their rules alone, whatever's downloaded, and the script skips what's in place.
 * A batch's lines are independent: a model an earlier line took as one variant is taken again by a later line wanting another, rather than skipped; the same variant still fills its place but isn't written twice.
