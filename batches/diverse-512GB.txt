@@ -1,0 +1,25 @@
+# Diverse, 512GB: models held whole in 128 to 512 GB, as on a 512 GB Mac
+# Studio; the labs' spread: each of the biggest labs' most popular, and the
+# most popular and best scoring a lab once each.
+#
+# What: general text models with open weights, from models.dev, coding
+# models included; specialties (embedding, reranking, speech, OCR, image,
+# video, safety classifiers) are left out, with corrections/ fixing types
+# models.dev lacks. MLX 4-bit, the most useful soon on Apple silicon, or a
+# GGUF Q4_K_M where only part of a model is resident.
+# Rules are those of batches 1 (from 2026-07 on) and 2 (the older, from
+# 2026-01 to 2026-06, the likeliest to disappear first), each as written;
+# regrouped by ranking and size on December 23, 2026, the user's choice. A
+# rule ranking by popularity or score with a lab once each is in its
+# ranking's group and in diverse's too; a model either takes is in both.
+# Models needing more than 512 GB (Kimi K3.x, DeepSeek V4.1, GLM-5.4,
+# MiniMax-M4) wait for a much later group, once 1 TB of memory is
+# mass-market hardware.
+
+# Released since 2026-07 (batch 1).
+pick --since 2026-07 --memory 128GB..512GB --popular 3 --one-per-lab
+pick --since 2026-07 --memory 128GB..512GB --best 3 --one-per-lab
+
+# Released 2026-01 to 2026-06 (batch 2).
+pick --since 2026-01 --before 2026-07 --memory 128GB..512GB --popular 3 --one-per-lab
+pick --since 2026-01 --before 2026-07 --memory 128GB..512GB --best 3 --one-per-lab

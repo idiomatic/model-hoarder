@@ -62,7 +62,7 @@ How `pick` chooses models, line by line, and so how a batch does. The options ar
 [^user-objective]: The user's restatement of the objective, December 2026.
 [^user-pick]: The user's redefinition, December 22, 2026: a batch as self-contained lines, each a rule of a band, a ranking, a count, and labs, as `--memory 32 --popular 10`; `pick` and the option names are an agent's, approved.
 [^user-plan-filters]: The user's direction, December 2026: popularity is flawed over all time, so `--since`; and batch 1 omits specialties. Which types count as specialties is an agent's reading of models.dev's schema.
-[^user-batch2]: The user's batch 2 choices, December 22, 2026, in [batches/batch2.txt](../batches/batch2.txt): older models in a window, and earlier batches counted; `--before` and the archive's matching are an agent's design, approved with the spec.
+[^user-batch2]: The user's batch 2 choices, December 22, 2026, in batch 2's spec, now its rules in [batches/](../batches/README.md)'s groups: older models in a window, and earlier batches counted; `--before` and the archive's matching are an agent's design, approved with the spec.
 [^user-variants]: The user's direction on quantizations, December 2026: multiple pre-quantized downloads in a sparse matrix, MLX 4-bit first.
 [^user-variant-sources]: The user's approval, December 2026, of an agent's proposal for slice 3: these uploaders, MLX 4-bit sized first, and bases given explicitly.
 [^user-memory-groups]: The user's suggestion, December 2026: groups named by the minimum memory a model needs, rather than a new namespace of tier numbers; now a band on each line.

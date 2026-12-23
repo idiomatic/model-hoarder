@@ -1,16 +1,16 @@
 # model-hoarder
 
-Tools to decide which open-weight LLMs to archive while they're still available, weighing popularity, benchmark scores, and diversity across labs, and to write the choice as a download script of `curl` commands that any archivist can run. Built so far: `model-hoarder candidates` and `benchmarks`, which list open-weight models and their scores from models.dev; `model-hoarder variants`, which finds their quantized versions on Hugging Face; `model-hoarder pick`, which applies one rule, so many models in a band of memory by popularity or score, and writes their download script; `model-hoarder batch`, which runs a batch file of such rules, the record of one batch of the archive; and `model-hoarder add`, which writes the download script for repositories you name.
+Tools to decide which open-weight LLMs to archive while they're still available, weighing popularity, benchmark scores, and diversity across labs, and to write the choice as a download script of `curl` commands that any archivist can run. Built so far: `model-hoarder candidates` and `benchmarks`, which list open-weight models and their scores from models.dev; `model-hoarder variants`, which finds their quantized versions on Hugging Face; `model-hoarder pick`, which applies one rule, so many models in a band of memory by popularity or score, and writes their download script; `model-hoarder batch`, which runs a batch file of such rules, the record of one group of the archive; and `model-hoarder add`, which writes the download script for repositories you name.
 
 ## Batches
 
-The archive so far, as ready-made download scripts: run one with `sh`, no build needed, and it downloads each model at the exact commit chosen, checks every file against its SHA-256, and keeps an index of the archive in its `README.md`. Each comes from a batch file of rules saying what was chosen and why.
+The archive so far, as ready-made download scripts: run one with `sh`, no build needed, and it downloads each model at the exact commit chosen, checks every file against its SHA-256, and keeps an index of the archive in its `README.md`. The rules saying what was chosen and why are in [batches/](batches/README.md), a file per ranking (popular, best scoring, and diverse across labs) and size, from models that run in 12 GB to those needing 512 GB; the scripts so far were written by date, in three batches, before the rules were regrouped.
 
-| Batch | What | Repositories | Size (GB) | Script |
-|---|---|--:|--:|---|
-| [0](batches/batch0.txt) | Four models picked by hand before batch 1 | 4 | 197.3 | [batch0.sh](scripts/batch0.sh) |
-| [1](batches/batch1.txt) | Released since July 2026, for up to 12, 32, and 128 GB of memory: the most popular, the best scoring, and the big labs' | 15 | 307.3 | [batch1.sh](scripts/batch1.sh) |
-| [2](batches/batch2.txt) | Released since July 2026 up to 512 GB, and January to June 2026's up to 512 GB | 24 | 2712.2 | [batch2.sh](scripts/batch2.sh) |
+| Script | What | Repositories | Size (GB) |
+|---|---|--:|--:|
+| [batch0.sh](scripts/batch0.sh) | Four models picked by hand | 4 | 197.3 |
+| [batch1.sh](scripts/batch1.sh) | Released since July 2026, for up to 12, 32, and 128 GB of memory: the most popular, the best scoring, and the big labs' | 15 | 307.3 |
+| [batch2.sh](scripts/batch2.sh) | Released since July 2026 up to 512 GB, and January to June 2026's up to 512 GB | 24 | 2712.2 |
 
 Copy a script into the folder that holds, or will hold, the archive, and run it there; it needs `sh`, `curl`, `grep`, `awk`, and `sha256sum` or `shasum`, skips files already complete, and resumes where a run stopped:
 

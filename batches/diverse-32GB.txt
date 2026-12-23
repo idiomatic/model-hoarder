@@ -1,0 +1,25 @@
+# Diverse, 32GB: models held whole in 12 to 32 GB; the labs' spread: each of
+# the biggest labs' most popular, and the most popular and best scoring a
+# lab once each.
+#
+# What: general text models with open weights, from models.dev, coding
+# models included; specialties (embedding, reranking, speech, OCR, image,
+# video, safety classifiers) are left out, with corrections/ fixing types
+# models.dev lacks. MLX 4-bit, the most useful soon on Apple silicon, or a
+# GGUF Q4_K_M where only part of a model is resident.
+# Rules are those of batches 1 (from 2026-07 on) and 2 (the older, from
+# 2026-01 to 2026-06, the likeliest to disappear first), each as written;
+# regrouped by ranking and size on December 23, 2026, the user's choice. A
+# rule ranking by popularity or score with a lab once each is in its
+# ranking's group and in diverse's too; a model either takes is in both.
+
+# Released since 2026-07 (batch 1).
+pick --since 2026-07 --memory 12GB..32GB --popular 3 --one-per-lab
+# Nemotron 3.5 Lightning is excluded: batch 1's first script was written
+# without it, its score then too far below the band's best, a rule since
+# dropped.
+pick --since 2026-07 --memory 12GB..32GB --best 3 --one-per-lab --exclude nvidia/nemotron-3.5-lightning
+
+# Released 2026-01 to 2026-06 (batch 2).
+pick --since 2026-01 --before 2026-07 --memory 12GB..32GB --popular 3 --one-per-lab
+pick --since 2026-01 --before 2026-07 --memory 12GB..32GB --best 3 --one-per-lab

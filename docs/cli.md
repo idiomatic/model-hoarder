@@ -96,11 +96,11 @@ Applies one rule, so many models whose variant needs a band of memory, by popula
 
 Runs a batch file, the record of one batch of the archive, and writes one download script to stdout for all its lines.[^user-lists]
 
-* **File:** the batch's spec: a `pick` or `add` command a line, without `model-hoarder`, each self-contained, with every value written out rather than left to defaults, which may change, and comments saying what was chosen and why; words separated by spaces, without quoting; blank lines and lines starting with `#` are skipped; up to 64 KiB, and 256 words a line, a longer line refused. Batches are kept in [batches/](../batches/), `batchN.txt` for batch N.[^user-pick]
+* **File:** the batch's spec: a `pick` or `add` command a line, without `model-hoarder`, each self-contained, with every value written out rather than left to defaults, which may change, and comments saying what was chosen and why; words separated by spaces, without quoting; blank lines and lines starting with `#` are skipped; up to 64 KiB, and 256 words a line, a longer line refused. Batches are kept in [batches/](../batches/README.md), `RANKING-SZ.txt` for a ranking and size group.[^user-pick]
 * **Order:** each line's picks count as taken for the lines after it, so no model is picked twice, and one a later line ranks fills its place there.
 * **Options:** `--archive`, `--budget`, and the script's options go on the `batch` command, applying to every line; a line giving one is refused, so a batch's lines say only what to pick.
 * **Header:** the script's header says `# made by: model-hoarder batch FILE`, then each of its commands, `#   LINE`.
-* **Example:** `model-hoarder batch batches/batch2.txt --archive /path/to/archive --budget 5TB > scripts/batch2.sh`; run against an archive that already holds the batch, it writes an empty script.
+* **Example:** `model-hoarder batch batches/popular-512GB.txt --archive /path/to/archive --budget 5TB > scripts/popular-512GB.sh`; run against an archive that already holds the batch, it writes an empty script.
 * **Exit status:** 1, with nothing written, if a line is malformed, a lookup fails, a models.dev file can't be read, or the picks go over `--budget`.
 
 ## Cache
