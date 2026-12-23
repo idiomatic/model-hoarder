@@ -123,7 +123,7 @@ fn parseShared(shared: *Shared, flag: SharedFlag, value: []const u8) ParseError!
             if (shared.parallel < 1 or shared.parallel > script.max_parallel) return error.InvalidParallel;
         },
         .@"--endpoint" => {
-            if (!isEndpoint(value)) return error.InvalidEndpoint;
+            if (!script.isEndpoint(value)) return error.InvalidEndpoint;
             shared.endpoint = value;
         },
         .@"--token-file" => shared.token_file = value,
@@ -381,7 +381,7 @@ fn parseVariants(arena: std.mem.Allocator, args: []const []const u8, culprit: *?
         switch (flag) {
             .@"--list" => options.list = value,
             .@"--endpoint" => {
-                if (!isEndpoint(value)) return error.InvalidEndpoint;
+                if (!script.isEndpoint(value)) return error.InvalidEndpoint;
                 options.endpoint = value;
             },
             .@"--token-file" => options.token_file = value,
@@ -462,18 +462,6 @@ fn parseCatalog(args: []const []const u8, culprit: *?[]const u8) ParseError!Cata
     return options;
 }
 
-/// Whether `url` is `http` or `https`, a host of letters, digits, `.`, and
-/// `-`, and an optional port: no path, so the Hub's paths follow it.
-fn isEndpoint(url: []const u8) bool {
-    const rest = if (std.mem.startsWith(u8, url, "https://")) url[8..] else if (std.mem.startsWith(u8, url, "http://")) url[7..] else return false;
-    const colon = std.mem.indexOfScalar(u8, rest, ':');
-    const host = rest[0 .. colon orelse rest.len];
-    if (host.len == 0 or host.len > 253) return false;
-    for (host) |c| if (!std.ascii.isAlphanumeric(c) and c != '.' and c != '-') return false;
-    if (colon) |c| _ = std.fmt.parseInt(u16, rest[c + 1 ..], 10) catch return false;
-    return true;
-}
-
 /// A usage error in everyday words.
 fn usageMessage(err: ParseError) []const u8 {
     return switch (err) {
@@ -482,7 +470,7 @@ fn usageMessage(err: ParseError) []const u8 {
         error.UnknownOption => "unknown option",
         error.MissingValue => "option needs a value",
         error.InvalidProgress => "--progress takes meter or quiet",
-        error.InvalidEndpoint => "--endpoint takes http(s)://HOST[:PORT], with no path",
+        error.InvalidEndpoint => "--endpoint takes https://HOST[:PORT], or http:// on 127.0.0.1 or localhost, with no path",
         error.InvalidDate => "--since takes YYYY-MM-DD or YYYY-MM",
         error.InvalidUploaders => "--uploaders takes up to 32 Hugging Face names, comma-separated",
         error.InvalidRam => "--ram takes a size with its unit, as 12GB",
@@ -813,7 +801,9 @@ const Hub = struct {
                     // Room for the location and the path it may merge with.
                     var aux = try arena.alloc(u8, location.len + url.len + 1024);
                     @memcpy(aux[0..location.len], location);
-                    uri = uri.resolveInPlace(location.len, &aux) catch return error.HttpStatus;
+                    const next = uri.resolveInPlace(location.len, &aux) catch return error.HttpStatus;
+                    if (!mayRedirect(uri, next)) return error.HttpStatus;
+                    uri = next;
                 },
             }
         }
@@ -879,6 +869,13 @@ const Hub = struct {
         };
         _ = response.reader(&.{}).discardRemaining() catch return error.Unreachable;
         return ex;
+    }
+
+    /// Whether a redirect from `from` may be followed to `to`: never from
+    /// https to anything else, so an answer can't be read or changed in
+    /// transit.
+    fn mayRedirect(from: std.Uri, to: std.Uri) bool {
+        return !std.ascii.eqlIgnoreCase(from.scheme, "https") or std.ascii.eqlIgnoreCase(to.scheme, "https");
     }
 
     /// `scheme://host:port`, which decides where the token may go.
@@ -1876,12 +1873,6 @@ test "parses arguments" {
     try t.expectEqual(pick.Labs.one_per_lab, (try parseJob(arena, &.{ "pick", "--memory", "32GB", "--popular", "3", "--one-per-lab" }, &culprit)).pick.rule.labs);
 }
 
-test "checks endpoints" {
-    const t = std.testing;
-    for ([_][]const u8{ "https://huggingface.co", "https://hf-mirror.com", "http://127.0.0.1:8080", "http://localhost:1" }) |good| try t.expect(isEndpoint(good));
-    for ([_][]const u8{ "", "huggingface.co", "https://", "https://h/", "https://h:x", "https://h:70000", "https://a b", "ftp://h", "https://h'" }) |bad| try t.expect(!isEndpoint(bad));
-}
-
 test "a GGUF's quantization is its largest group of files" {
     const t = std.testing;
     var arena_state: std.heap.ArenaAllocator = .init(t.allocator);
@@ -2003,4 +1994,12 @@ test "a request past its deadline is abandoned" {
     };
     var buf: [64]u8 = undefined;
     try t.expectError(error.TimedOut, h.get(arena, "/stalls", &buf));
+}
+
+test "redirects never leave https" {
+    const t = std.testing;
+    const https = try std.Uri.parse("https://huggingface.co/a");
+    try t.expect(Hub.mayRedirect(https, try std.Uri.parse("https://cdn.example/b")));
+    try t.expect(!Hub.mayRedirect(https, try std.Uri.parse("http://cdn.example/b")));
+    try t.expect(Hub.mayRedirect(try std.Uri.parse("http://127.0.0.1:1/a"), try std.Uri.parse("http://127.0.0.1:2/b")));
 }

@@ -225,15 +225,25 @@ fn isRepoId(id: []const u8) bool {
     return isSafePath(id) and std.mem.count(u8, id, "/") == 1;
 }
 
-/// Whether `endpoint` is safe inside single quotes, outside curl's URL
-/// globs, and in a Markdown link in a table: `http` or `https`, then
-/// printable ASCII with no quote, backslash, space, glob character
-/// (`{}[],`), `|`, parenthesis, or path.
-pub fn isSafeEndpoint(endpoint: []const u8) bool {
-    const rest = if (std.mem.startsWith(u8, endpoint, "https://")) endpoint[8..] else if (std.mem.startsWith(u8, endpoint, "http://")) endpoint[7..] else return false;
-    if (rest.len == 0) return false;
-    for (rest) |c| if (c <= ' ' or c > '~' or std.mem.indexOfScalar(u8, "'\"\\{}[],/|()", c) != null) return false;
+/// Whether `url` is an endpoint: `https`, or `http` only on loopback, as a
+/// token sent there would cross the network in the clear; then a host of
+/// letters, digits, `.`, and `-`, so no `@` can name another host, and an
+/// optional port; no path, so the Hub's paths follow it. Safe, so, inside
+/// single quotes, outside curl's URL globs, and in a Markdown link.
+pub fn isEndpoint(url: []const u8) bool {
+    const rest = if (std.mem.startsWith(u8, url, "https://")) url[8..] else if (std.mem.startsWith(u8, url, "http://")) url[7..] else return false;
+    const colon = std.mem.indexOfScalar(u8, rest, ':');
+    const h = rest[0 .. colon orelse rest.len];
+    if (h.len == 0 or h.len > 253) return false;
+    for (h) |c| if (!std.ascii.isAlphanumeric(c) and c != '.' and c != '-') return false;
+    if (colon) |c| _ = std.fmt.parseInt(u16, rest[c + 1 ..], 10) catch return false;
+    if (std.mem.startsWith(u8, url, "http://") and !std.mem.eql(u8, h, "127.0.0.1") and !std.ascii.eqlIgnoreCase(h, "localhost")) return false;
     return true;
+}
+
+/// An endpoint's host, with its port.
+fn host(endpoint: []const u8) []const u8 {
+    return endpoint[std.mem.indexOf(u8, endpoint, "://").? + 3 ..];
 }
 
 /// Whether `text` is safe on one comment line: printable ASCII.
@@ -270,7 +280,7 @@ pub const WriteError = Io.Writer.Error || error{UnsafeEntry};
 /// The most transfers `parallel` may ask curl for at once.
 pub const max_parallel = 64;
 
-/// Writes the script. The endpoint must pass `isSafeEndpoint`, every
+/// Writes the script. The endpoint must pass `isEndpoint`, every
 /// repository id `isRepoId`, every file `isSafePath`, and every fact
 /// `isFactValue`; and entries must come grouped by repository, in
 /// `header.repos`' order, each at its repository's commit. A call that
@@ -279,7 +289,7 @@ pub const max_parallel = 64;
 /// With `parallel` above 1, each repository's files are one `curl -Z` line,
 /// fetched that many at a time; with 1, each file is its own `curl` line.
 pub fn write(w: *Io.Writer, header: Header, entries: []const Entry, progress: Progress, parallel: u16) WriteError!void {
-    if (!isSafeEndpoint(header.endpoint)) return error.UnsafeEntry;
+    if (!isEndpoint(header.endpoint)) return error.UnsafeEntry;
     for (entries) |e| if (!isRepoId(e.repo) or !isSafePath(e.file) or !isHex(&e.commit) or !isHex(&e.sha256)) return error.UnsafeEntry;
     for (header.repos) |r| {
         if (!isRepoId(r.id) or !isHex(&r.sha)) return error.UnsafeEntry;
@@ -298,7 +308,7 @@ pub fn write(w: *Io.Writer, header: Header, entries: []const Entry, progress: Pr
     try w.writeAll(usage);
     for (header.failures) |f| try w.print("# failed: {s}\n", .{f});
     for (header.repos) |r| if (r.gated) {
-        try w.print("# Gated repositories need curl 8.3 or later, your Hugging Face token in {s}, and their terms accepted on huggingface.co.\n", .{token_file});
+        try w.print("# Gated repositories need curl 8.3 or later, your Hugging Face token in {s}, and their terms accepted on {s}.\n", .{ token_file, host(header.endpoint) });
         break;
     };
     try w.writeAll(prelude);
@@ -430,9 +440,8 @@ test "refuses unsafe paths, URLs, and facts" {
     for ([_][]const u8{ "o/n/a.json", "o/n/UD-Q4_K_XL/x-00001-of-00002.gguf", "o/n/.gitattributes", "o/n/a+b=c@d" }) |good| {
         try testing.expect(isSafePath(good));
     }
-    try testing.expect(isSafeEndpoint("https://huggingface.co"));
-    try testing.expect(isSafeEndpoint("http://127.0.0.1:8080"));
-    for ([_][]const u8{ "ftp://x", "https://", "https://x/", "https://x'", "https://a b", "https://{a,b}", "https://a|b", "https://a)b" }) |bad| try testing.expect(!isSafeEndpoint(bad));
+    for ([_][]const u8{ "https://huggingface.co", "https://hf-mirror.com:8443", "http://127.0.0.1:8080", "http://localhost:1" }) |good| try testing.expect(isEndpoint(good));
+    for ([_][]const u8{ "", "huggingface.co", "ftp://x", "https://", "https://x/", "https://x'", "https://a b", "https://{a,b}", "https://a|b", "https://a)b", "https://h:x", "https://h:70000", "https://huggingface.co@evil.example", "http://huggingface.co", "http://127.0.0.2" }) |bad| try testing.expect(!isEndpoint(bad));
     var out: Io.Writer.Allocating = .init(testing.allocator);
     defer out.deinit();
     const entries = [_]Entry{.{ .repo = "o/n", .commit = sample_commit, .file = "'; rm -rf ~; '", .size = 1, .sha256 = sample_sha }};
