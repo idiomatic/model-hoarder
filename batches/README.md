@@ -1,22 +1,19 @@
 # Batches
 
-The archive's picks are specs here, one per ranking and size, `RANKING-SZ.txt`: RANKING `popular`, `best`, or `diverse`, and SZ the most memory its models need, as `best-32GB.txt`; self-contained `pick` and `add` lines, every value written out, under comments saying what was chosen and why. A group's record is the download script `model-hoarder batch` writes from it, kept apart in [scripts/](../scripts/) as `RANKING-SZ.sh`, the name it has in the archive's root, pinning each repository's commit and each file's SHA-256, which the spec can't reproduce once the Hub moves on; the format is in [docs/cli.md](../docs/cli.md#batch), and how `pick` chooses in [docs/selection.md](../docs/selection.md).[^user-lists][^user-groups]
+The archive's rules, a file per ranking and size, `RANKING-SZ.txt`, as `best-32GB.txt`: self-contained `pick` and `add` lines, every value written out, under comments saying what was chosen and why. The file format is in [docs/cli.md](../docs/cli.md#batch); how `pick` chooses, in [docs/selection.md](../docs/selection.md).[^user-lists][^user-groups]
 
 ## Running one
 
-* **Command:** `model-hoarder batch batches/RANKING-SZ.txt --archive ARCHIVE --budget SIZE > scripts/RANKING-SZ.sh`, in this repository's root, with the archive's root as ARCHIVE, so what it already holds isn't picked again.
-* **Script:** commit `scripts/RANKING-SZ.sh` with its spec's change, then copy it into the archive's root and run it there, as [docs/download-script.md](../docs/download-script.md#running-it) says; the two copies stay identical, so a regenerated script is a commit too.[^user-scripts]
-* **Rerunning:** against an archive that already holds the group, it writes an empty script; with newer data, it writes what has changed.
-* **Changing:** once a group's script is written, change only its comments, and leave the script as written; add rules in a new line, or a new group.
+* **Command:** `model-hoarder batch batches/RANKING-SZ.txt --archive ARCHIVE --budget SIZE > scripts/RANKING-SZ.sh`, in this repository's root, ARCHIVE the archive's root, so what it holds isn't picked again; with nothing new, the script is empty.
+* **Script:** the group's record, pinning each repository's commit and each file's SHA-256, which the spec can't reproduce once the Hub moves on. Commit it with its spec's change, then copy it into the archive's root, under the same name, and run it there, as [docs/download-script.md](../docs/download-script.md#running-it) says; the two copies stay identical.[^user-scripts]
+* **Changing:** once a group's script is written, change only the spec's comments; add rules as new lines or groups.
 
 ## Groups
 
 * **Rankings:** `popular`, the most downloaded; `best`, the best scoring among their size; `diverse`, the labs' spread: the biggest labs' most popular (`--top-labs`), and every rule taking a lab once each (`--one-per-lab`).[^user-groups]
-* **Repeated:** a rule both ranked and diverse, as `--popular 3 --one-per-lab`, is in its ranking's group and in `diverse`'s, and a model a rule takes is in each group it's in; the archive holds it once, as a later group's run finds it there.[^user-groups]
-* **Sizes:** 12 GB, a small machine's usable memory, whole or with a resident part that fits; then 12 to 32, 32 to 128, and 128 to 512 GB, whole.[^user-groups]
-* **From batches:** the archive was first written in three batches, by date: batch 0, four models chosen by hand; batch 1, models from 2026-07 on up to 128 GB, within 2 TB; batch 2, those up to 512 GB, and older ones from 2026-01 to 2026-06, within 5 TB. On December 23, 2026, the user regrouped their rules by size, then by ranking and size, each rule kept as written; batch 0's models are [hand-picked.txt](hand-picked.txt). The batches' specs are in Git's history.[^user-groups]
-* **Batch scripts:** `batch0.sh`, `batch1.sh`, and `batch2.sh`, the scripts the batches wrote, stay in [scripts/](../scripts/) as they are in the archive's root, the record of what was downloaded; their picks are the groups' so far.
-* **Across groups:** each group is run alone, and a batch's lines are independent, each taking what it would alone, so a model fitting two bands, as one partly resident in 12 GB and whole in 32 GB, is taken in both, as two variants, the repetition the user chose. Run against the archive on December 23, 2026, the 12 to 32 GB rules for older models took Qwen3.6-35B-A3B as an MLX 4-bit, 20.4 GB, beside the resident rules' GGUF that batch 2 held. Complexity comes from layering groups, and from running a script partly.[^user-groups]
+* **Sizes:** SZ, the most memory a model needs: 12 GB, a small machine's usable memory, whole or with a resident part that fits; then 12 to 32, 32 to 128, and 128 to 512 GB, whole.[^user-groups]
+* **Repeats:** a rule both ranked and diverse, as `--popular 3 --one-per-lab`, is in both groups, and groups run alone, with independent lines, so a model fitting two bands, partly resident in 12 GB and whole in 32 GB, is taken in each, as two variants. The archive holds each variant once: a later run finds it in place. Run against the archive on December 23, 2026, the 12 to 32 GB rules took Qwen3.6-35B-A3B as an MLX 4-bit, 20.4 GB, beside the resident rules' GGUF. Complexity comes from layering groups, and running a script partly.[^user-groups]
+* **History:** the archive was first written in three batches, by date: batch 0, four models chosen by hand, now [hand-picked.txt](hand-picked.txt); batch 1, models from 2026-07 on up to 128 GB, within 2 TB; batch 2, those up to 512 GB, and older ones from 2026-01 to 2026-06, within 5 TB. On December 23, 2026, the user regrouped their rules, each kept as written; the batches' specs are in Git's history. Their scripts, `batch0.sh` to `batch2.sh`, stay in [scripts/](../scripts/) as the archive holds them, the record of what was downloaded.[^user-groups]
 
 | Group | Rules | Notes |
 |---|---|---|
@@ -28,16 +25,15 @@ The archive's picks are specs here, one per ranking and size, `RANKING-SZ.txt`: 
 
 ## Named batches
 
-* **Named:** a list of the user's, as `top-open-medium.txt`, resolved to pinned `add` lines, each under a comment saying which model it is and why that variant; without a script yet.[^user-named]
-* **Overlap:** a named batch may repeat what the groups or other named batches hold, as another variant or the same one.[^user-named]
+* **Named:** a list of the user's, as `top-open-medium.txt`, resolved to pinned `add` lines, each under a comment naming the model and why that variant; it may repeat what other files hold, as the same variant or another.[^user-named]
 
-| Batch | Picks | Script | Notes |
-|---|---|---|---|
-| [top-open-medium](top-open-medium.txt) | The user's list of medium models, mostly GGUF 4-bit: 9 repositories, 599.0 GB | | Named |
-| [top-open-moe-for-swe](top-open-moe-for-swe.txt) | The user's list of mixture-of-experts models for software engineering: 5 repositories, 3035.1 GB | | Named |
-| [modelfit-mini-64-text](modelfit-mini-64-text.txt) | modelfit.io's text models for a 64 GB Mac mini: 6 repositories, 152.6 GB | | Named |
-| [modelfit-studio-128-text](modelfit-studio-128-text.txt) | modelfit.io's text models for a 128 GB Mac Studio: 8 repositories, 437.3 GB | | Named |
-| [modelfit-studio-256-text](modelfit-studio-256-text.txt) | modelfit.io's text models for a 256 GB Mac Studio: 16 repositories, 1164.9 GB | | Named |
+| Batch | Picks |
+|---|---|
+| [top-open-medium](top-open-medium.txt) | The user's list of medium models, mostly GGUF 4-bit: 9 repositories, 599.0 GB |
+| [top-open-moe-for-swe](top-open-moe-for-swe.txt) | The user's list of mixture-of-experts models for software engineering: 5 repositories, 3035.1 GB |
+| [modelfit-mini-64-text](modelfit-mini-64-text.txt) | modelfit.io's text models for a 64 GB Mac mini: 6 repositories, 152.6 GB |
+| [modelfit-studio-128-text](modelfit-studio-128-text.txt) | modelfit.io's text models for a 128 GB Mac Studio: 8 repositories, 437.3 GB |
+| [modelfit-studio-256-text](modelfit-studio-256-text.txt) | modelfit.io's text models for a 256 GB Mac Studio: 16 repositories, 1164.9 GB |
 
 [^user-lists]: The user's request, December 22, 2026, to simplify or eliminate list files, and choice of batch files of command lines.
 [^user-named]: The user's lists and direction, December 22, 2026, that named batches may overlap; resolving them to pinned `add` lines, an agent's, approved.

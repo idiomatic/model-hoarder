@@ -1,18 +1,18 @@
 # Selection
 
-How `pick` chooses models, line by line, and so how a batch does. The options are in [cli.md](cli.md#pick); batches in [batches/](../batches/README.md).
+How `pick` chooses models, and so how a batch's lines do. Option syntax is in [cli.md](cli.md#pick); the archive's rules in [batches/](../batches/README.md).
 
 ## Aims
 
 * **Popular, good, and diverse:** the archive weighs popularity and benchmark scores, and spans labs rather than taking only the top lab's models.[^user-objective]
 * **Published scores:** scores come from published benchmark results, not benchmarks run locally; see [sources.md](sources.md#scores).[^user-objective]
-* **Rules, not weights:** each `pick` line is one rule: so many models whose variant needs a band of memory, by popularity or by score, under a constraint on labs. A batch is a file of such lines.[^user-pick]
+* **Rules, not weights:** each `pick` line is one rule: so many models in a band of memory, by popularity or score, under a constraint on labs; a batch is a file of them.[^user-pick]
 
 ## Candidates
 
 * **Who:** models.dev's open-weight general text models with a Hugging Face repository, released on or after `--since` and before `--before`, where given, and not `--exclude`d, read from `--models-dev` with [corrections](sources.md#corrections) applied. General means type `chat` (or none) with text among its outputs; specialties (embedding, reranking, decision, speech, transcription, image, video, and extraction models) are left out.[^user-plan-filters] A model's first repository is its base.
 * **Window:** `--since` and `--before` compare release dates as text, so `--before 2026-07` ends with June. Models outside the window, or excluded, remain score peers.[^user-batch2]
-* **Popularity:** its repositories' recent downloads on Hugging Face, one request each, which also gives its base's parameter count; asked for every general model, peers included, and cached.
+* **Popularity:** its repositories' recent Hugging Face downloads, one request each, which also gives its base's parameter count; asked for every general model, peers included.
 
 ## Variants
 
@@ -31,7 +31,7 @@ How `pick` chooses models, line by line, and so how a batch does. The options ar
 * **`--memory BAND`:** models whose whole variant needs memory in BAND, `[MIN..]MAX`, each a size with its unit, more than MIN (none if omitted) and at most MAX: `12GB`, `12GB..32GB`.[^user-memory-groups]
 * **`--resident BAND`:** models too big to hold whole in BAND, as neither their MLX 4-bit nor their GGUF fits it, but whose resident part fits it, the rest read from storage as needed, reading at most 1 GB per token. Today these are mixture-of-experts models, whose experts are read as a token needs them, by llama.cpp from a GGUF.[^user-resident]
 * **Overlap:** bands may overlap, and a model may fit more than one, as a mixture-of-experts model may be held whole in 32 GB or partly resident in 12; a model is taken in each band whose rule ranks it, as the variant that band chooses.[^user-independent]
-* **Active size:** the GB a mixture-of-experts variant uses per token, shown in the index: from the active parameters a name states by convention (`35B-A3B`: 3 billion), the model's id, its base's, or its variant's, at the variant's bytes per parameter (its size over the base's total, else 0.55), else from the base's config as `variants` estimates it. The name comes first because a config's estimate counts embedding tables, of which a token reads only a row, as read in full: Qwen4-35B-A3B's came to 14.5 GB, its name's to 1.7.[^user-active]
+* **Active size:** the GB a mixture-of-experts variant uses per token, shown in the index: the active parameters its name states (`35B-A3B`: 3 billion; the model's id, its base's, or its variant's), at the variant's bytes per parameter (its size over the base's total, else 0.55); else the base's config, as `variants` estimates it. Names come first, as a config's estimate counts embedding tables in full, though a token reads one row: Qwen4-35B-A3B's came to 14.5 GB, its name's to 1.7.[^user-active]
 * **Limit:** `--resident` assumes llama.cpp, which reads GGUF experts from storage as needed; the estimates are as `variants`' are.[^memory]
 
 ## Ranking
@@ -39,14 +39,14 @@ How `pick` chooses models, line by line, and so how a batch does. The options ar
 * **`--popular N`:** the N most downloaded models in the band. **`--best N`:** the N best scoring among their size. N is 1 to 100.
 * **Score, among its size:** a model is scored against the band's peers: general models of any age, not only those in the window, whose base, at 0.55 bytes per parameter (a typical 4-bit variant), would fall in the band, or for `--resident`, above it, known from parameter counts before any lookup. Among them, within each group of benchmark entries sharing a name (ignoring case) and version, whatever their metric label, with at least 10 peers, a model's percentile from its best entry, higher being better; its score is the mean over its benchmarks, if it has at least 2, else none, and a band whose peers share too few benchmarks gets no picks by score.[^user-peer-scores] The index shows a pick's place among them, not its score, as `32GB #1`; see [download-script.md](download-script.md#index).[^user-rank]
 * **Labs:** `--one-per-lab` takes at most one model per lab; `--top-labs L` takes N models from each of the L labs with the most downloads, so `--popular 1 --top-labs 20` is each big lab's most popular. Without either, any number from one lab.
-* **Ranks:** a rule walks its ranking, counting a model once its variant is found in the band, so `popular #N` and `best #N` are ranks within the band. A model whose base has too many or too few parameters for the band, at 0.35 to 0.7 bytes each, is skipped without a lookup; a model is looked up once a run, at about a dozen requests, and a ranking looks up at most 200 models, over all its labs, those already looked up included.
-* **Failed lookups:** a model whose variants can't be looked up, as when a request to the Hub fails (a repository missing, or gated to the token, isn't a failure: its base is of unknown size, or its GGUF repository skipped), is named on stderr, and nothing is written, with exit status 1, rather than a script silently missing it; a repository whose downloads can't be read counts as none, with a warning. Likewise if any of models.dev's files can't be read.
+* **Ranks:** a rule walks its ranking, counting a model once its variant is found in the band, so `popular #N` and `best #N` are ranks within the band. A base with too many or too few parameters for the band, at 0.35 to 0.7 bytes each, is skipped without a lookup; a lookup, about a dozen requests, happens once a run per model, and a ranking looks up at most 200 models over all its labs, earlier lookups included.
+* **Failed lookups:** if a request in a lookup fails, or a models.dev file can't be read, the model is named on stderr and nothing is written (exit 1), rather than a script silently missing it. A repository missing or gated to the token isn't a failure: its base is of unknown size, or its GGUF repository skipped. A repository whose downloads can't be read counts as none, with a warning.
 
 ## Archived and taken
 
-* **Archived:** with `--archive DIR`, the repositories there with a manifest, `OWNER/NAME.sha256`, count as archived, up to 100,000. A model a rule takes is archived if any repository holding its chosen variant is, its chosen one or the same format and quantization from another uploader, so a change in which uploader is most downloaded doesn't take it again, while another variant of it, such as an 8-bit one, doesn't count. A GGUF repository holds many quantizations, so it counts only if its manifest lists a `.gguf` file with `Q4_K_M` in its name.[^user-lists]
-* **Taken:** in a batch, a variant an earlier line took, in any repository, as for archived ones, counts as taken for later lines; another variant of the same model doesn't, so each line takes what it would alone, and the script holds each repository once.[^user-independent]
-* **Places:** an archived or taken model fills its place in the rule's count and its lab's, but isn't written again or counted toward the budget, so a rerun writes only what has changed since, and rules don't skip past held models to take weaker ones.[^user-lists]
+* **Archived:** with `--archive DIR`, repositories with a manifest there, `OWNER/NAME.sha256`, are archived. A pick is archived if its chosen variant is, in its repository or another uploader's, so a change in the most downloaded uploader doesn't take it again; another variant, such as an 8-bit one, doesn't count. A GGUF repository counts only if its manifest lists a `.gguf` file with `Q4_K_M` in its name.[^user-lists]
+* **Taken:** in a batch, a variant an earlier line took counts as taken for later lines, as an archived one does; another variant of the same model doesn't, so each line takes what it would alone, and the script holds each repository once.[^user-independent]
+* **Places:** an archived or taken model fills its place in the rule's count and its lab's but isn't written again or counted toward the budget, so a rerun writes only what's changed, and rules don't skip past held models to weaker ones.[^user-lists]
 * **Budget:** `--budget SIZE` caps what a run adds, as `5TB`; over it, nothing is written.
 
 ## Output

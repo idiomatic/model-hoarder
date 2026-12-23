@@ -7,6 +7,7 @@ Scope, plans, and findings for model-hoarder. Each item moves into the docs when
 * **Why:** open-weight models may someday become harder to obtain, so archive some while they're available.[^user-objective]
 * **What:** a tool that decides which models to archive, weighing popularity and benchmark scores, with diversity across labs, and writes a download script other archivists can share.[^user-objective]
 * **Periodic:** run again as new models appear, each run revising the selection.[^user-objective]
+* **Name:** model-hoarder, after the notes' title, LLM Hoarder; formerly model-archive.[^user-name]
 
 ## Constraints
 
@@ -16,8 +17,8 @@ Scope, plans, and findings for model-hoarder. Each item moves into the docs when
 * **Platforms:** macOS, Linux, and Windows, each on x86_64 and aarch64, checked by `zig build check`; the scripts it writes need a POSIX `sh`.[^rules-platforms]
 * **Limit:** Windows is compiled by `zig build check` and released, but CI runs the tests only on Linux and macOS, and the scripts need a POSIX shell there (Git Bash or WSL).[^memory]
 * **Weights:** stored outside Git.[^user]
-* **Budget:** each batch's, in its batch file; batch 1's was 2 TB.[^user-output]
-* **RAM:** batch 1's smallest band is 12 GB; larger-than-RAM mixture-of-experts models count where their resident part fits and a server keeps experts on SSD.[^user-experts]
+* **Budget:** given per run, `--budget`; batch 1's was 2 TB.[^user-output]
+* **RAM:** the smallest band is 12 GB; larger-than-RAM mixture-of-experts models count where their resident part fits and a server keeps experts on SSD.[^user-experts]
 
 ## Deferred
 
@@ -33,9 +34,8 @@ Scope, plans, and findings for model-hoarder. Each item moves into the docs when
 
 ## Next
 
-* **Batches:** each batch's spec and script are in [batches/](batches/README.md).[^user-lists]
-* **Thin scores:** models.dev's benchmarks are too sparse to score models among their size: on December 22, 2026, with `--since 2026-07`, no peer up to 12 GB or up to 128 GB had a score. Batch 1 accepts that, picking by score only where the data allows; the ways to more scores are on the back burner, below.[^user-thin-scores]
-* **Later batches:** originals and higher-precision variants, as 8-bit, bands above 512 GB once such memory is mass-market, specialties, other popularity sources (OpenRouter, Ollama, ModelScope), independent evaluators' scores, and exact expert sizes.[^memory]
+* **Thin scores:** models.dev's benchmarks are too sparse to score models among their size: on December 22, 2026, with `--since 2026-07`, no peer up to 12 GB or up to 128 GB had a score. The rules accept that, picking by score only where the data allows; ways to more scores are on the back burner, below.[^user-thin-scores]
+* **Later groups:** originals and higher-precision variants, as 8-bit, bands above 512 GB once such memory is mass-market, specialties, other popularity sources (OpenRouter, Ollama, ModelScope), independent evaluators' scores, and exact expert sizes.[^memory]
 
 ## Back burner
 
@@ -49,14 +49,11 @@ Deprioritized: planned, but not pursued until scores come to matter more than po
 
 ## Unresolved
 
-* **Weighing:** settled for batch 1 as rules, in [docs/selection.md](docs/selection.md); later batches may revisit.
-* **Cells:** batch 1 takes one variant per model: MLX 4-bit, or GGUF Q4_K_M for a resident band; more per model, and originals, are for later batches.
-* **Variant sources:** for batch 1, the most downloaded of the same variant wins, as `pick` does.
+* **Cells:** a rule takes one variant per model, MLX 4-bit or, for a resident band, GGUF Q4_K_M; more per model, and originals, are for later groups.
 * **Between runs:** additions settled by `--archive` ([docs/selection.md](docs/selection.md)); whether a run reports models dropped or updated since the last, and whether dropped files are kept, is open.
-* **Normalizing scores:** batch 1 uses mean percentiles within matching models.dev entries (see [docs/selection.md](docs/selection.md)); combining independent evaluators, and models with no entries, are for later batches.
+* **Normalizing scores:** mean percentiles within matching models.dev entries, as [docs/selection.md](docs/selection.md#ranking) says; combining independent evaluators, and models with no entries, are open.
 * **Quantized scores:** whether and how to weigh a variant's quality loss, given no common source for it.
 * **Scraping:** how to keep the OpenRouter and Ollama scrapers working as their pages change, and what a run does when one fails.
-* **Name:** settled: model-hoarder, after the notes' title, LLM Hoarder; formerly model-archive.[^user-name]
 * **API keys:** llm-stats needs a key; where it's kept, per the rules on secrets. Artificial Analysis's is `~/.config/model-hoarder/aa-key`, mode 0600.
 
 ## Findings
@@ -105,5 +102,4 @@ From the security audit of December 22, 2026, at `bccfaed`, by trust boundary; n
 [^user-thin-scores]: The user's choice, December 2026, to accept thin scores for batch 1, and the two ways forward named.
 [^user-back-burner]: The user's decision, December 22, 2026, to put Artificial Analysis and self-testing on the back burner, and to document the plan; its details are an agent's proposals from that day, after a look at DeepSWE and Artificial Analysis's API that the user prompted.
 [^user-name]: The user's choice, December 22, 2026, of model-hoarder over model-archive and an agent's other proposals (hoarder, llm-hoarder, stockpile, larder).
-[^user-lists]: The user's request, December 22, 2026, to simplify or eliminate list files, and choice of batch files of command lines.
 [^memory]: Suggested by an agent, with no source.

@@ -1,6 +1,6 @@
 # Benchmarks
 
-The benchmarks model-hoarder reads, shows, or watches: what each measures, its versions, and how many models models.dev reports it for. Maintained: update it when the models.dev submodule is refreshed, when the index's columns change, or when a benchmark comes into view.[^user-catalog]
+The benchmarks model-hoarder reads, shows, or watches: what each measures, its versions, and how many models models.dev reports it for. Update it when the models.dev submodule is refreshed, the index's columns change, or a benchmark comes into view.[^user-catalog]
 
 ## Coverage
 
@@ -30,14 +30,14 @@ The benchmarks model-hoarder reads, shows, or watches: what each measures, its v
 | StepCodeBench | | 0 | Unknown | | the notes |
 | DRACO | | 0 | Unknown | | the notes |
 
-* **Used:** "index column" is a column of the archive's index ([download-script.md](download-script.md#index)); "opencode.ai" is its benchmark picker's six, which the user observed on December 22, 2026, presumably from models.dev; "the notes" is the user's list of benchmarks to evaluate models by: DeepSWE v1.1, ProgramBench, Agents' Last Exam (ALE-cli), FrontierFinance, StepCodeBench, Terminal-Bench v4, GDPval-AA v2.1, and DRACO, from their notes of December 2026 ([notes-2026-12.md](notes-2026-12.md)).[^user-catalog]
-* **Measures:** from each benchmark's own page where linked, as an agent recalls them; "Unknown" where no source was at hand.[^memory]
-* **Unlisted:** models.dev has about 100 other benchmarks, each reported for fewer models, such as SciCode (16), NL2Repo (14), and SWE-bench Multilingual (12).
+* **Used:** "index column" is a column of the archive's index ([download-script.md](download-script.md#index)); "opencode.ai" is that site's benchmark picker's six, as the user saw them on December 22, 2026, presumably from models.dev; "the notes" is the user's list of benchmarks to evaluate models by, in [notes-2026-12.md](notes-2026-12.md).[^user-catalog]
+* **Measures:** as an agent recalls them, from each benchmark's own page where linked; "Unknown" where no source was at hand.[^memory]
+* **Unlisted:** about 100 other benchmarks, each reported for fewer models, such as SciCode (16), NL2Repo (14), and SWE-bench Multilingual (12).
 
 ## Findings
 
-* **Versions written differently:** GDPval-AA appears as `2` and `v2`, which `pick`'s scores count as different benchmarks; a version's leading `v` could be dropped when grouping, or corrected upstream.[^memory]
-* **Index columns and opencode.ai's:** the index shows SWE-bench Verified, which opencode.ai's picker doesn't; opencode.ai shows DeepSWE 1.1 (40 models), SWE-bench Pro (29), and BrowseComp (15), which the index doesn't. Whether to follow opencode.ai's six is open.[^user-catalog]
+* **Versions written differently:** GDPval-AA appears as `2` and `v2`, which `pick`'s scores count as different benchmarks; drop a version's leading `v` when grouping, or correct it upstream.[^memory]
+* **Index columns and opencode.ai's:** the index shows SWE-bench Verified, which opencode.ai's picker doesn't; opencode.ai shows DeepSWE 1.1, SWE-bench Pro, and BrowseComp, which the index doesn't. Unresolved: whether to follow opencode.ai's six.[^user-catalog]
 
 [^user-catalog]: The user's request, December 22, 2026, to maintain a benchmark catalog, with opencode.ai's picker as an example; the layout and counts are an agent's.
 [^memory]: Suggested by an agent, with no source.

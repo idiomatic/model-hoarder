@@ -1,30 +1,30 @@
 # Sources
 
-Where model-hoarder's data comes from, what each source covers, and which are used. Every one is untrusted, as [SECURITY.md](../SECURITY.md) says.[^user-trust]
+Where model-hoarder's data comes from and which sources are used. Every one is untrusted, as [SECURITY.md](../SECURITY.md) says.[^user-trust]
 
 ## models.dev
 
-* **What:** the catalog of models: each model's family, release date, `open_weights`, license, type, `[[weights]]` links to its Hugging Face repositories, and `[[benchmarks]]`.[^user-modelsdev]
+* **What:** the model catalog: each model's family, release date, `open_weights`, license, type, `[[weights]]` links to its Hugging Face repositories, and `[[benchmarks]]`.[^user-modelsdev]
 * **Read:** from its repository ([anomalyco/models.dev](https://github.com/anomalyco/models.dev), `models/<lab>/<model>.toml` on the `dev` branch), not its `api.json`, which omits benchmarks and weights.[^user-modelsdev]
-* **Checkout:** a shallow Git submodule at [vendor/models.dev](../vendor/models.dev), tracking `dev`; a run reads its files locally, `git submodule update --remote` refreshes it in one fetch rather than about 1,200 requests, and the pinned commit records which data a selection used.[^user-submodule]
+* **Checkout:** a shallow Git submodule at [vendor/models.dev](../vendor/models.dev), tracking `dev`, read locally; `git submodule update --remote` refreshes it in one fetch rather than about 1,200 requests, and the pinned commit records which data a selection used.[^user-submodule]
 * **Used by:** `candidates`, `benchmarks`, and `pick`; see [cli.md](cli.md#candidates-and-benchmarks). On December 22, 2026, 498 of its 1,180 model files were open-weight.[^user-modelsdev]
-* **Benchmark entries:** each has a `name`, `score`, `metric`, and `source`, and may have a `version`, `variant`, `harness`, `dataset`, and `date`; names vary in case ("SWE-Bench Pro", "SWE-bench Pro"), and metric labels name one measure many ways. Which benchmarks and how many models report each are in [benchmarks.md](benchmarks.md).[^user-modelsdev]
+* **Benchmark entries:** each has a `name`, `score`, `metric`, and `source`, and may have a `version`, `variant`, `harness`, `dataset`, and `date`; names vary in case ("SWE-Bench Pro", "SWE-bench Pro"), and metric labels name one measure many ways. Which benchmarks, and for how many models, is in [benchmarks.md](benchmarks.md).[^user-modelsdev]
 * **Coverage:** on December 21, 2026, 131 of the 294 open-weight models of 17 major labs had benchmarks, nearly all recent releases among them.[^user-modelsdev]
 
 ## Corrections
 
-models.dev is crowd-edited and sometimes wrong for this project's purposes, as when an OCR model has no type and so reads as a chat model. Corrections fix that locally, without forking models.dev.[^user-corrections]
+models.dev is crowd-edited and sometimes wrong for this project, as when an OCR model has no type and so reads as a chat model; corrections fix that locally, without forking it.[^user-corrections]
 
-* **Files:** `corrections/models/LAB/MODEL.toml`, mirroring models.dev's `models/LAB/MODEL.toml`, in this repository, read from the current folder by `candidates`, `benchmarks`, and `pick`.
-* **Contents:** top-level fields that replace models.dev's: only `name`, `type`, `open_weights`, `release_date`, and `license`; any other key makes the model's file be skipped as invalid, with a message. A comment says why.
-* **Reviewed:** corrections are part of this repository, so they're reviewed like code, and refreshing the submodule never conflicts with them.
+* **Files:** `corrections/models/LAB/MODEL.toml` in this repository, mirroring models.dev's `models/LAB/MODEL.toml`, read from the current folder by `candidates`, `benchmarks`, and `pick`.
+* **Contents:** top-level fields that replace models.dev's, only `name`, `type`, `open_weights`, `release_date`, and `license`; any other key skips the model's file as invalid, with a message. A comment says why.
+* **Reviewed:** like code, as part of this repository; refreshing the submodule never conflicts with them.
 * **Limit:** a correction for a model models.dev renames or deletes is silently unused; `candidates`' `type` column shows whether one took effect.[^memory]
 * **Upstream:** a correction that's plainly models.dev's error could be offered to it as a pull request, with the user's go-ahead each time.
 
 ## Hugging Face
 
-* **Used for:** each model's popularity, its recent downloads; its base's parameter count and config; its quantized variants from known uploaders; and the files, commits, and checksums the download script pins. The requests are in [cli.md](cli.md#usage) and [the code](../src/hub/root.zig).[^user]
-* **Uploaders:** the base model's owner, mlx-community, lmstudio-community, unsloth, and bartowski; see [selection.md](selection.md#variants).[^user-variant-sources]
+* **Used for:** each model's popularity (recent downloads); its base's parameter count and config; its quantized variants; and the files, commits, and checksums the download script pins. The requests are in [cli.md](cli.md#usage) and [the code](../src/hub/root.zig).[^user]
+* **Uploaders:** listed in [selection.md](selection.md#variants).[^user-variant-sources]
 * **Counts:** downloads include CI and servers fetching models, so they overstate use; the sources below would temper them.[^user-popularity]
 
 ## Popularity, not yet used
@@ -41,16 +41,16 @@ Planned for later batches, as [DEVELOPMENT.md](../DEVELOPMENT.md) says:[^user-po
 
 Only models.dev's benchmark entries are used today, as [selection.md](selection.md#ranking) describes.
 
-* **Independent first:** the aim is scores from one evaluator that runs every model the same way; a lab's own number for a benchmark often differs from an independent run, so lab-reported scores only fill gaps.[^user-scores]
+* **Independent first:** prefer one evaluator that runs every model the same way; a lab's own number often differs from an independent run, so lab-reported scores only fill gaps.[^user-scores]
 * **Full precision:** every source scores the original weights, not a quantized variant; some quantizers' cards (Unsloth's) report KL divergence or perplexity for theirs, but no common source does.[^user-scores]
 * **Not used:** Vals.ai and Scale's SEAL leaderboards cover mostly closed models; LMArena measures preference, not benchmarks.[^user-scores]
 
 ### Independent evaluators
 
 * **[Artificial Analysis](https://artificialanalysis.ai/data-api):** its Intelligence Index; the `/api/v2/data/*` endpoints were retired on November 4, 2026.[^user-scores]
-  * **Free tier:** `GET /api/v2/language/models/free?page=N`, 200 models a page, with the key from `~/.config/model-hoarder/aa-key` (mode 0600) in `x-api-key`; 100 requests per 24 hours. It gives headline indices only; `/api/v2/language/models`, with per-benchmark scores, needs Pro (403 for a free key).[^user-aa]
-  * **Coverage, December 22, 2026:** 827 models, 110 with an Intelligence Index (v5.1), about 40 of them open-weight and mostly large; batch 1's picks covered are Qwen4 35B A3B, Muse Glimmer 1.5, and Mistral 5 Nano, and nothing up to 12 GB. Scores are per reasoning setting (Max, High, Non-reasoning); entries have names and slugs but no Hugging Face links, so matching models.dev needs a name table.[^user-aa]
-  * **Cache:** its answers go in model-hoarder's cache, given the daily quota: refetched at most daily, and each day's pages kept, as `~/.cache/model-hoarder/artificialanalysis/YYYY-MM-DD/language-models-free-page-N.json`, a record of scores as they stood. December 22, 2026's five pages are there.[^user-aa-cache]
+  * **Free tier:** `GET /api/v2/language/models/free?page=N`, 200 models a page, with the key from `~/.config/model-hoarder/aa-key` (mode 0600) in `x-api-key`; 100 requests per 24 hours; headline indices only. Per-benchmark scores, `/api/v2/language/models`, need Pro (403 for a free key).[^user-aa]
+  * **Coverage, December 22, 2026:** 827 models, 110 with an Intelligence Index (v5.1), about 40 of them open-weight and mostly large; of batch 1's picks, it covers Qwen4 35B A3B, Muse Glimmer 1.5, and Mistral 5 Nano, and nothing up to 12 GB. Scores are per reasoning setting (Max, High, Non-reasoning); entries have names and slugs but no Hugging Face links, so matching models.dev needs a name table.[^user-aa]
+  * **Cache:** given the daily quota, refetched at most daily, with each day's pages kept as `~/.cache/model-hoarder/artificialanalysis/YYYY-MM-DD/language-models-free-page-N.json`, a record of scores as they stood. December 22, 2026's five pages are there.[^user-aa-cache]
   * **Unresolved:** its [Data Platform Terms](https://artificialanalysiscdn.com/legal/ProDataPlatformTerms.pdf) on redistribution, before its numbers go in shared scripts or the archive's index; attribution to artificialanalysis.ai is required wherever they appear.
 * **[Epoch AI](https://epoch.ai/benchmarks):** its Benchmarking Hub's runs, downloaded as `epoch.ai/data/benchmark_data.zip`.[^user-scores]
 * **Benchmark leaderboards:** [SWE-bench/experiments](https://github.com/SWE-bench/experiments), [Aider's polyglot leaderboard](https://github.com/Aider-AI/aider/blob/main/aider/website/_data/polyglot_leaderboard.yml), [LiveBench](https://livebench.ai) (its `livebench/*` datasets on Hugging Face), [Terminal-Bench](https://www.tbench.ai/leaderboard), and [DeepSWE](https://deepswe.datacurve.ai), scraped.[^user-scores]
