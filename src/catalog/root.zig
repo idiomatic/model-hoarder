@@ -238,19 +238,41 @@ pub fn isId(text: []const u8) bool {
 
 /// Text in a tab-separated field: tabs, newlines, carriage returns, and
 /// backslashes as `\t`, `\n`, `\r`, and `\\`, other control characters as
-/// `\xNN`, so a field never breaks a row and a terminal shows it as is.
+/// `\xNN`, and C1 controls (U+0080 to U+009F) and bidirectional embeddings,
+/// overrides, and isolates (U+202A to U+202E, U+2066 to U+2069) as
+/// `\u{XXXX}`, so a field never breaks a row, steers a terminal, or reorders
+/// what's shown.
 pub const Field = struct {
     text: []const u8,
     pub fn format(self: Field, w: *Io.Writer) Io.Writer.Error!void {
-        for (self.text) |c| switch (c) {
-            '\t' => try w.writeAll("\\t"),
-            '\n' => try w.writeAll("\\n"),
-            '\r' => try w.writeAll("\\r"),
-            '\\' => try w.writeAll("\\\\"),
-            else => if (c < 0x20 or c == 0x7f) try w.print("\\x{x:0>2}", .{c}) else try w.writeByte(c),
-        };
+        var i: usize = 0;
+        while (i < self.text.len) : (i += 1) {
+            const c = self.text[i];
+            if (escapedRune(self.text[i..])) |r| {
+                try w.print("\\u{{{X:0>4}}}", .{r.code});
+                i += r.len - 1;
+                continue;
+            }
+            switch (c) {
+                '\t' => try w.writeAll("\\t"),
+                '\n' => try w.writeAll("\\n"),
+                '\r' => try w.writeAll("\\r"),
+                '\\' => try w.writeAll("\\\\"),
+                else => if (c < 0x20 or c == 0x7f) try w.print("\\x{x:0>2}", .{c}) else try w.writeByte(c),
+            }
+        }
     }
 };
+
+/// The C1 control or bidirectional formatting character `text` starts
+/// with, in UTF-8, if any.
+fn escapedRune(text: []const u8) ?struct { code: u21, len: u3 } {
+    if (text.len >= 2 and text[0] == 0xc2 and text[1] >= 0x80 and text[1] <= 0x9f) return .{ .code = text[1], .len = 2 };
+    if (text.len < 3 or text[0] != 0xe2) return null;
+    const code = (@as(u21, text[1] & 0x3f) << 6 | (text[2] & 0x3f)) | 0x2000;
+    if ((text[1] == 0x80 and text[2] >= 0xaa and text[2] <= 0xae) or (text[1] == 0x81 and text[2] >= 0xa6 and text[2] <= 0xa9)) return .{ .code = code, .len = 3 };
+    return null;
+}
 
 fn field(text: ?[]const u8) Field {
     return .{ .text = text orelse "" };
@@ -399,13 +421,26 @@ fn fuzzModel(_: void, smith: *std.testing.Smith) anyerror!void {
     try writeBenchmarks(&out.writer, &.{m});
     var rows = std.mem.splitScalar(u8, out.written(), '\n');
     while (rows.next()) |row| if (row.len > 0) try testing.expectEqual(@as(usize, 10), std.mem.count(u8, row, "\t"));
+    // And nothing in it steers a terminal or reorders text.
+    for (out.written(), 0..) |c, i| {
+        try testing.expect(c >= 0x20 or c == '\t' or c == '\n');
+        try testing.expect(c != 0x7f and escapedRune(out.written()[i..]) == null);
+    }
 }
 
 // Untrusted input: models.dev's model files.
 test "fuzz: arbitrary model files" {
     try std.testing.fuzz({}, fuzzModel, .{ .corpus = &.{
         "name = \"m\"\nopen_weights = true\nrelease_date = \"2026-07-21\"\n[[weights]]\nurl = \"https://huggingface.co/a/b\"\n[[benchmarks]]\nname = \"x\\ty\"\nscore = 1.5\n",
+        "name = \"m\"\nopen_weights = true\nrelease_date = \"2026-07-21\"\n[[benchmarks]]\nname = \"\\u009b2J\\u202ex\\u2069\"\nscore = 1.5\n",
     } });
+}
+
+test "a field escapes C1 controls and bidirectional formatting" {
+    var out: Io.Writer.Allocating = .init(testing.allocator);
+    defer out.deinit();
+    try out.writer.print("{f}", .{Field{ .text = "a\u{9b}2J\u{202e}b\u{2069}\u{2014}\u{a9}" }});
+    try testing.expectEqualStrings("a\\u{009B}2J\\u{202E}b\\u{2069}\u{2014}\u{a9}", out.written());
 }
 
 test "reads type and outputs, telling general models from specialties" {

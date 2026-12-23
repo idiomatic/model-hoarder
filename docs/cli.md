@@ -51,7 +51,7 @@ Both read [models.dev](https://github.com/anomalyco/models.dev)'s model files, `
 * **`benchmarks`:** one row per benchmark entry: `lab`, `model`, `benchmark`, `version`, `metric`, `score`, `variant`, `harness`, `dataset`, `date`, and `source`, empty where models.dev gives none. Entries compare only when benchmark, version, and metric match; that's left to the reader.[^memory]
 * **`--models-dev DIR`:** a models.dev checkout; `vendor/models.dev`, the submodule, relative to the current folder, by default.
 * **`--since DATE`:** `YYYY-MM-DD` or `YYYY-MM`: only models released on or after it, compared as text, so `--since 2026-07-01` leaves out a model dated just `2026-07`.
-* **Fields:** tabs, newlines, carriage returns, and backslashes appear as `\t`, `\n`, `\r`, and `\\`, other control characters as `\xNN`, so every row is one line.
+* **Fields:** tabs, newlines, carriage returns, and backslashes appear as `\t`, `\n`, `\r`, and `\\`, other control characters as `\xNN`, and C1 controls and bidirectional embeddings, overrides, and isolates (U+202A to U+202E, U+2066 to U+2069) as `\u{XXXX}`, so every row is one line and a terminal shows it as written.[^audit-escapes]
 * **Limits:** a model file up to 64 KiB, nested at most 32 deep, with up to 1,024 keys in a table; up to 100,000 model files, 64 MiB in all.[^audit-totals]
 * **Exit status:** 1 when a lab or model file can't be read, each named on stderr with why (and its line, for a TOML error), the table written without it; 1, with nothing written, when `DIR/models` doesn't exist.
 * **TOML:** the subset models.dev uses: `[table]` and `[[array]]` headers with one-part keys, bare and quoted keys, basic and literal strings, decimal integers and floats, booleans, arrays, and one-line inline tables. Dotted keys, multiline strings, dates, and other number forms are refused as unsupported.[^memory]
@@ -133,6 +133,7 @@ Runs a batch file, the record of one group of the archive, writing one download 
 [^user-pick]: The user's redefinition, December 22, 2026: a batch as self-contained lines, each a rule of a band, a ranking, a count, and labs, as `--memory 32 --popular 10`; `pick` and the option names are an agent's, approved.
 [^user-units]: The user's choice, December 22, 2026, of units written in values, as `12.5GB` and `5TB`.
 [^audit-2-small]: The security audit of December 23, 2026 (S2-L2), which found a hostile listing naming many tiny files could prolong a run without end; 1,000, an agent's choice, as a model has a few dozen.
+[^audit-escapes]: The security audit of December 22, 2026 (S-L8), which found models.dev's text could pass C1 controls and bidirectional overrides to a terminal.
 [^audit-timeouts]: The security audit of December 22, 2026, which found a stalled peer could hang a run, as std.http.Client has no timeout; 300 seconds, an agent's choice, room for a 64 MiB small file at about 1.7 Mbit/s.
 [^audit-endpoint]: The security audit of December 22, 2026, which found tokens could go to `http://` endpoints, and a script's endpoint could hide another host after an `@`; one check for both, an agent's fix.
 [^audit-totals]: The security audit of December 22, 2026, which found what a hostile Hub, models.dev change, or archive could make a run hold had no total; the caps, an agent's, each many times what's seen.

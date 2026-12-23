@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* `candidates` and `benchmarks` escape C1 controls and bidirectional overrides from models.dev, as `\u{XXXX}`.
 * A repository with over 1,000 files outside Git LFS fails, rather than its small files being hashed one request each without end.
 * A selection of a repository's files, as a GGUF quantization, downloads to a folder of its own, `OWNER/NAME@LABEL`, as `unsloth/X-GGUF@q4_k_m`, so selections of one repository no longer replace each other.
 * `pick` and `batch` take `--variant`: `mlx-4bit`, `mlx-8bit`, `gguf-q4_k_m`, `gguf-q8_0`, or `original`, the base repository's own weights; GGUF variants may be held whole too, and a batch's variant names its script, as `popular-12GB-gguf-q4_k_m.sh`.
