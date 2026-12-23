@@ -41,7 +41,23 @@ pub const Repo = struct {
     /// Why it was picked, a comment above its download line; printable
     /// ASCII.
     note: ?[]const u8 = null,
+    /// For a selection of its files, as a GGUF quantization, the name of
+    /// its folder's selection, `OWNER/NAME@LABEL`, so selections of one
+    /// repository don't share a folder; `isLabel`.
+    label: ?[]const u8 = null,
 };
+
+/// Whether `label` is safe after `@` in a folder's name, in a shell, a sed
+/// address, and a Markdown link: 1 to 32 lowercase letters, digits, `_`,
+/// and `-`.
+pub fn isLabel(label: []const u8) bool {
+    if (label.len == 0 or label.len > 32) return false;
+    for (label) |c| switch (c) {
+        'a'...'z', '0'...'9', '_', '-' => {},
+        else => return false,
+    };
+    return true;
+}
 
 pub const Header = struct {
     /// `http(s)://HOST[:PORT]`, which each URL starts with.
@@ -224,6 +240,7 @@ pub fn write(w: *Io.Writer, header: Header, entries: []const Entry, progress: Pr
     for (header.repos) |r| {
         if (!isRepoId(r.id) or !isHex(&r.sha)) return error.UnsafeEntry;
         if (r.note) |n| if (!isComment(n)) return error.UnsafeEntry;
+        if (r.label) |l| if (!isLabel(l)) return error.UnsafeEntry;
         for (r.facts) |f| if (f) |v| if (!isFactValue(v)) return error.UnsafeEntry;
     }
     for (header.commands) |c| if (!isComment(c)) return error.UnsafeEntry;
@@ -254,8 +271,8 @@ pub fn write(w: *Io.Writer, header: Header, entries: []const Entry, progress: Pr
     for (header.repos) |r| {
         const group = repoEntries(entries, &start, r);
         if (group.len == 0) continue;
-        try w.print("\nhoard '{s}' '{s}' <<'EOF'\n", .{ r.id, &r.sha });
-        for (group) |e| try w.print("{s}  {s}/{s}\n", .{ &e.sha256, e.repo, e.file });
+        try w.print("\nhoard '{f}' '{s}' <<'EOF'\n", .{ Folder{ .r = r }, &r.sha });
+        for (group) |e| try w.print("{s}  {f}/{s}\n", .{ &e.sha256, Folder{ .r = r }, e.file });
         try w.writeAll("EOF\n");
     }
     try w.writeAll("\nexit ${failed-0}\n");
@@ -269,12 +286,21 @@ fn repoEntries(entries: []const Entry, start: *usize, r: Repo) []const Entry {
     return entries[start.*..end];
 }
 
-/// `w OWNER/NAME COMMIT CELLS`: the repository's index row, but its link
-/// and status, which `w` adds.
+/// A repository's folder: `OWNER/NAME`, or for a selection, `@LABEL` after.
+const Folder = struct {
+    r: Repo,
+    pub fn format(self: Folder, w: *Io.Writer) Io.Writer.Error!void {
+        try w.writeAll(self.r.id);
+        if (self.r.label) |l| try w.print("@{s}", .{l});
+    }
+};
+
+/// `want FOLDER COMMIT CELLS`: the repository's index row, but its link and
+/// status, which `want` adds.
 fn writeRow(w: *Io.Writer, r: Repo) Io.Writer.Error!void {
     const f = r.facts;
-    try w.print("want '{s}' '{s}' '{s}{s}{s} | {f}", .{
-        r.id,                                  &r.sha,
+    try w.print("want '{f}' '{s}' '{s}{s}{s} | {f}", .{
+        Folder{ .r = r },                      &r.sha,
         f[@backingInt(Fact.format)] orelse "", if (f[@backingInt(Fact.format)] != null and f[@backingInt(Fact.quant)] != null) " " else "",
         f[@backingInt(Fact.quant)] orelse "",  Gb{ .bytes = r.bytes, .bare = true },
     });
@@ -299,7 +325,7 @@ fn writeRow(w: *Io.Writer, r: Repo) Io.Writer.Error!void {
 fn writePrelude(w: *Io.Writer, endpoint: []const u8, progress: Progress, parallel: u16, gated: bool) Io.Writer.Error!void {
     try w.print(
         \\hub={s} rdme=README.md h=.hoard
-        \\want(){{ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}}
+        \\want(){{ grep -sqF "[$1](" $rdme||echo "| [$1]($hub/${{1%@*}}/tree/$2) | $3 | wanted |">>$rdme;}}
         \\hoard(){{ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${{1%/*}} $h/${{1%/*}};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max {d} -C - --create-dirs
     , .{ endpoint, @max(parallel, 1) });
     switch (progress) {
@@ -308,7 +334,7 @@ fn writePrelude(w: *Io.Writer, endpoint: []const u8, progress: Progress, paralle
     }
     if (gated) try w.writeAll(" --variable \"tok@" ++ token_file ++ "\" --expand-header 'Authorization: Bearer {{tok:trim}}'");
     try w.print(
-        \\ -o'#1/#2' "$hub/{{$1}}/resolve/$2/{{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}}
+        \\ -o"$1/#1" "$hub/${{1%@*}}/resolve/$2/{{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "\|\[$1]|s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}}
         \\mkdir -p $h
         \\
     , .{});
@@ -339,8 +365,8 @@ test "writes the script" {
         \\# failed: x/y: not found
         \\# Gated repositories need curl 8.3 or later, your Hugging Face token in $HOME/.cache/huggingface/token, and their terms accepted on huggingface.co.
         \\hub=https://huggingface.co rdme=README.md h=.hoard
-        \\want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-        \\hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs --variable "tok@$HOME/.cache/huggingface/token" --expand-header 'Authorization: Bearer {{tok:trim}}' -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+        \\want(){ grep -sqF "[$1](" $rdme||echo "| [$1]($hub/${1%@*}/tree/$2) | $3 | wanted |">>$rdme;}
+        \\hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs --variable "tok@$HOME/.cache/huggingface/token" --expand-header 'Authorization: Bearer {{tok:trim}}' -o"$1/#1" "$hub/${1%@*}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "\|\[$1]|s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
         \\mkdir -p $h
         \\
         \\grep -sqF '| Model |' $rdme||echo '
@@ -370,7 +396,7 @@ test "the preamble fits 625 characters; quiet prints a line per file; public scr
     try write(&out.writer, .{ .endpoint = "https://h", .version = "0", .date = "d", .repos = &repos }, &entries, .quiet, 1);
     const s = out.written();
     try testing.expect(std.mem.indexOf(u8, s, "\nhub=https://h rdme=README.md h=.hoard\n") != null);
-    try testing.expect(std.mem.indexOf(u8, s, "curl -fLZ --parallel-max 1 -C - --create-dirs -sS -w '%{response_code} %{filename_effective}\\n' -o'#1/#2' \"$hub/{$1}") != null);
+    try testing.expect(std.mem.indexOf(u8, s, "curl -fLZ --parallel-max 1 -C - --create-dirs -sS -w '%{response_code} %{filename_effective}\\n' -o\"$1/#1\" \"$hub/${1%@*}/resolve") != null);
     try testing.expect(std.mem.indexOf(u8, s, "tok@") == null);
 }
 

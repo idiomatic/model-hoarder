@@ -9,59 +9,59 @@
 #   add unsloth/gemma-4-26B-A4B-it-GGUF@c099eb48e663fd284577b04978a94ffccb261841:gemma-4-26B-A4B-it-Q8_0.gguf
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
 hub=https://huggingface.co rdme=README.md h=.hoard
-want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+want(){ grep -sqF "[$1](" $rdme||echo "| [$1]($hub/${1%@*}/tree/$2) | $3 | wanted |">>$rdme;}
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o"$1/#1" "$hub/${1%@*}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "\|\[$1]|s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
 mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
-want 'lmstudio-community/Qwen3.8-27B-GGUF' '5a7da681f60570ab5b439a587e912d2e5eddb582' 'GGUF | 16.8 |  |  |  |  |  | '
-want 'unsloth/Qwen3.6-27B-GGUF' '82d411acf4a06cfb8d9b073a5211bf410bfc29bf' 'GGUF | 16.8 |  |  |  |  |  | '
-want 'unsloth/gemma-4-31B-it-GGUF' 'c1ac76e99d5513b141e8adde7288b85c3f9c32ec' 'GGUF | 18.3 |  |  |  |  |  | '
-want 'unsloth/Qwen3.6-35B-A3B-GGUF' 'a483e9e6cbd595906af30beda3187c2663a1118c' 'GGUF | 36.9 |  |  |  |  |  | '
-want 'unsloth/Qwen3.5-35B-A3B-GGUF' 'bc014a17be43adabd7066b7a86075ff935c6a4e2' 'GGUF | 36.9 |  |  |  |  |  | '
-want 'unsloth/gemma-4-26B-A4B-it-GGUF' 'c099eb48e663fd284577b04978a94ffccb261841' 'GGUF | 26.9 |  |  |  |  |  | '
+want 'lmstudio-community/Qwen3.8-27B-GGUF@q4_k_m' '5a7da681f60570ab5b439a587e912d2e5eddb582' 'GGUF | 16.8 |  |  |  |  |  | '
+want 'unsloth/Qwen3.6-27B-GGUF@q4_k_m' '82d411acf4a06cfb8d9b073a5211bf410bfc29bf' 'GGUF | 16.8 |  |  |  |  |  | '
+want 'unsloth/gemma-4-31B-it-GGUF@q4_k_m' 'c1ac76e99d5513b141e8adde7288b85c3f9c32ec' 'GGUF | 18.3 |  |  |  |  |  | '
+want 'unsloth/Qwen3.6-35B-A3B-GGUF@q8_0' 'a483e9e6cbd595906af30beda3187c2663a1118c' 'GGUF | 36.9 |  |  |  |  |  | '
+want 'unsloth/Qwen3.5-35B-A3B-GGUF@q8_0' 'bc014a17be43adabd7066b7a86075ff935c6a4e2' 'GGUF | 36.9 |  |  |  |  |  | '
+want 'unsloth/gemma-4-26B-A4B-it-GGUF@q8_0' 'c099eb48e663fd284577b04978a94ffccb261841' 'GGUF | 26.9 |  |  |  |  |  | '
 
-hoard 'lmstudio-community/Qwen3.8-27B-GGUF' '5a7da681f60570ab5b439a587e912d2e5eddb582' <<'EOF'
-d89eac01e735d2e6a74c26c582a87fdb153f6ac324dcbb8e5d7508b45bff5305  lmstudio-community/Qwen3.8-27B-GGUF/.gitattributes
-e00082f779fa385cee8c68a3ec8833a75778cc87272240b942f74e0b8243e520  lmstudio-community/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q4_K_M.gguf
-cc923ed73316e9f41ccd67a6296a093db01ac8be9a494fa68276ce557e62c99b  lmstudio-community/Qwen3.8-27B-GGUF/README.md
+hoard 'lmstudio-community/Qwen3.8-27B-GGUF@q4_k_m' '5a7da681f60570ab5b439a587e912d2e5eddb582' <<'EOF'
+d89eac01e735d2e6a74c26c582a87fdb153f6ac324dcbb8e5d7508b45bff5305  lmstudio-community/Qwen3.8-27B-GGUF@q4_k_m/.gitattributes
+e00082f779fa385cee8c68a3ec8833a75778cc87272240b942f74e0b8243e520  lmstudio-community/Qwen3.8-27B-GGUF@q4_k_m/Qwen3.8-27B-Q4_K_M.gguf
+cc923ed73316e9f41ccd67a6296a093db01ac8be9a494fa68276ce557e62c99b  lmstudio-community/Qwen3.8-27B-GGUF@q4_k_m/README.md
 EOF
 
-hoard 'unsloth/Qwen3.6-27B-GGUF' '82d411acf4a06cfb8d9b073a5211bf410bfc29bf' <<'EOF'
-5f67d9b9046572cfa2b206b070c894adab6a2e0a0df4acdc83d1ab18b1c9547c  unsloth/Qwen3.6-27B-GGUF/.gitattributes
-5ed60d0af4650a854b1755bd392f9aef4872643dc25a254bc68043fa638392a0  unsloth/Qwen3.6-27B-GGUF/Qwen3.6-27B-Q4_K_M.gguf
-f0399df0c7d44946ccbab371b9a49f4b86c1689cffda08b43c2ea3a5c9310eaf  unsloth/Qwen3.6-27B-GGUF/README.md
+hoard 'unsloth/Qwen3.6-27B-GGUF@q4_k_m' '82d411acf4a06cfb8d9b073a5211bf410bfc29bf' <<'EOF'
+5f67d9b9046572cfa2b206b070c894adab6a2e0a0df4acdc83d1ab18b1c9547c  unsloth/Qwen3.6-27B-GGUF@q4_k_m/.gitattributes
+5ed60d0af4650a854b1755bd392f9aef4872643dc25a254bc68043fa638392a0  unsloth/Qwen3.6-27B-GGUF@q4_k_m/Qwen3.6-27B-Q4_K_M.gguf
+f0399df0c7d44946ccbab371b9a49f4b86c1689cffda08b43c2ea3a5c9310eaf  unsloth/Qwen3.6-27B-GGUF@q4_k_m/README.md
 EOF
 
-hoard 'unsloth/gemma-4-31B-it-GGUF' 'c1ac76e99d5513b141e8adde7288b85c3f9c32ec' <<'EOF'
-4518c14844501d750011ef8e0dda8b5f700061f02a5b5be11bb6628356e2e09d  unsloth/gemma-4-31B-it-GGUF/.gitattributes
-82d60a6d799a1309d1471a72984a65305bcfab357bcdd9f3d0bed315d450a1e8  unsloth/gemma-4-31B-it-GGUF/MTP/README.md
-214e78a7cf8d369adbb5315142d373a4eb4a30059ff7dbc31fe435f60de3f598  unsloth/gemma-4-31B-it-GGUF/README.md
-5f4edd7da9b30a03cf3c524b66ed20d134a0dc74ed699b060bfe72d50370e417  unsloth/gemma-4-31B-it-GGUF/config.json
-38bd64c852c4b460434cc7162fa9bdcf242faf86502581a754cb72956bb17f84  unsloth/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q4_K_M.gguf
+hoard 'unsloth/gemma-4-31B-it-GGUF@q4_k_m' 'c1ac76e99d5513b141e8adde7288b85c3f9c32ec' <<'EOF'
+4518c14844501d750011ef8e0dda8b5f700061f02a5b5be11bb6628356e2e09d  unsloth/gemma-4-31B-it-GGUF@q4_k_m/.gitattributes
+82d60a6d799a1309d1471a72984a65305bcfab357bcdd9f3d0bed315d450a1e8  unsloth/gemma-4-31B-it-GGUF@q4_k_m/MTP/README.md
+214e78a7cf8d369adbb5315142d373a4eb4a30059ff7dbc31fe435f60de3f598  unsloth/gemma-4-31B-it-GGUF@q4_k_m/README.md
+5f4edd7da9b30a03cf3c524b66ed20d134a0dc74ed699b060bfe72d50370e417  unsloth/gemma-4-31B-it-GGUF@q4_k_m/config.json
+38bd64c852c4b460434cc7162fa9bdcf242faf86502581a754cb72956bb17f84  unsloth/gemma-4-31B-it-GGUF@q4_k_m/gemma-4-31B-it-Q4_K_M.gguf
 EOF
 
-hoard 'unsloth/Qwen3.6-35B-A3B-GGUF' 'a483e9e6cbd595906af30beda3187c2663a1118c' <<'EOF'
-417a1c7e46722f4d5148cfc6ab042b6ae8ea17943f4cd8c1cfa98f6657a1c67b  unsloth/Qwen3.6-35B-A3B-GGUF/.gitattributes
-d1a395809f65a43a13ad119eb4e7acdef1ac6d68120f39902c8ab96e72794a59  unsloth/Qwen3.6-35B-A3B-GGUF/Qwen3.6-35B-A3B-Q8_0.gguf
-1aabbfa45b14118f4e11a0c107f6789625afb6f4227ff82efc45cdb27acc3a6f  unsloth/Qwen3.6-35B-A3B-GGUF/README.md
+hoard 'unsloth/Qwen3.6-35B-A3B-GGUF@q8_0' 'a483e9e6cbd595906af30beda3187c2663a1118c' <<'EOF'
+417a1c7e46722f4d5148cfc6ab042b6ae8ea17943f4cd8c1cfa98f6657a1c67b  unsloth/Qwen3.6-35B-A3B-GGUF@q8_0/.gitattributes
+d1a395809f65a43a13ad119eb4e7acdef1ac6d68120f39902c8ab96e72794a59  unsloth/Qwen3.6-35B-A3B-GGUF@q8_0/Qwen3.6-35B-A3B-Q8_0.gguf
+1aabbfa45b14118f4e11a0c107f6789625afb6f4227ff82efc45cdb27acc3a6f  unsloth/Qwen3.6-35B-A3B-GGUF@q8_0/README.md
 EOF
 
-hoard 'unsloth/Qwen3.5-35B-A3B-GGUF' 'bc014a17be43adabd7066b7a86075ff935c6a4e2' <<'EOF'
-83433ec64807a398fd90d35125507c7828bc218066adb7a0bb7fd06badb8a53e  unsloth/Qwen3.5-35B-A3B-GGUF/.gitattributes
-3808866c016ab02b4adb26b873f7008a2cdd2c0704a39704050119ab0631db46  unsloth/Qwen3.5-35B-A3B-GGUF/Qwen3.5-35B-A3B-Q8_0.gguf
-e2f5f097b5c94a88e863b63f3b2a95131c24c4845f61c191337ee89be10414f4  unsloth/Qwen3.5-35B-A3B-GGUF/README.md
-828c229801ef1fb269c67b0012fed4c5694b8d14edf2c3f933159a50b295766f  unsloth/Qwen3.5-35B-A3B-GGUF/config.json
+hoard 'unsloth/Qwen3.5-35B-A3B-GGUF@q8_0' 'bc014a17be43adabd7066b7a86075ff935c6a4e2' <<'EOF'
+83433ec64807a398fd90d35125507c7828bc218066adb7a0bb7fd06badb8a53e  unsloth/Qwen3.5-35B-A3B-GGUF@q8_0/.gitattributes
+3808866c016ab02b4adb26b873f7008a2cdd2c0704a39704050119ab0631db46  unsloth/Qwen3.5-35B-A3B-GGUF@q8_0/Qwen3.5-35B-A3B-Q8_0.gguf
+e2f5f097b5c94a88e863b63f3b2a95131c24c4845f61c191337ee89be10414f4  unsloth/Qwen3.5-35B-A3B-GGUF@q8_0/README.md
+828c229801ef1fb269c67b0012fed4c5694b8d14edf2c3f933159a50b295766f  unsloth/Qwen3.5-35B-A3B-GGUF@q8_0/config.json
 EOF
 
-hoard 'unsloth/gemma-4-26B-A4B-it-GGUF' 'c099eb48e663fd284577b04978a94ffccb261841' <<'EOF'
-f53a6e96cc328363f193c187d6bbddb7147444ccfedf02eef39dd0d614114f88  unsloth/gemma-4-26B-A4B-it-GGUF/.gitattributes
-9e9e699a4106f80e680d8c406ea6db17295aac20639e2fb682f46b345f7aacc1  unsloth/gemma-4-26B-A4B-it-GGUF/MTP/README.md
-2aa6033c9e4e644d657f64feb85ff69e949816531b4eb5c59403e31110e3ccf8  unsloth/gemma-4-26B-A4B-it-GGUF/README.md
-313f00101241b27e19eb0698ff36198c6018cc0ddbd2b67b80eb7c5b15c2a480  unsloth/gemma-4-26B-A4B-it-GGUF/config.json
-5f7cbd0f4564e84342fc34321a09acb54b1a3da9215124e5bf444baa6dda152c  unsloth/gemma-4-26B-A4B-it-GGUF/gemma-4-26B-A4B-it-Q8_0.gguf
+hoard 'unsloth/gemma-4-26B-A4B-it-GGUF@q8_0' 'c099eb48e663fd284577b04978a94ffccb261841' <<'EOF'
+f53a6e96cc328363f193c187d6bbddb7147444ccfedf02eef39dd0d614114f88  unsloth/gemma-4-26B-A4B-it-GGUF@q8_0/.gitattributes
+9e9e699a4106f80e680d8c406ea6db17295aac20639e2fb682f46b345f7aacc1  unsloth/gemma-4-26B-A4B-it-GGUF@q8_0/MTP/README.md
+2aa6033c9e4e644d657f64feb85ff69e949816531b4eb5c59403e31110e3ccf8  unsloth/gemma-4-26B-A4B-it-GGUF@q8_0/README.md
+313f00101241b27e19eb0698ff36198c6018cc0ddbd2b67b80eb7c5b15c2a480  unsloth/gemma-4-26B-A4B-it-GGUF@q8_0/config.json
+5f7cbd0f4564e84342fc34321a09acb54b1a3da9215124e5bf444baa6dda152c  unsloth/gemma-4-26B-A4B-it-GGUF@q8_0/gemma-4-26B-A4B-it-Q8_0.gguf
 EOF
 
 exit ${failed-0}

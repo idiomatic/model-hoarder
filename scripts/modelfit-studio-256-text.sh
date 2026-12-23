@@ -19,204 +19,204 @@
 #   add unsloth/Devstral-2-123B-Instruct-2512-GGUF@1f2bfbe35f7f9071d9b318374bf5eeffefab4459:Q4_K_M/*
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
 hub=https://huggingface.co rdme=README.md h=.hoard
-want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+want(){ grep -sqF "[$1](" $rdme||echo "| [$1]($hub/${1%@*}/tree/$2) | $3 | wanted |">>$rdme;}
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o"$1/#1" "$hub/${1%@*}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "\|\[$1]|s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
 mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
-want 'unsloth/Qwen3.8-Flash-Next-GGUF' 'f5d175de2cf7f720d45d6064019a81fcf056e986' 'GGUF | 111.3 |  |  |  |  |  | '
-want 'lmstudio-community/Qwen3.8-27B-GGUF' '5a7da681f60570ab5b439a587e912d2e5eddb582' 'GGUF | 16.8 |  |  |  |  |  | '
-want 'bartowski/Laguna-S-2.1-GGUF' '66e90acc3ff8d007a084c0360ae6ffcd3ede66e7' 'GGUF | 71.8 |  |  |  |  |  | '
-want 'bartowski/Ling-3.0-flash-GGUF' '7e1a1243566501d52af98e9aa7a7a61986279c6d' 'GGUF | 77.8 |  |  |  |  |  | '
-want 'unsloth/Qwen3.5-122B-A10B-GGUF' '51eab4d59d53f573fb9206cb3ce613f1d0aa392b' 'GGUF | 76.5 |  |  |  |  |  | '
-want 'unsloth/Qwen3.6-35B-A3B-GGUF' 'a483e9e6cbd595906af30beda3187c2663a1118c' 'GGUF | 36.9 |  |  |  |  |  | '
-want 'bartowski/google_gemma-4-26B-A4B-it-GGUF' '10f3b41bcf8d3047f4e136e7197ffc2dd1654c9d' 'GGUF | 17.0 |  |  |  |  |  | '
-want 'lmstudio-community/gpt-oss-120b-GGUF' 'ffa0c82eff830f6644fa19b14ef2c0e11f7cd1e8' 'GGUF | 63.4 |  |  |  |  |  | '
-want 'lmstudio-community/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF' '16410500b9bdc62081c34cc2dff52471e001f970' 'GGUF | 86.1 |  |  |  |  |  | '
-want 'unsloth/Qwen3.5-9B-GGUF' '3885219b6810b007914f3a7950a8d1b469d598a5' 'GGUF | 5.7 |  |  |  |  |  | '
-want 'AngelSlim/Hy4-flash-GGUF' 'c50d4dd30be42f2b91138e5731de0e2f32ad56b2' 'GGUF | 168.3 |  |  |  |  |  | '
-want 'ornith-ai/Ornith-1.5-122B-GGUF' '8d5893d767c449a4f18dd08f4bb6d0d6d4426175' 'GGUF | 75.8 |  |  |  |  |  | '
-want 'unsloth/MiniMax-M3.1-Flash-GGUF' 'b17b7f5459c0b8f127ea12ee774409b282521d6a' 'GGUF | 194.0 |  |  |  |  |  | '
-want 'bartowski/Kolibri-1-GGUF' 'fe9a717affe3b5c314e79303e0382697aa83e6d2' 'GGUF | 49.8 |  |  |  |  |  | '
-want 'AtomicChat/Ripple-65B-Preview-GGUF' 'df550a7178a87bbfb6ee2bdbd37603c553d536ee' 'GGUF | 38.8 |  |  |  |  |  | '
-want 'unsloth/Devstral-2-123B-Instruct-2512-GGUF' '1f2bfbe35f7f9071d9b318374bf5eeffefab4459' 'GGUF | 74.9 |  |  |  |  |  | '
+want 'unsloth/Qwen3.8-Flash-Next-GGUF@ud-q4_k_xl' 'f5d175de2cf7f720d45d6064019a81fcf056e986' 'GGUF | 111.3 |  |  |  |  |  | '
+want 'lmstudio-community/Qwen3.8-27B-GGUF@q4_k_m' '5a7da681f60570ab5b439a587e912d2e5eddb582' 'GGUF | 16.8 |  |  |  |  |  | '
+want 'bartowski/Laguna-S-2.1-GGUF@q4_k_m' '66e90acc3ff8d007a084c0360ae6ffcd3ede66e7' 'GGUF | 71.8 |  |  |  |  |  | '
+want 'bartowski/Ling-3.0-flash-GGUF@q4_k_m' '7e1a1243566501d52af98e9aa7a7a61986279c6d' 'GGUF | 77.8 |  |  |  |  |  | '
+want 'unsloth/Qwen3.5-122B-A10B-GGUF@q4_k_m' '51eab4d59d53f573fb9206cb3ce613f1d0aa392b' 'GGUF | 76.5 |  |  |  |  |  | '
+want 'unsloth/Qwen3.6-35B-A3B-GGUF@q8_0' 'a483e9e6cbd595906af30beda3187c2663a1118c' 'GGUF | 36.9 |  |  |  |  |  | '
+want 'bartowski/google_gemma-4-26B-A4B-it-GGUF@q4_k_m' '10f3b41bcf8d3047f4e136e7197ffc2dd1654c9d' 'GGUF | 17.0 |  |  |  |  |  | '
+want 'lmstudio-community/gpt-oss-120b-GGUF@mxfp4' 'ffa0c82eff830f6644fa19b14ef2c0e11f7cd1e8' 'GGUF | 63.4 |  |  |  |  |  | '
+want 'lmstudio-community/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF@q4_k_m' '16410500b9bdc62081c34cc2dff52471e001f970' 'GGUF | 86.1 |  |  |  |  |  | '
+want 'unsloth/Qwen3.5-9B-GGUF@q4_k_m' '3885219b6810b007914f3a7950a8d1b469d598a5' 'GGUF | 5.7 |  |  |  |  |  | '
+want 'AngelSlim/Hy4-flash-GGUF@q4_k_m' 'c50d4dd30be42f2b91138e5731de0e2f32ad56b2' 'GGUF | 168.3 |  |  |  |  |  | '
+want 'ornith-ai/Ornith-1.5-122B-GGUF@q4_k_m' '8d5893d767c449a4f18dd08f4bb6d0d6d4426175' 'GGUF | 75.8 |  |  |  |  |  | '
+want 'unsloth/MiniMax-M3.1-Flash-GGUF@ud-q3_k_xl' 'b17b7f5459c0b8f127ea12ee774409b282521d6a' 'GGUF | 194.0 |  |  |  |  |  | '
+want 'bartowski/Kolibri-1-GGUF@q4_k_m' 'fe9a717affe3b5c314e79303e0382697aa83e6d2' 'GGUF | 49.8 |  |  |  |  |  | '
+want 'AtomicChat/Ripple-65B-Preview-GGUF@q4_k_m' 'df550a7178a87bbfb6ee2bdbd37603c553d536ee' 'GGUF | 38.8 |  |  |  |  |  | '
+want 'unsloth/Devstral-2-123B-Instruct-2512-GGUF@q4_k_m' '1f2bfbe35f7f9071d9b318374bf5eeffefab4459' 'GGUF | 74.9 |  |  |  |  |  | '
 
-hoard 'unsloth/Qwen3.8-Flash-Next-GGUF' 'f5d175de2cf7f720d45d6064019a81fcf056e986' <<'EOF'
-7df936107976df24d904833876cebfd63e343ff8c7a5adf6f1c99ccd54c49135  unsloth/Qwen3.8-Flash-Next-GGUF/.gitattributes
-18a8c2d894bb0b63e31cf8aec0fceeee30564fa3e8115fee81e94ec73027fd63  unsloth/Qwen3.8-Flash-Next-GGUF/MTP/README.md
-5cdf76a567a58058fc82cdab03e18d5d0a51f8f3bbb26b19cfb2e1afe83b77fd  unsloth/Qwen3.8-Flash-Next-GGUF/README.md
-acc44040f74d0e55fb89c3967056cce5dbda1bcc52e909c3ba6fc72b5e9c0858  unsloth/Qwen3.8-Flash-Next-GGUF/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf
-45792ae869072d8229384c51c7c73dd959e191505252b41dd71852d9746f5ce4  unsloth/Qwen3.8-Flash-Next-GGUF/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00002-of-00004.gguf
-8c76e79d444b16a663d9c8db54e585ed3b1da13eebd2619c37b0c355da803c82  unsloth/Qwen3.8-Flash-Next-GGUF/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00003-of-00004.gguf
-5de8b5dbf89409acc39468decafd4a4a95b13c29d88a14b0356107897829ec36  unsloth/Qwen3.8-Flash-Next-GGUF/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00004-of-00004.gguf
-bab748a2ddabdfb4e56bbfeb76b436988bd1a635d37a0ffb78e452581c123240  unsloth/Qwen3.8-Flash-Next-GGUF/engram/README.md
-eb3be9761e83ed4e32f200680b62e85c8ad5dffc654452f77a8a11b5da1a45c5  unsloth/Qwen3.8-Flash-Next-GGUF/engram/set_split.py
+hoard 'unsloth/Qwen3.8-Flash-Next-GGUF@ud-q4_k_xl' 'f5d175de2cf7f720d45d6064019a81fcf056e986' <<'EOF'
+7df936107976df24d904833876cebfd63e343ff8c7a5adf6f1c99ccd54c49135  unsloth/Qwen3.8-Flash-Next-GGUF@ud-q4_k_xl/.gitattributes
+18a8c2d894bb0b63e31cf8aec0fceeee30564fa3e8115fee81e94ec73027fd63  unsloth/Qwen3.8-Flash-Next-GGUF@ud-q4_k_xl/MTP/README.md
+5cdf76a567a58058fc82cdab03e18d5d0a51f8f3bbb26b19cfb2e1afe83b77fd  unsloth/Qwen3.8-Flash-Next-GGUF@ud-q4_k_xl/README.md
+acc44040f74d0e55fb89c3967056cce5dbda1bcc52e909c3ba6fc72b5e9c0858  unsloth/Qwen3.8-Flash-Next-GGUF@ud-q4_k_xl/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf
+45792ae869072d8229384c51c7c73dd959e191505252b41dd71852d9746f5ce4  unsloth/Qwen3.8-Flash-Next-GGUF@ud-q4_k_xl/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00002-of-00004.gguf
+8c76e79d444b16a663d9c8db54e585ed3b1da13eebd2619c37b0c355da803c82  unsloth/Qwen3.8-Flash-Next-GGUF@ud-q4_k_xl/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00003-of-00004.gguf
+5de8b5dbf89409acc39468decafd4a4a95b13c29d88a14b0356107897829ec36  unsloth/Qwen3.8-Flash-Next-GGUF@ud-q4_k_xl/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00004-of-00004.gguf
+bab748a2ddabdfb4e56bbfeb76b436988bd1a635d37a0ffb78e452581c123240  unsloth/Qwen3.8-Flash-Next-GGUF@ud-q4_k_xl/engram/README.md
+eb3be9761e83ed4e32f200680b62e85c8ad5dffc654452f77a8a11b5da1a45c5  unsloth/Qwen3.8-Flash-Next-GGUF@ud-q4_k_xl/engram/set_split.py
 EOF
 
-hoard 'lmstudio-community/Qwen3.8-27B-GGUF' '5a7da681f60570ab5b439a587e912d2e5eddb582' <<'EOF'
-d89eac01e735d2e6a74c26c582a87fdb153f6ac324dcbb8e5d7508b45bff5305  lmstudio-community/Qwen3.8-27B-GGUF/.gitattributes
-e00082f779fa385cee8c68a3ec8833a75778cc87272240b942f74e0b8243e520  lmstudio-community/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q4_K_M.gguf
-cc923ed73316e9f41ccd67a6296a093db01ac8be9a494fa68276ce557e62c99b  lmstudio-community/Qwen3.8-27B-GGUF/README.md
+hoard 'lmstudio-community/Qwen3.8-27B-GGUF@q4_k_m' '5a7da681f60570ab5b439a587e912d2e5eddb582' <<'EOF'
+d89eac01e735d2e6a74c26c582a87fdb153f6ac324dcbb8e5d7508b45bff5305  lmstudio-community/Qwen3.8-27B-GGUF@q4_k_m/.gitattributes
+e00082f779fa385cee8c68a3ec8833a75778cc87272240b942f74e0b8243e520  lmstudio-community/Qwen3.8-27B-GGUF@q4_k_m/Qwen3.8-27B-Q4_K_M.gguf
+cc923ed73316e9f41ccd67a6296a093db01ac8be9a494fa68276ce557e62c99b  lmstudio-community/Qwen3.8-27B-GGUF@q4_k_m/README.md
 EOF
 
-hoard 'bartowski/Laguna-S-2.1-GGUF' '66e90acc3ff8d007a084c0360ae6ffcd3ede66e7' <<'EOF'
-9ede464690efd7fc80c6cb0e5b8f20a30b9029af2b5e7828b5172bb8cab393ae  bartowski/Laguna-S-2.1-GGUF/.gitattributes
-3646d3892d8fc2da6fa4a91a696ba5bf25459b067c7b8d417705918ffd90e20d  bartowski/Laguna-S-2.1-GGUF/Laguna-S-2.1-Q4_K_M/Laguna-S-2.1-Q4_K_M-00001-of-00002.gguf
-213dfceda5cd6a97bfc5a82e58ac1426233c55437bbd75edde421a7e34767a28  bartowski/Laguna-S-2.1-GGUF/Laguna-S-2.1-Q4_K_M/Laguna-S-2.1-Q4_K_M-00002-of-00002.gguf
-edd01bcdd58e682e80b906209ff56eaa3c3315808ed343d91c2a6d1a61546b84  bartowski/Laguna-S-2.1-GGUF/README.md
+hoard 'bartowski/Laguna-S-2.1-GGUF@q4_k_m' '66e90acc3ff8d007a084c0360ae6ffcd3ede66e7' <<'EOF'
+9ede464690efd7fc80c6cb0e5b8f20a30b9029af2b5e7828b5172bb8cab393ae  bartowski/Laguna-S-2.1-GGUF@q4_k_m/.gitattributes
+3646d3892d8fc2da6fa4a91a696ba5bf25459b067c7b8d417705918ffd90e20d  bartowski/Laguna-S-2.1-GGUF@q4_k_m/Laguna-S-2.1-Q4_K_M/Laguna-S-2.1-Q4_K_M-00001-of-00002.gguf
+213dfceda5cd6a97bfc5a82e58ac1426233c55437bbd75edde421a7e34767a28  bartowski/Laguna-S-2.1-GGUF@q4_k_m/Laguna-S-2.1-Q4_K_M/Laguna-S-2.1-Q4_K_M-00002-of-00002.gguf
+edd01bcdd58e682e80b906209ff56eaa3c3315808ed343d91c2a6d1a61546b84  bartowski/Laguna-S-2.1-GGUF@q4_k_m/README.md
 EOF
 
-hoard 'bartowski/Ling-3.0-flash-GGUF' '7e1a1243566501d52af98e9aa7a7a61986279c6d' <<'EOF'
-c8ba71c0828c78fc183647ef11a4e4f77ebe8885b1831e36ad0992a24dd3e1a0  bartowski/Ling-3.0-flash-GGUF/.gitattributes
-ef62f8506c994a90cf64238c28b2bd0e02fbf421fa4b42a353bc1004ac0cfdfd  bartowski/Ling-3.0-flash-GGUF/Ling-3.0-flash-Q4_K_M/Ling-3.0-flash-Q4_K_M-00001-of-00002.gguf
-8f5f18ab076ce4989ae06fed44fc0bc9e00137299b0b6c9f3619a8d33e857011  bartowski/Ling-3.0-flash-GGUF/Ling-3.0-flash-Q4_K_M/Ling-3.0-flash-Q4_K_M-00002-of-00002.gguf
-2209eeb41bbf59c25f40e0f5e38fe19008dd86fa749b1c04ad8dd1d6f9077701  bartowski/Ling-3.0-flash-GGUF/Ling-3.0-flash-calibration-v6.txt
-098f9e9f5310a20eb54a3e1d2e4d42c41f56a988caa04d8175a8dc4b28e147b5  bartowski/Ling-3.0-flash-GGUF/README.md
+hoard 'bartowski/Ling-3.0-flash-GGUF@q4_k_m' '7e1a1243566501d52af98e9aa7a7a61986279c6d' <<'EOF'
+c8ba71c0828c78fc183647ef11a4e4f77ebe8885b1831e36ad0992a24dd3e1a0  bartowski/Ling-3.0-flash-GGUF@q4_k_m/.gitattributes
+ef62f8506c994a90cf64238c28b2bd0e02fbf421fa4b42a353bc1004ac0cfdfd  bartowski/Ling-3.0-flash-GGUF@q4_k_m/Ling-3.0-flash-Q4_K_M/Ling-3.0-flash-Q4_K_M-00001-of-00002.gguf
+8f5f18ab076ce4989ae06fed44fc0bc9e00137299b0b6c9f3619a8d33e857011  bartowski/Ling-3.0-flash-GGUF@q4_k_m/Ling-3.0-flash-Q4_K_M/Ling-3.0-flash-Q4_K_M-00002-of-00002.gguf
+2209eeb41bbf59c25f40e0f5e38fe19008dd86fa749b1c04ad8dd1d6f9077701  bartowski/Ling-3.0-flash-GGUF@q4_k_m/Ling-3.0-flash-calibration-v6.txt
+098f9e9f5310a20eb54a3e1d2e4d42c41f56a988caa04d8175a8dc4b28e147b5  bartowski/Ling-3.0-flash-GGUF@q4_k_m/README.md
 EOF
 
-hoard 'unsloth/Qwen3.5-122B-A10B-GGUF' '51eab4d59d53f573fb9206cb3ce613f1d0aa392b' <<'EOF'
-489b80aa8468efbfecb3b595c5e1f6d31859e695eff9a193780770d571898cad  unsloth/Qwen3.5-122B-A10B-GGUF/.gitattributes
-467c9bd92ea518539cf75bf5a5fbfbd35e9a0b40d766ccaa67bf120e12041df3  unsloth/Qwen3.5-122B-A10B-GGUF/Q4_K_M/Qwen3.5-122B-A10B-Q4_K_M-00001-of-00003.gguf
-90db14846413aebdac365b57206441437cac5f7e5037d94b325f0167f902e6e7  unsloth/Qwen3.5-122B-A10B-GGUF/Q4_K_M/Qwen3.5-122B-A10B-Q4_K_M-00002-of-00003.gguf
-e3c24b8ebec070bb4f69ea0aca25a16531da7440cd515529953e046882901f97  unsloth/Qwen3.5-122B-A10B-GGUF/Q4_K_M/Qwen3.5-122B-A10B-Q4_K_M-00003-of-00003.gguf
-99a4dd08b5afd32c0fdb727a14cb53289de896b8b0a439e62b2f71a76590da1f  unsloth/Qwen3.5-122B-A10B-GGUF/README.md
-22ae8b715b4fe37bdd67d61282ab932c207aa0141ea000d5377715a5f386b272  unsloth/Qwen3.5-122B-A10B-GGUF/config.json
+hoard 'unsloth/Qwen3.5-122B-A10B-GGUF@q4_k_m' '51eab4d59d53f573fb9206cb3ce613f1d0aa392b' <<'EOF'
+489b80aa8468efbfecb3b595c5e1f6d31859e695eff9a193780770d571898cad  unsloth/Qwen3.5-122B-A10B-GGUF@q4_k_m/.gitattributes
+467c9bd92ea518539cf75bf5a5fbfbd35e9a0b40d766ccaa67bf120e12041df3  unsloth/Qwen3.5-122B-A10B-GGUF@q4_k_m/Q4_K_M/Qwen3.5-122B-A10B-Q4_K_M-00001-of-00003.gguf
+90db14846413aebdac365b57206441437cac5f7e5037d94b325f0167f902e6e7  unsloth/Qwen3.5-122B-A10B-GGUF@q4_k_m/Q4_K_M/Qwen3.5-122B-A10B-Q4_K_M-00002-of-00003.gguf
+e3c24b8ebec070bb4f69ea0aca25a16531da7440cd515529953e046882901f97  unsloth/Qwen3.5-122B-A10B-GGUF@q4_k_m/Q4_K_M/Qwen3.5-122B-A10B-Q4_K_M-00003-of-00003.gguf
+99a4dd08b5afd32c0fdb727a14cb53289de896b8b0a439e62b2f71a76590da1f  unsloth/Qwen3.5-122B-A10B-GGUF@q4_k_m/README.md
+22ae8b715b4fe37bdd67d61282ab932c207aa0141ea000d5377715a5f386b272  unsloth/Qwen3.5-122B-A10B-GGUF@q4_k_m/config.json
 EOF
 
-hoard 'unsloth/Qwen3.6-35B-A3B-GGUF' 'a483e9e6cbd595906af30beda3187c2663a1118c' <<'EOF'
-417a1c7e46722f4d5148cfc6ab042b6ae8ea17943f4cd8c1cfa98f6657a1c67b  unsloth/Qwen3.6-35B-A3B-GGUF/.gitattributes
-d1a395809f65a43a13ad119eb4e7acdef1ac6d68120f39902c8ab96e72794a59  unsloth/Qwen3.6-35B-A3B-GGUF/Qwen3.6-35B-A3B-Q8_0.gguf
-1aabbfa45b14118f4e11a0c107f6789625afb6f4227ff82efc45cdb27acc3a6f  unsloth/Qwen3.6-35B-A3B-GGUF/README.md
+hoard 'unsloth/Qwen3.6-35B-A3B-GGUF@q8_0' 'a483e9e6cbd595906af30beda3187c2663a1118c' <<'EOF'
+417a1c7e46722f4d5148cfc6ab042b6ae8ea17943f4cd8c1cfa98f6657a1c67b  unsloth/Qwen3.6-35B-A3B-GGUF@q8_0/.gitattributes
+d1a395809f65a43a13ad119eb4e7acdef1ac6d68120f39902c8ab96e72794a59  unsloth/Qwen3.6-35B-A3B-GGUF@q8_0/Qwen3.6-35B-A3B-Q8_0.gguf
+1aabbfa45b14118f4e11a0c107f6789625afb6f4227ff82efc45cdb27acc3a6f  unsloth/Qwen3.6-35B-A3B-GGUF@q8_0/README.md
 EOF
 
-hoard 'bartowski/google_gemma-4-26B-A4B-it-GGUF' '10f3b41bcf8d3047f4e136e7197ffc2dd1654c9d' <<'EOF'
-f996a7b08b4c6a3b491700de1eec5fe54a9d1eb4b4144e187973e40a0c965a96  bartowski/google_gemma-4-26B-A4B-it-GGUF/.gitattributes
-3d9be46bbe0456f62d0c06f1e7aedd135dc569bb642173b564e91286c48c96ef  bartowski/google_gemma-4-26B-A4B-it-GGUF/README.md
-a07f72221e8e3f77455ab0d7f7652d01a9f63c262b954aa6932a53275a0e895a  bartowski/google_gemma-4-26B-A4B-it-GGUF/google_gemma-4-26B-A4B-it-Q4_K_M.gguf
+hoard 'bartowski/google_gemma-4-26B-A4B-it-GGUF@q4_k_m' '10f3b41bcf8d3047f4e136e7197ffc2dd1654c9d' <<'EOF'
+f996a7b08b4c6a3b491700de1eec5fe54a9d1eb4b4144e187973e40a0c965a96  bartowski/google_gemma-4-26B-A4B-it-GGUF@q4_k_m/.gitattributes
+3d9be46bbe0456f62d0c06f1e7aedd135dc569bb642173b564e91286c48c96ef  bartowski/google_gemma-4-26B-A4B-it-GGUF@q4_k_m/README.md
+a07f72221e8e3f77455ab0d7f7652d01a9f63c262b954aa6932a53275a0e895a  bartowski/google_gemma-4-26B-A4B-it-GGUF@q4_k_m/google_gemma-4-26B-A4B-it-Q4_K_M.gguf
 EOF
 
-hoard 'lmstudio-community/gpt-oss-120b-GGUF' 'ffa0c82eff830f6644fa19b14ef2c0e11f7cd1e8' <<'EOF'
-a3224d9ed2f6fd36768a54f89fc2938d65750d90471cf9b10bdc756d029e8e19  lmstudio-community/gpt-oss-120b-GGUF/.gitattributes
-e6236a03741131f3bc1c0810ea37e11284009c83abe632e803f8fe606e1930ad  lmstudio-community/gpt-oss-120b-GGUF/README.md
-01d8a3bc7efdaa331112e8a0a42ec9046fcee2a1dce910452aafaccb996759f3  lmstudio-community/gpt-oss-120b-GGUF/gpt-oss-120b-MXFP4-00001-of-00002.gguf
-b7bf9fba295115d0e32951ce54911b3020dd92459b88a3908ad58479be6f7676  lmstudio-community/gpt-oss-120b-GGUF/gpt-oss-120b-MXFP4-00002-of-00002.gguf
+hoard 'lmstudio-community/gpt-oss-120b-GGUF@mxfp4' 'ffa0c82eff830f6644fa19b14ef2c0e11f7cd1e8' <<'EOF'
+a3224d9ed2f6fd36768a54f89fc2938d65750d90471cf9b10bdc756d029e8e19  lmstudio-community/gpt-oss-120b-GGUF@mxfp4/.gitattributes
+e6236a03741131f3bc1c0810ea37e11284009c83abe632e803f8fe606e1930ad  lmstudio-community/gpt-oss-120b-GGUF@mxfp4/README.md
+01d8a3bc7efdaa331112e8a0a42ec9046fcee2a1dce910452aafaccb996759f3  lmstudio-community/gpt-oss-120b-GGUF@mxfp4/gpt-oss-120b-MXFP4-00001-of-00002.gguf
+b7bf9fba295115d0e32951ce54911b3020dd92459b88a3908ad58479be6f7676  lmstudio-community/gpt-oss-120b-GGUF@mxfp4/gpt-oss-120b-MXFP4-00002-of-00002.gguf
 EOF
 
-hoard 'lmstudio-community/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF' '16410500b9bdc62081c34cc2dff52471e001f970' <<'EOF'
-8546be8c072c906341e39fed5287daa5eb46353d8bb5bda7a8fbb19ae50cf057  lmstudio-community/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF/.gitattributes
-2cf8e99b9b71babc5932eb594b1fe1f9b9e407a460a5b49b0625f0c25e0ba799  lmstudio-community/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF/NVIDIA-Nemotron-3-Super-120B-A12B-Q4_K_M-00001-of-00003.gguf
-770b505e6fe3b19b422b5b0dd06201b07218d0af99e72e69086208983fe54219  lmstudio-community/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF/NVIDIA-Nemotron-3-Super-120B-A12B-Q4_K_M-00002-of-00003.gguf
-7420107ccfc77230deaf57971ae84a58a18c4e6e035aa99cf0e25fbbc4c7614a  lmstudio-community/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF/NVIDIA-Nemotron-3-Super-120B-A12B-Q4_K_M-00003-of-00003.gguf
-faa96c8b27eb3d26e783862cbacbda081273dea78fcb43d402f5da1dbe32ba6c  lmstudio-community/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF/README.md
+hoard 'lmstudio-community/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF@q4_k_m' '16410500b9bdc62081c34cc2dff52471e001f970' <<'EOF'
+8546be8c072c906341e39fed5287daa5eb46353d8bb5bda7a8fbb19ae50cf057  lmstudio-community/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF@q4_k_m/.gitattributes
+2cf8e99b9b71babc5932eb594b1fe1f9b9e407a460a5b49b0625f0c25e0ba799  lmstudio-community/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF@q4_k_m/NVIDIA-Nemotron-3-Super-120B-A12B-Q4_K_M-00001-of-00003.gguf
+770b505e6fe3b19b422b5b0dd06201b07218d0af99e72e69086208983fe54219  lmstudio-community/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF@q4_k_m/NVIDIA-Nemotron-3-Super-120B-A12B-Q4_K_M-00002-of-00003.gguf
+7420107ccfc77230deaf57971ae84a58a18c4e6e035aa99cf0e25fbbc4c7614a  lmstudio-community/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF@q4_k_m/NVIDIA-Nemotron-3-Super-120B-A12B-Q4_K_M-00003-of-00003.gguf
+faa96c8b27eb3d26e783862cbacbda081273dea78fcb43d402f5da1dbe32ba6c  lmstudio-community/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF@q4_k_m/README.md
 EOF
 
-hoard 'unsloth/Qwen3.5-9B-GGUF' '3885219b6810b007914f3a7950a8d1b469d598a5' <<'EOF'
-bfc384a67d381001890da7f4d0bbe5fc86050e1fbf82813ab8fb0db27c92a7b0  unsloth/Qwen3.5-9B-GGUF/.gitattributes
-03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8  unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q4_K_M.gguf
-e50f8066e39c38cbc2da5dd94b9a9a2712b64c4921f107a5adb4b3ca5b6bbac0  unsloth/Qwen3.5-9B-GGUF/README.md
+hoard 'unsloth/Qwen3.5-9B-GGUF@q4_k_m' '3885219b6810b007914f3a7950a8d1b469d598a5' <<'EOF'
+bfc384a67d381001890da7f4d0bbe5fc86050e1fbf82813ab8fb0db27c92a7b0  unsloth/Qwen3.5-9B-GGUF@q4_k_m/.gitattributes
+03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8  unsloth/Qwen3.5-9B-GGUF@q4_k_m/Qwen3.5-9B-Q4_K_M.gguf
+e50f8066e39c38cbc2da5dd94b9a9a2712b64c4921f107a5adb4b3ca5b6bbac0  unsloth/Qwen3.5-9B-GGUF@q4_k_m/README.md
 EOF
 
-hoard 'AngelSlim/Hy4-flash-GGUF' 'c50d4dd30be42f2b91138e5731de0e2f32ad56b2' <<'EOF'
-514488430959c9b3da04167b51d9ae2a52554afe0ec157e66074f3a5e0d3403a  AngelSlim/Hy4-flash-GGUF/.gitattributes
-d6f76e5620f949bb50b23d0104786a4d091c487b6bee331facbeb996445ebe14  AngelSlim/Hy4-flash-GGUF/Hy4-flash-Q4_K_M-00001-of-00002.gguf
-ecd6a0ecd7f258b1ee9211bf566261ae33efc1743ad40f58cb5004cf7b051839  AngelSlim/Hy4-flash-GGUF/Hy4-flash-Q4_K_M-00002-of-00002.gguf
-52755a6786f2f4b83b48cd7246aa9e34f7aac98563e4e60808ab02390799fdbd  AngelSlim/Hy4-flash-GGUF/LICENSE
-5b46ab5c89c5051b24fef7f7624b19d0d8bf4a419701a557464fed3bd806fb6a  AngelSlim/Hy4-flash-GGUF/README.md
-d074fc4faa8b3c264090ee7ab357b519ba6ec30dc695aa5f7b261f77d572ced5  AngelSlim/Hy4-flash-GGUF/README_CN.md
-628e50a0e997b058f0f9ea8524393c35a582ae37d4483012bf9c6b0f016a8a82  AngelSlim/Hy4-flash-GGUF/README_MAC-Metal.md
-12fd4946e4becdf94e37b36115c461cc2490a5bea8aa36a46a73987d76950c76  AngelSlim/Hy4-flash-GGUF/README_MAC-Metal.zh-CN.md
-48a8f86156b638485f3b6f771ed4788bc00a61e357229cfb5d31085f4370ca55  AngelSlim/Hy4-flash-GGUF/README_SPARK-4Bit.md
-cd6076777882a45778a25fe20509657027a86999b7ae1158f1b8f5cdd7016824  AngelSlim/Hy4-flash-GGUF/README_strata.md
-c6e519b3820990b881eb6a25a9870e958b5e1c054b11b09e9a2fc6e15d7a05ad  AngelSlim/Hy4-flash-GGUF/README_strata.zh-CN.md
-9d5d00f957050fe9fe8cc71a29edea334ca3c82ac9ff139126caedc25d12fd46  AngelSlim/Hy4-flash-GGUF/README_strata_MAC-Metal.md
-27810270f635fa70c1c8a665bc1a35b4352e6f3c5846ddb793098e6706f9db35  AngelSlim/Hy4-flash-GGUF/patch/hy4-flash-mac-minimal.patch
-0c3da4967598832b266e7bd26e6eb803c58df25c4e96152c507dd74cc72d5a94  AngelSlim/Hy4-flash-GGUF/patch/hy4-flash-spark.patch
+hoard 'AngelSlim/Hy4-flash-GGUF@q4_k_m' 'c50d4dd30be42f2b91138e5731de0e2f32ad56b2' <<'EOF'
+514488430959c9b3da04167b51d9ae2a52554afe0ec157e66074f3a5e0d3403a  AngelSlim/Hy4-flash-GGUF@q4_k_m/.gitattributes
+d6f76e5620f949bb50b23d0104786a4d091c487b6bee331facbeb996445ebe14  AngelSlim/Hy4-flash-GGUF@q4_k_m/Hy4-flash-Q4_K_M-00001-of-00002.gguf
+ecd6a0ecd7f258b1ee9211bf566261ae33efc1743ad40f58cb5004cf7b051839  AngelSlim/Hy4-flash-GGUF@q4_k_m/Hy4-flash-Q4_K_M-00002-of-00002.gguf
+52755a6786f2f4b83b48cd7246aa9e34f7aac98563e4e60808ab02390799fdbd  AngelSlim/Hy4-flash-GGUF@q4_k_m/LICENSE
+5b46ab5c89c5051b24fef7f7624b19d0d8bf4a419701a557464fed3bd806fb6a  AngelSlim/Hy4-flash-GGUF@q4_k_m/README.md
+d074fc4faa8b3c264090ee7ab357b519ba6ec30dc695aa5f7b261f77d572ced5  AngelSlim/Hy4-flash-GGUF@q4_k_m/README_CN.md
+628e50a0e997b058f0f9ea8524393c35a582ae37d4483012bf9c6b0f016a8a82  AngelSlim/Hy4-flash-GGUF@q4_k_m/README_MAC-Metal.md
+12fd4946e4becdf94e37b36115c461cc2490a5bea8aa36a46a73987d76950c76  AngelSlim/Hy4-flash-GGUF@q4_k_m/README_MAC-Metal.zh-CN.md
+48a8f86156b638485f3b6f771ed4788bc00a61e357229cfb5d31085f4370ca55  AngelSlim/Hy4-flash-GGUF@q4_k_m/README_SPARK-4Bit.md
+cd6076777882a45778a25fe20509657027a86999b7ae1158f1b8f5cdd7016824  AngelSlim/Hy4-flash-GGUF@q4_k_m/README_strata.md
+c6e519b3820990b881eb6a25a9870e958b5e1c054b11b09e9a2fc6e15d7a05ad  AngelSlim/Hy4-flash-GGUF@q4_k_m/README_strata.zh-CN.md
+9d5d00f957050fe9fe8cc71a29edea334ca3c82ac9ff139126caedc25d12fd46  AngelSlim/Hy4-flash-GGUF@q4_k_m/README_strata_MAC-Metal.md
+27810270f635fa70c1c8a665bc1a35b4352e6f3c5846ddb793098e6706f9db35  AngelSlim/Hy4-flash-GGUF@q4_k_m/patch/hy4-flash-mac-minimal.patch
+0c3da4967598832b266e7bd26e6eb803c58df25c4e96152c507dd74cc72d5a94  AngelSlim/Hy4-flash-GGUF@q4_k_m/patch/hy4-flash-spark.patch
 EOF
 
-hoard 'ornith-ai/Ornith-1.5-122B-GGUF' '8d5893d767c449a4f18dd08f4bb6d0d6d4426175' <<'EOF'
-3e1e77d6d48a2d969dd3fe9f6bdc9cdd9024f2821f717bf5c56f92c60b7b7791  ornith-ai/Ornith-1.5-122B-GGUF/.gitattributes
-729fe18c2491aaa446074a923e12f184f9f2239ffd5ce3dae47b0ce9cf8df40c  ornith-ai/Ornith-1.5-122B-GGUF/Ornith-1.5-122B-Q4_K_M.gguf
-bb2e70df0915bf2be7f81be6d82ac5444659916af369426a5e4d76869f3075c0  ornith-ai/Ornith-1.5-122B-GGUF/README.md
+hoard 'ornith-ai/Ornith-1.5-122B-GGUF@q4_k_m' '8d5893d767c449a4f18dd08f4bb6d0d6d4426175' <<'EOF'
+3e1e77d6d48a2d969dd3fe9f6bdc9cdd9024f2821f717bf5c56f92c60b7b7791  ornith-ai/Ornith-1.5-122B-GGUF@q4_k_m/.gitattributes
+729fe18c2491aaa446074a923e12f184f9f2239ffd5ce3dae47b0ce9cf8df40c  ornith-ai/Ornith-1.5-122B-GGUF@q4_k_m/Ornith-1.5-122B-Q4_K_M.gguf
+bb2e70df0915bf2be7f81be6d82ac5444659916af369426a5e4d76869f3075c0  ornith-ai/Ornith-1.5-122B-GGUF@q4_k_m/README.md
 EOF
 
-hoard 'unsloth/MiniMax-M3.1-Flash-GGUF' 'b17b7f5459c0b8f127ea12ee774409b282521d6a' <<'EOF'
-b6bafc9b72a2e68723e3a821b0b00177742c883f107954ac4010701d6a7c62ff  unsloth/MiniMax-M3.1-Flash-GGUF/.gitattributes
-10174575d1e9bd1ce0b8417e0c671c44fe2d59e9e91464498f48b2d9b8a9f227  unsloth/MiniMax-M3.1-Flash-GGUF/README.md
-e57b63c9ee901a1f4ed4a0b552da99361249142f9522806e5f7539193a525d92  unsloth/MiniMax-M3.1-Flash-GGUF/UD-Q3_K_XL/MiniMax-M3.1-Flash-UD-Q3_K_XL-00001-of-00005.gguf
-335ff380d2b424e6306535c665ad81ad6dd4fda8e648ed4828c39a3495f8c185  unsloth/MiniMax-M3.1-Flash-GGUF/UD-Q3_K_XL/MiniMax-M3.1-Flash-UD-Q3_K_XL-00002-of-00005.gguf
-d0c1d0f037ff6125fd6d23eef2711616b8e3de66a431c06c0b2e94cad058bf34  unsloth/MiniMax-M3.1-Flash-GGUF/UD-Q3_K_XL/MiniMax-M3.1-Flash-UD-Q3_K_XL-00003-of-00005.gguf
-5d95351a2d858ff6dfeee4c4bbe10b029060ce69b8719474837a34ef7a0e97e2  unsloth/MiniMax-M3.1-Flash-GGUF/UD-Q3_K_XL/MiniMax-M3.1-Flash-UD-Q3_K_XL-00004-of-00005.gguf
-a9efe4231eaca97d87c5882cfe8e8685864be5f91613c066e730588bece3fb5b  unsloth/MiniMax-M3.1-Flash-GGUF/UD-Q3_K_XL/MiniMax-M3.1-Flash-UD-Q3_K_XL-00005-of-00005.gguf
+hoard 'unsloth/MiniMax-M3.1-Flash-GGUF@ud-q3_k_xl' 'b17b7f5459c0b8f127ea12ee774409b282521d6a' <<'EOF'
+b6bafc9b72a2e68723e3a821b0b00177742c883f107954ac4010701d6a7c62ff  unsloth/MiniMax-M3.1-Flash-GGUF@ud-q3_k_xl/.gitattributes
+10174575d1e9bd1ce0b8417e0c671c44fe2d59e9e91464498f48b2d9b8a9f227  unsloth/MiniMax-M3.1-Flash-GGUF@ud-q3_k_xl/README.md
+e57b63c9ee901a1f4ed4a0b552da99361249142f9522806e5f7539193a525d92  unsloth/MiniMax-M3.1-Flash-GGUF@ud-q3_k_xl/UD-Q3_K_XL/MiniMax-M3.1-Flash-UD-Q3_K_XL-00001-of-00005.gguf
+335ff380d2b424e6306535c665ad81ad6dd4fda8e648ed4828c39a3495f8c185  unsloth/MiniMax-M3.1-Flash-GGUF@ud-q3_k_xl/UD-Q3_K_XL/MiniMax-M3.1-Flash-UD-Q3_K_XL-00002-of-00005.gguf
+d0c1d0f037ff6125fd6d23eef2711616b8e3de66a431c06c0b2e94cad058bf34  unsloth/MiniMax-M3.1-Flash-GGUF@ud-q3_k_xl/UD-Q3_K_XL/MiniMax-M3.1-Flash-UD-Q3_K_XL-00003-of-00005.gguf
+5d95351a2d858ff6dfeee4c4bbe10b029060ce69b8719474837a34ef7a0e97e2  unsloth/MiniMax-M3.1-Flash-GGUF@ud-q3_k_xl/UD-Q3_K_XL/MiniMax-M3.1-Flash-UD-Q3_K_XL-00004-of-00005.gguf
+a9efe4231eaca97d87c5882cfe8e8685864be5f91613c066e730588bece3fb5b  unsloth/MiniMax-M3.1-Flash-GGUF@ud-q3_k_xl/UD-Q3_K_XL/MiniMax-M3.1-Flash-UD-Q3_K_XL-00005-of-00005.gguf
 EOF
 
-hoard 'bartowski/Kolibri-1-GGUF' 'fe9a717affe3b5c314e79303e0382697aa83e6d2' <<'EOF'
-8ded2884997a472221c5ffc3b42328579913f48b8ce3f7398069a7b1bfcede3b  bartowski/Kolibri-1-GGUF/.gitattributes
-8e73fc79f76a48e7b902a00462bd72bc1015e5ee1ce1ce37bb80f5cd18aa7c24  bartowski/Kolibri-1-GGUF/Kolibri-1-Q4_K_M.gguf
-31850581a3f26a6d12a5de36359a2a66885b5e065a261fed1fa7f2391778639a  bartowski/Kolibri-1-GGUF/Kolibri-1-calibration-v6.txt
-103da64130713cf5968d929f38abfa72a9f3ba3ed3405af034f36537aadd0c9d  bartowski/Kolibri-1-GGUF/README.md
-19059651161908b7dca5deca36649f6a71f7469bbc9abb1e21d13143cf02b229  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ1_M.layout.json
-6a755092714d4f5902afb0b4d9ec259095fd5b4ee6912b629bcc63c25bec6ae7  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ1_M.tensor-types.txt
-ad2b8a4bd0457bfb43899e90e42e4505d4d6debdb31bbeac0c367c7f88f3197e  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ1_S.layout.json
-c0eab4dcf8bf9f47faa3f1cb188abae42d120fe5e634c9f57759c1a9378b0870  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ1_S.tensor-types.txt
-c62ec6597e93b739c2c9123842a7c994d3afff8c0e83710b7d63db209939cdf5  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ2_M.layout.json
-84eb232a6dd2fd4fffcd2a124e0def50fc1140cff235c71bd0eaa1eed89ba97e  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ2_M.tensor-types.txt
-058872fdf63af12107e84911dd63f92d52816975f9074653f20fd9ffdc6ba524  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ2_S.layout.json
-9e72fd13e82d84b0c492c6bb6571bb1a2d1dea5f6f800aba8e211f97e13f350d  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ2_S.tensor-types.txt
-5c8964d4ffae113bbb23fde9874e5352489841dae45533ce29d43aab1e46f991  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ2_XS.layout.json
-7f987a513021d7caf29b3257e6fe21eecce0dba4aa3d8eeb6a1708a78f4a28da  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ2_XS.tensor-types.txt
-8a3d3fb859318dfdd83a41e1de291697766f142d5544a21f059d15e2b3fc12b0  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ2_XXS.layout.json
-d5e7bd9eb0c8d9abc19663a35f5e18684eedc9ca67a8aa0bd5139989a38a120b  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ2_XXS.tensor-types.txt
-deef01adca12ef05d0908720fa905f5d6bfe5237601c9322855cf3b432a89f7a  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ3_M.layout.json
-b4d76cac37cbef79524c803fb8f6954f99e192c9031510be9edc2cb311979e6d  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ3_M.tensor-types.txt
-844c21b1e65bf8ec5fce0f5c0ed59d1451fed3236059843585bcba57cae630ae  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ3_XS.layout.json
-ae7279bf4b5faf2cb4f373cbb3b4c9058e659dfdca9ced5145a6351e96aedda5  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ3_XS.tensor-types.txt
-0a28d06456490df44c0a9543231b3f5974a593c5d042783462e4a6f5df32e212  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ3_XXS.layout.json
-3c6a4cfa549eccdcfcfac5780cb7d3de10fbbd74deae3e38d87699f28878ff1b  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ3_XXS.tensor-types.txt
-f3ad49fbee9ff60991a99620cab2051753ea72213a3cd4ed5d72f4c10bd04519  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ4_NL.layout.json
-822a627592b783ddc4a17655275ecfce9b2cfecb6c3124d8fdf94b28964735c8  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ4_NL.tensor-types.txt
-51181c589c15e3009c8db22279190c05a2827a8fa1be9a26e3f122ac38dc2fbe  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ4_XS.layout.json
-a514ed4f742e37b38876d3a1de17b55f6ae20e388d37b645161524943907cfed  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-IQ4_XS.tensor-types.txt
-1b9045ce41c31f997ff4e3c2cbe830b1d6d4f245e7124a0391dfbd2b41fd48f7  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q2_K.layout.json
-c0e211d2a707a730c06c2664caef4b4863ddc9137c677a348d063c0003c52b58  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q2_K.tensor-types.txt
-6e0051f76154e35580ebb275c8c0e06a6543ad7a1105fd30467750a61d2b4b0f  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q3_K_L.layout.json
-11e22e42d3de88d35f1e9a3a1b424d5d077e21553a48eaeefd000a3b21ea632a  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q3_K_L.tensor-types.txt
-5d7f60987fad8eb5db7e97bee75da1a28a825c6a1592c353c830611de2231475  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q3_K_M.layout.json
-83d6cb6ebe60528b5af2e61aabf3d2fd6803cc3690d78db24b526dea5d4abcdc  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q3_K_M.tensor-types.txt
-6af91171a6f7c7197cf74f347f4c933a477d338d1bc241a98d05b088f06dba4c  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q3_K_S.layout.json
-d3583ae7a7a4fa28f2937762655b5a62f24d409a19af1f85e66edcb9e88eb818  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q3_K_S.tensor-types.txt
-677ae5f92041851bfa2db999b9e5f479915163dc2faef9029b3d7e5f5af1fdbe  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q4_K_L.layout.json
-6849ad02dd2521001845cd845a2f7b45cd2309ac5cd500253a26499f42f098c6  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q4_K_L.tensor-types.txt
-a4a813bd584476ada4373dd1338a2b107272a74a0ea489d12991a8d6d6926d47  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q4_K_M.layout.json
-96c023948d7b116cf06af17abbfcb8b350c73a7aaa47c12af41c82a33343c706  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q4_K_M.tensor-types.txt
-5e1d9051c9b87a40f1f25cb14704353352300f1403d11beb4efbb54129f7ea37  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q4_K_S.layout.json
-a8fb26eafb7ca3019e97f35ef8d92d813462a0a1d1c4f0e1bf08f93d0d658282  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q4_K_S.tensor-types.txt
-68dedb41050113d492fabde204da3b5a3e20e1a43777e9f0114bfa27cc49f734  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q5_K_M.layout.json
-5704ff4073c23b024ece59921fa85b1febf2faa265134b7c46b3e3c0fcb2a6ff  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q5_K_M.tensor-types.txt
-e08b3b9336cf52eb7b0ebab7a769b8439848a8f58d976810c52bfa0e4af62408  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q5_K_S.layout.json
-989dc60e0caa751e525faaef5c02a66b6d7be737ef6e3a35a9d9493a424989f7  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q5_K_S.tensor-types.txt
-7f33bb3813621fd1714193024989ffdd0759e874cc9cf35ff11715b03aef2827  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q6_K.layout.json
-aa559b64e77916ab70992f63c433a00380cbf0cb9a92b366e5b14f73c3d00d52  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q6_K.tensor-types.txt
-2644936361da4f45ea4b497f70d0ed70048e16f654782f6777ad5a4f70da49eb  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q6_K_L.layout.json
-c77e83c4668766f23c1769bb8842ce7023dec2252ad6f8fe1b54a0bdeb643507  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q6_K_L.tensor-types.txt
-37debb687f2d192d9f8cedbbdd754c359c8269f98e98615418bac0ac34cf4fca  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q6_K_S.layout.json
-af33ac5977746016e3cdc8f02bc12d501a7e448e30fb6a2e8efdaeed43050e9a  bartowski/Kolibri-1-GGUF/layouts/Kolibri-1-Q6_K_S.tensor-types.txt
+hoard 'bartowski/Kolibri-1-GGUF@q4_k_m' 'fe9a717affe3b5c314e79303e0382697aa83e6d2' <<'EOF'
+8ded2884997a472221c5ffc3b42328579913f48b8ce3f7398069a7b1bfcede3b  bartowski/Kolibri-1-GGUF@q4_k_m/.gitattributes
+8e73fc79f76a48e7b902a00462bd72bc1015e5ee1ce1ce37bb80f5cd18aa7c24  bartowski/Kolibri-1-GGUF@q4_k_m/Kolibri-1-Q4_K_M.gguf
+31850581a3f26a6d12a5de36359a2a66885b5e065a261fed1fa7f2391778639a  bartowski/Kolibri-1-GGUF@q4_k_m/Kolibri-1-calibration-v6.txt
+103da64130713cf5968d929f38abfa72a9f3ba3ed3405af034f36537aadd0c9d  bartowski/Kolibri-1-GGUF@q4_k_m/README.md
+19059651161908b7dca5deca36649f6a71f7469bbc9abb1e21d13143cf02b229  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ1_M.layout.json
+6a755092714d4f5902afb0b4d9ec259095fd5b4ee6912b629bcc63c25bec6ae7  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ1_M.tensor-types.txt
+ad2b8a4bd0457bfb43899e90e42e4505d4d6debdb31bbeac0c367c7f88f3197e  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ1_S.layout.json
+c0eab4dcf8bf9f47faa3f1cb188abae42d120fe5e634c9f57759c1a9378b0870  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ1_S.tensor-types.txt
+c62ec6597e93b739c2c9123842a7c994d3afff8c0e83710b7d63db209939cdf5  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ2_M.layout.json
+84eb232a6dd2fd4fffcd2a124e0def50fc1140cff235c71bd0eaa1eed89ba97e  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ2_M.tensor-types.txt
+058872fdf63af12107e84911dd63f92d52816975f9074653f20fd9ffdc6ba524  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ2_S.layout.json
+9e72fd13e82d84b0c492c6bb6571bb1a2d1dea5f6f800aba8e211f97e13f350d  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ2_S.tensor-types.txt
+5c8964d4ffae113bbb23fde9874e5352489841dae45533ce29d43aab1e46f991  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ2_XS.layout.json
+7f987a513021d7caf29b3257e6fe21eecce0dba4aa3d8eeb6a1708a78f4a28da  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ2_XS.tensor-types.txt
+8a3d3fb859318dfdd83a41e1de291697766f142d5544a21f059d15e2b3fc12b0  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ2_XXS.layout.json
+d5e7bd9eb0c8d9abc19663a35f5e18684eedc9ca67a8aa0bd5139989a38a120b  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ2_XXS.tensor-types.txt
+deef01adca12ef05d0908720fa905f5d6bfe5237601c9322855cf3b432a89f7a  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ3_M.layout.json
+b4d76cac37cbef79524c803fb8f6954f99e192c9031510be9edc2cb311979e6d  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ3_M.tensor-types.txt
+844c21b1e65bf8ec5fce0f5c0ed59d1451fed3236059843585bcba57cae630ae  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ3_XS.layout.json
+ae7279bf4b5faf2cb4f373cbb3b4c9058e659dfdca9ced5145a6351e96aedda5  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ3_XS.tensor-types.txt
+0a28d06456490df44c0a9543231b3f5974a593c5d042783462e4a6f5df32e212  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ3_XXS.layout.json
+3c6a4cfa549eccdcfcfac5780cb7d3de10fbbd74deae3e38d87699f28878ff1b  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ3_XXS.tensor-types.txt
+f3ad49fbee9ff60991a99620cab2051753ea72213a3cd4ed5d72f4c10bd04519  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ4_NL.layout.json
+822a627592b783ddc4a17655275ecfce9b2cfecb6c3124d8fdf94b28964735c8  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ4_NL.tensor-types.txt
+51181c589c15e3009c8db22279190c05a2827a8fa1be9a26e3f122ac38dc2fbe  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ4_XS.layout.json
+a514ed4f742e37b38876d3a1de17b55f6ae20e388d37b645161524943907cfed  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-IQ4_XS.tensor-types.txt
+1b9045ce41c31f997ff4e3c2cbe830b1d6d4f245e7124a0391dfbd2b41fd48f7  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q2_K.layout.json
+c0e211d2a707a730c06c2664caef4b4863ddc9137c677a348d063c0003c52b58  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q2_K.tensor-types.txt
+6e0051f76154e35580ebb275c8c0e06a6543ad7a1105fd30467750a61d2b4b0f  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q3_K_L.layout.json
+11e22e42d3de88d35f1e9a3a1b424d5d077e21553a48eaeefd000a3b21ea632a  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q3_K_L.tensor-types.txt
+5d7f60987fad8eb5db7e97bee75da1a28a825c6a1592c353c830611de2231475  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q3_K_M.layout.json
+83d6cb6ebe60528b5af2e61aabf3d2fd6803cc3690d78db24b526dea5d4abcdc  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q3_K_M.tensor-types.txt
+6af91171a6f7c7197cf74f347f4c933a477d338d1bc241a98d05b088f06dba4c  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q3_K_S.layout.json
+d3583ae7a7a4fa28f2937762655b5a62f24d409a19af1f85e66edcb9e88eb818  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q3_K_S.tensor-types.txt
+677ae5f92041851bfa2db999b9e5f479915163dc2faef9029b3d7e5f5af1fdbe  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q4_K_L.layout.json
+6849ad02dd2521001845cd845a2f7b45cd2309ac5cd500253a26499f42f098c6  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q4_K_L.tensor-types.txt
+a4a813bd584476ada4373dd1338a2b107272a74a0ea489d12991a8d6d6926d47  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q4_K_M.layout.json
+96c023948d7b116cf06af17abbfcb8b350c73a7aaa47c12af41c82a33343c706  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q4_K_M.tensor-types.txt
+5e1d9051c9b87a40f1f25cb14704353352300f1403d11beb4efbb54129f7ea37  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q4_K_S.layout.json
+a8fb26eafb7ca3019e97f35ef8d92d813462a0a1d1c4f0e1bf08f93d0d658282  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q4_K_S.tensor-types.txt
+68dedb41050113d492fabde204da3b5a3e20e1a43777e9f0114bfa27cc49f734  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q5_K_M.layout.json
+5704ff4073c23b024ece59921fa85b1febf2faa265134b7c46b3e3c0fcb2a6ff  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q5_K_M.tensor-types.txt
+e08b3b9336cf52eb7b0ebab7a769b8439848a8f58d976810c52bfa0e4af62408  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q5_K_S.layout.json
+989dc60e0caa751e525faaef5c02a66b6d7be737ef6e3a35a9d9493a424989f7  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q5_K_S.tensor-types.txt
+7f33bb3813621fd1714193024989ffdd0759e874cc9cf35ff11715b03aef2827  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q6_K.layout.json
+aa559b64e77916ab70992f63c433a00380cbf0cb9a92b366e5b14f73c3d00d52  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q6_K.tensor-types.txt
+2644936361da4f45ea4b497f70d0ed70048e16f654782f6777ad5a4f70da49eb  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q6_K_L.layout.json
+c77e83c4668766f23c1769bb8842ce7023dec2252ad6f8fe1b54a0bdeb643507  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q6_K_L.tensor-types.txt
+37debb687f2d192d9f8cedbbdd754c359c8269f98e98615418bac0ac34cf4fca  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q6_K_S.layout.json
+af33ac5977746016e3cdc8f02bc12d501a7e448e30fb6a2e8efdaeed43050e9a  bartowski/Kolibri-1-GGUF@q4_k_m/layouts/Kolibri-1-Q6_K_S.tensor-types.txt
 EOF
 
-hoard 'AtomicChat/Ripple-65B-Preview-GGUF' 'df550a7178a87bbfb6ee2bdbd37603c553d536ee' <<'EOF'
-18bc73546a086245320ee158ea742d71e345bcc0af4ea6425997e4861413a0e6  AtomicChat/Ripple-65B-Preview-GGUF/.gitattributes
-58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd  AtomicChat/Ripple-65B-Preview-GGUF/LICENSE
-c67c92d7144eafe3630977489ffd5c0dddb2bd11ba56997675e7e4e57b99bbcd  AtomicChat/Ripple-65B-Preview-GGUF/README.md
-51de49f0833201d82e624c1273a0316dca6c281616371770213f0c6d277b8652  AtomicChat/Ripple-65B-Preview-GGUF/Ripple-65B-Preview-Q4_K_M.gguf
-835fa4699595722fb178b1262c38b4f5d70c79668ec37968332e6eb7aab65081  AtomicChat/Ripple-65B-Preview-GGUF/ricursive-port.patch
+hoard 'AtomicChat/Ripple-65B-Preview-GGUF@q4_k_m' 'df550a7178a87bbfb6ee2bdbd37603c553d536ee' <<'EOF'
+18bc73546a086245320ee158ea742d71e345bcc0af4ea6425997e4861413a0e6  AtomicChat/Ripple-65B-Preview-GGUF@q4_k_m/.gitattributes
+58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd  AtomicChat/Ripple-65B-Preview-GGUF@q4_k_m/LICENSE
+c67c92d7144eafe3630977489ffd5c0dddb2bd11ba56997675e7e4e57b99bbcd  AtomicChat/Ripple-65B-Preview-GGUF@q4_k_m/README.md
+51de49f0833201d82e624c1273a0316dca6c281616371770213f0c6d277b8652  AtomicChat/Ripple-65B-Preview-GGUF@q4_k_m/Ripple-65B-Preview-Q4_K_M.gguf
+835fa4699595722fb178b1262c38b4f5d70c79668ec37968332e6eb7aab65081  AtomicChat/Ripple-65B-Preview-GGUF@q4_k_m/ricursive-port.patch
 EOF
 
-hoard 'unsloth/Devstral-2-123B-Instruct-2512-GGUF' '1f2bfbe35f7f9071d9b318374bf5eeffefab4459' <<'EOF'
-a5dd7aaeaedfd2ea757412ec2a374e7cd63f11c5cd350e9b139dcd0f781281ab  unsloth/Devstral-2-123B-Instruct-2512-GGUF/.gitattributes
-e1d870265f1dced7ca17c198a8701c0fb2c32c5a664f71183c25bbe7dcb95ef2  unsloth/Devstral-2-123B-Instruct-2512-GGUF/Q4_K_M/Devstral-2-123B-Instruct-2512-Q4_K_M-00001-of-00002.gguf
-18137111738c71ff3cda27a6012ec448c51ff0cb0cf7b20ec8d01b9801281114  unsloth/Devstral-2-123B-Instruct-2512-GGUF/Q4_K_M/Devstral-2-123B-Instruct-2512-Q4_K_M-00002-of-00002.gguf
-adf007fae46489fb1fbb9f6a7eb2242bb5f732ac8bf2b0877fd0568bbd756cdc  unsloth/Devstral-2-123B-Instruct-2512-GGUF/README.md
+hoard 'unsloth/Devstral-2-123B-Instruct-2512-GGUF@q4_k_m' '1f2bfbe35f7f9071d9b318374bf5eeffefab4459' <<'EOF'
+a5dd7aaeaedfd2ea757412ec2a374e7cd63f11c5cd350e9b139dcd0f781281ab  unsloth/Devstral-2-123B-Instruct-2512-GGUF@q4_k_m/.gitattributes
+e1d870265f1dced7ca17c198a8701c0fb2c32c5a664f71183c25bbe7dcb95ef2  unsloth/Devstral-2-123B-Instruct-2512-GGUF@q4_k_m/Q4_K_M/Devstral-2-123B-Instruct-2512-Q4_K_M-00001-of-00002.gguf
+18137111738c71ff3cda27a6012ec448c51ff0cb0cf7b20ec8d01b9801281114  unsloth/Devstral-2-123B-Instruct-2512-GGUF@q4_k_m/Q4_K_M/Devstral-2-123B-Instruct-2512-Q4_K_M-00002-of-00002.gguf
+adf007fae46489fb1fbb9f6a7eb2242bb5f732ac8bf2b0877fd0568bbd756cdc  unsloth/Devstral-2-123B-Instruct-2512-GGUF@q4_k_m/README.md
 EOF
 
 exit ${failed-0}

@@ -14,6 +14,10 @@ const io = testing.io;
 const repo = "hf-internal-testing/tiny-random-gpt2";
 const sha = "71034c5d8bde858ff824298bdedc65515b97d2b9";
 const gated_sha = "0e9e39f249a16976918f6564b8830bc894c89659";
+/// The folders of `repo`'s selections `:model.safetensors` and `:nothing`,
+/// labeled by their patterns' SHA-256, as neither names a quantization.
+const one_file = repo ++ "@sel-e2834112";
+const nothing = repo ++ "@sel-72bc30bd";
 
 /// Serves the saved listing, a gated repository's, and each file as its
 /// size in `a`s, which the listing's hashes don't match for LFS files: the
@@ -214,16 +218,16 @@ test "add: selects files, hashes small ones, and runs" {
 
     // The selected LFS file, with the listing's hash, and every small file.
     const s = r.stdout;
-    try testing.expect(std.mem.indexOf(u8, s, "\nhoard '" ++ repo ++ "' '" ++ sha ++ "' <<'EOF'\n") != null);
+    try testing.expect(std.mem.indexOf(u8, s, "\nhoard '" ++ one_file ++ "' '" ++ sha ++ "' <<'EOF'\n") != null);
     try testing.expect(std.mem.indexOf(u8, s, " --parallel-max 1 ") != null);
     try testing.expect(std.mem.indexOf(u8, s, "\nhub=http://127.0.0.1:") != null);
-    try testing.expect(std.mem.indexOf(u8, s, "\n8111d5afb0715dbf5a31396d31432cb56370ba23f6650a035ea0fc8a20b4e500  " ++ repo ++ "/model.safetensors\n") != null);
+    try testing.expect(std.mem.indexOf(u8, s, "\n8111d5afb0715dbf5a31396d31432cb56370ba23f6650a035ea0fc8a20b4e500  " ++ one_file ++ "/model.safetensors\n") != null);
     try testing.expectEqual(@as(usize, 1), std.mem.count(u8, s, "<<'EOF'\n"));
     try testing.expect(std.mem.indexOf(u8, s, "pytorch_model.bin") == null);
     var buf: [64]u8 = undefined;
-    const config_line = try std.fmt.allocPrint(arena, "\n{s}  " ++ repo ++ "/config.json\n", .{shaOfAs(807, &buf)});
+    const config_line = try std.fmt.allocPrint(arena, "\n{s}  " ++ one_file ++ "/config.json\n", .{shaOfAs(807, &buf)});
     try testing.expect(std.mem.indexOf(u8, s, config_line) != null);
-    try testing.expectEqual(@as(usize, 8), std.mem.count(u8, s, "  " ++ repo ++ "/"));
+    try testing.expectEqual(@as(usize, 8), std.mem.count(u8, s, "  " ++ one_file ++ "/"));
 }
 
 test "add: reports failures, and still writes what it found" {
@@ -247,7 +251,7 @@ test "add: reports failures, and still writes what it found" {
     try testing.expect(std.mem.indexOf(u8, r.stderr, "o/missing: not found") != null);
     try testing.expect(std.mem.indexOf(u8, r.stderr, "o/gated: gated:") != null);
     try testing.expect(std.mem.indexOf(u8, r.stdout, "# failed: o/missing: not found") != null);
-    try testing.expect(std.mem.indexOf(u8, r.stdout, "\nhoard '" ++ repo ++ "' '" ++ sha ++ "' <<'EOF'\n") != null);
+    try testing.expect(std.mem.indexOf(u8, r.stdout, "\nhoard '" ++ nothing ++ "' '" ++ sha ++ "' <<'EOF'\n") != null);
     try testing.expect(std.mem.indexOf(u8, r.stdout, " -sS -w '%{response_code} %{filename_effective}\\n' ") != null);
 
     // With a token: the gated repository's lines read it, and so does the listing.
@@ -598,28 +602,28 @@ test "script: stages, checks, and moves into place, run with the system's sh and
     try tmp.dir.writeFile(io, .{ .sub_path = "archive/README.md", .data = prose });
     const archive = try std.fs.path.join(arena, &.{ home, "archive" });
     const script = try std.fs.path.join(arena, &.{ home, "archive.sh" });
-    const manifest = "archive/" ++ repo ++ ".sha256";
-    const head = prose ++ "\n| Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |\n|---|---|--:|--:|--:|--:|--:|--:|--:|---|\n| [" ++ repo ++ "](http://127.0.0.1:";
+    const manifest = "archive/" ++ nothing ++ ".sha256";
+    const head = prose ++ "\n| Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |\n|---|---|--:|--:|--:|--:|--:|--:|--:|---|\n| [" ++ nothing ++ "](http://127.0.0.1:";
 
     // A first run: a line per file from curl, no OK lines from the check;
     // the repository and its manifest move into place; the index gets its
     // header and the row, after the prose.
     const first = try runScript(arena, archive, script);
     try expectScript(first, 0);
-    try testing.expectEqual(@as(usize, 7), std.mem.count(u8, first.stdout, "200 " ++ repo ++ "/"));
+    try testing.expectEqual(@as(usize, 7), std.mem.count(u8, first.stdout, "200 " ++ nothing ++ "/"));
     try testing.expect(std.mem.indexOf(u8, first.stdout, ": OK") == null);
-    try testing.expectEqual(@as(usize, 17454), (try tmp.dir.readFileAlloc(io, "archive/" ++ repo ++ "/tokenizer.json", arena, .limited(1 << 20))).len);
+    try testing.expectEqual(@as(usize, 17454), (try tmp.dir.readFileAlloc(io, "archive/" ++ nothing ++ "/tokenizer.json", arena, .limited(1 << 20))).len);
     const script_manifest = r.stdout[std.mem.indexOf(u8, r.stdout, "<<'EOF'\n").? + 8 .. std.mem.indexOf(u8, r.stdout, "\nEOF\n").? + 1];
     try testing.expectEqualStrings(script_manifest, try tmp.dir.readFileAlloc(io, manifest, arena, .limited(1 << 20)));
-    try testing.expect(!exists(tmp.dir, "archive/.hoard/" ++ repo));
+    try testing.expect(!exists(tmp.dir, "archive/.hoard/" ++ nothing));
     var readme = try tmp.dir.readFileAlloc(io, "archive/README.md", arena, .limited(1 << 20));
     try testing.expect(std.mem.startsWith(u8, readme, head));
-    try testing.expectEqual(@as(usize, 1), std.mem.count(u8, readme, "| [" ++ repo ++ "]("));
+    try testing.expectEqual(@as(usize, 1), std.mem.count(u8, readme, "| [" ++ nothing ++ "]("));
     try testing.expect(std.mem.endsWith(u8, readme, " | verified |\n"));
 
     // A rerun reads nothing of what's in place, so a file damaged in place
     // is left for the manifests' check, as on a copy; the index is as it was.
-    try tmp.dir.writeFile(io, .{ .sub_path = "archive/" ++ repo ++ "/vocab.json", .data = "x" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "archive/" ++ nothing ++ "/vocab.json", .data = "x" });
     const again = try runScript(arena, archive, script);
     try expectScript(again, 0);
     try testing.expectEqualStrings("", again.stdout);
@@ -633,59 +637,59 @@ test "script: stages, checks, and moves into place, run with the system's sh and
     try tmp.dir.writeFile(io, .{ .sub_path = manifest, .data = "old\n" });
     const revised = try runScript(arena, archive, script);
     try expectScript(revised, 0);
-    try testing.expectEqual(@as(usize, 7), std.mem.count(u8, revised.stdout, "200 " ++ repo ++ "/"));
-    try testing.expectEqual(@as(usize, 10419), (try tmp.dir.readFileAlloc(io, "archive/" ++ repo ++ "/vocab.json", arena, .limited(1 << 20))).len);
+    try testing.expectEqual(@as(usize, 7), std.mem.count(u8, revised.stdout, "200 " ++ nothing ++ "/"));
+    try testing.expectEqual(@as(usize, 10419), (try tmp.dir.readFileAlloc(io, "archive/" ++ nothing ++ "/vocab.json", arena, .limited(1 << 20))).len);
     try testing.expectEqualStrings(script_manifest, try tmp.dir.readFileAlloc(io, manifest, arena, .limited(1 << 20)));
 
     // A staged copy whose manifest differs, as from another script, is
     // removed and fetched afresh.
-    try tmp.dir.deleteTree(io, "archive/" ++ repo);
+    try tmp.dir.deleteTree(io, "archive/" ++ nothing);
     try tmp.dir.deleteFile(io, manifest);
-    try tmp.dir.createDirPath(io, "archive/.hoard/" ++ repo);
-    try tmp.dir.writeFile(io, .{ .sub_path = "archive/.hoard/" ++ repo ++ ".sha256", .data = "other\n" });
-    try tmp.dir.writeFile(io, .{ .sub_path = "archive/.hoard/" ++ repo ++ "/stray", .data = "x" });
+    try tmp.dir.createDirPath(io, "archive/.hoard/" ++ nothing);
+    try tmp.dir.writeFile(io, .{ .sub_path = "archive/.hoard/" ++ nothing ++ ".sha256", .data = "other\n" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "archive/.hoard/" ++ nothing ++ "/stray", .data = "x" });
     const restaged = try runScript(arena, archive, script);
     try expectScript(restaged, 0);
-    try testing.expectEqual(@as(usize, 7), std.mem.count(u8, restaged.stdout, "200 " ++ repo ++ "/"));
-    try testing.expect(!exists(tmp.dir, "archive/" ++ repo ++ "/stray"));
-    try testing.expect(!exists(tmp.dir, "archive/.hoard/" ++ repo ++ ".sha256"));
+    try testing.expectEqual(@as(usize, 7), std.mem.count(u8, restaged.stdout, "200 " ++ nothing ++ "/"));
+    try testing.expect(!exists(tmp.dir, "archive/" ++ nothing ++ "/stray"));
+    try testing.expect(!exists(tmp.dir, "archive/.hoard/" ++ nothing ++ ".sha256"));
 
     // An interrupted download, its staged manifest the script's, resumes
     // (206); a file staged whole but wrong fails its check, and the run
     // exits 1 with the repository left staged; deleted by hand, it's fetched
     // by the next run.
-    try tmp.dir.deleteTree(io, "archive/" ++ repo);
+    try tmp.dir.deleteTree(io, "archive/" ++ nothing);
     try tmp.dir.deleteFile(io, manifest);
-    try tmp.dir.createDirPath(io, "archive/.hoard/" ++ repo);
-    try tmp.dir.writeFile(io, .{ .sub_path = "archive/.hoard/" ++ repo ++ ".sha256", .data = script_manifest });
-    try tmp.dir.writeFile(io, .{ .sub_path = "archive/.hoard/" ++ repo ++ "/tokenizer.json", .data = "aaaa" });
+    try tmp.dir.createDirPath(io, "archive/.hoard/" ++ nothing);
+    try tmp.dir.writeFile(io, .{ .sub_path = "archive/.hoard/" ++ nothing ++ ".sha256", .data = script_manifest });
+    try tmp.dir.writeFile(io, .{ .sub_path = "archive/.hoard/" ++ nothing ++ "/tokenizer.json", .data = "aaaa" });
     var wrong: [807]u8 = @splat('b');
-    try tmp.dir.writeFile(io, .{ .sub_path = "archive/.hoard/" ++ repo ++ "/config.json", .data = &wrong });
+    try tmp.dir.writeFile(io, .{ .sub_path = "archive/.hoard/" ++ nothing ++ "/config.json", .data = &wrong });
     const bad = try runScript(arena, archive, script);
     try expectScript(bad, 1);
-    try testing.expect(std.mem.indexOf(u8, bad.stdout, "206 " ++ repo ++ "/tokenizer.json") != null);
-    try testing.expect(std.mem.indexOf(u8, bad.stdout, "416 " ++ repo ++ "/config.json") != null);
-    try testing.expect(std.mem.indexOf(u8, bad.stdout, repo ++ "/config.json: FAILED") != null);
-    try testing.expect(!exists(tmp.dir, "archive/" ++ repo));
-    try tmp.dir.deleteFile(io, "archive/.hoard/" ++ repo ++ "/config.json");
+    try testing.expect(std.mem.indexOf(u8, bad.stdout, "206 " ++ nothing ++ "/tokenizer.json") != null);
+    try testing.expect(std.mem.indexOf(u8, bad.stdout, "416 " ++ nothing ++ "/config.json") != null);
+    try testing.expect(std.mem.indexOf(u8, bad.stdout, nothing ++ "/config.json: FAILED") != null);
+    try testing.expect(!exists(tmp.dir, "archive/" ++ nothing));
+    try tmp.dir.deleteFile(io, "archive/.hoard/" ++ nothing ++ "/config.json");
     const fixed = try runScript(arena, archive, script);
     try expectScript(fixed, 0);
-    try testing.expect(std.mem.indexOf(u8, fixed.stdout, "200 " ++ repo ++ "/config.json") != null);
-    try testing.expectEqual(@as(usize, 17454), (try tmp.dir.readFileAlloc(io, "archive/" ++ repo ++ "/tokenizer.json", arena, .limited(1 << 20))).len);
+    try testing.expect(std.mem.indexOf(u8, fixed.stdout, "200 " ++ nothing ++ "/config.json") != null);
+    try testing.expectEqual(@as(usize, 17454), (try tmp.dir.readFileAlloc(io, "archive/" ++ nothing ++ "/tokenizer.json", arena, .limited(1 << 20))).len);
     try testing.expectEqualStrings(readme, try tmp.dir.readFileAlloc(io, "archive/README.md", arena, .limited(1 << 20)));
 
     // A repository gone from the Hub fails, and the run goes on to the next,
     // then exits 1.
-    try tmp.dir.deleteTree(io, "archive/" ++ repo);
+    try tmp.dir.deleteTree(io, "archive/" ++ nothing);
     try tmp.dir.deleteFile(io, manifest);
     const at = std.mem.indexOf(u8, r.stdout, "\nhoard '").?;
     const gone = "\nhoard 'o/gone' '" ++ sha ++ "' <<'EOF'\n" ++ &@as([64]u8, @splat('0')) ++ "  o/gone/x\nEOF\n";
     try tmp.dir.writeFile(io, .{ .sub_path = "gone.sh", .data = try std.mem.concat(arena, u8, &.{ r.stdout[0..at], gone, r.stdout[at..] }) });
     const partly = try runScript(arena, archive, try std.fs.path.join(arena, &.{ home, "gone.sh" }));
     try expectScript(partly, 1);
-    try testing.expect(exists(tmp.dir, "archive/" ++ repo ++ "/tokenizer.json"));
+    try testing.expect(exists(tmp.dir, "archive/" ++ nothing ++ "/tokenizer.json"));
     try testing.expect(!exists(tmp.dir, "archive/o/gone"));
     readme = try tmp.dir.readFileAlloc(io, "archive/README.md", arena, .limited(1 << 20));
     try testing.expectEqual(@as(usize, 1), std.mem.count(u8, readme, "| Model |"));
-    try testing.expectEqual(@as(usize, 1), std.mem.count(u8, readme, "| [" ++ repo ++ "]("));
+    try testing.expectEqual(@as(usize, 1), std.mem.count(u8, readme, "| [" ++ nothing ++ "]("));
 }

@@ -1719,6 +1719,46 @@ fn factsOf(arena: std.mem.Allocator, choice: pick.Choice, c: pick.Candidate, ban
     return f;
 }
 
+/// The label of a selection's folder, `OWNER/NAME@LABEL`: the first GGUF
+/// quantization its patterns name, lowercase, as `q4_k_m` or `ud-q4_k_xl`
+/// (a `Q` or `IQ` and a digit, with a `UD-` before, up to a character other
+/// than a letter, digit, or `_`), else the first of `MXFP4`, `BF16`, `F16`,
+/// or `F32`, else `sel-` and 8 hex digits of the patterns' SHA-256; then
+/// `-mmproj` if a pattern names an image encoder, which a text-only
+/// selection of the same quantization lacks.
+fn selectionLabel(arena: std.mem.Allocator, patterns: []const []const u8) ![]const u8 {
+    const base = try quantLabel(arena, patterns);
+    for (patterns) |p| if (std.ascii.findIgnoreCase(p, "mmproj") != null) return std.fmt.allocPrint(arena, "{s}-mmproj", .{base});
+    return base;
+}
+
+fn quantLabel(arena: std.mem.Allocator, patterns: []const []const u8) ![]const u8 {
+    for (patterns) |p| {
+        var i: usize = 0;
+        while (i + 1 < p.len) : (i += 1) {
+            const at_iq = std.ascii.toUpper(p[i]) == 'I' and i + 2 < p.len and std.ascii.toUpper(p[i + 1]) == 'Q' and std.ascii.isDigit(p[i + 2]);
+            const at_q = std.ascii.toUpper(p[i]) == 'Q' and std.ascii.isDigit(p[i + 1]) and (i == 0 or !std.ascii.isAlphanumeric(p[i - 1]));
+            if (!at_iq and !at_q) continue;
+            if (at_iq and i > 0 and std.ascii.isAlphanumeric(p[i - 1])) continue;
+            var start = i;
+            if (start >= 3 and std.ascii.eqlIgnoreCase(p[start - 3 .. start], "UD-")) start -= 3;
+            var end = i;
+            while (end < p.len and (std.ascii.isAlphanumeric(p[end]) or p[end] == '_')) end += 1;
+            return std.ascii.allocLowerString(arena, p[start..end]);
+        }
+    }
+    for ([_][]const u8{ "MXFP4", "BF16", "F16", "F32" }) |q| for (patterns) |p| {
+        if (std.ascii.findIgnoreCase(p, q) != null) return std.ascii.allocLowerString(arena, q);
+    };
+    var h: std.crypto.hash.sha2.Sha256 = .init(.{});
+    for (patterns) |p| {
+        h.update(p);
+        h.update("\n");
+    }
+    const hex = std.fmt.bytesToHex(h.finalResult(), .lower);
+    return std.fmt.allocPrint(arena, "sel-{s}", .{hex[0..8]});
+}
+
 /// Lists each wanted repository at its commit and writes the script.
 fn writeScriptOf(r: *Run, shared: Shared, wanted: []const Wanted, commands: []const []const u8) !bool {
     var repos: std.ArrayList(script.Repo) = .empty;
@@ -1744,6 +1784,7 @@ fn writeScriptOf(r: *Run, shared: Shared, wanted: []const Wanted, commands: []co
         var repo = found.repo;
         repo.facts = w.facts;
         repo.note = w.note;
+        if (s.patterns.len > 0) repo.label = try selectionLabel(r.arena, s.patterns);
         try repos.append(r.arena, repo);
         try entries.appendSlice(r.arena, found.entries);
     }
@@ -2086,6 +2127,24 @@ test "resident takes only models too big to hold whole, in either format" {
     set(&found[0], .mlx_4bit, .{ .choice = .{ .spec = .{ .owner = "mlx", .name = "m-4bit" }, .size = 11 * gb, .memory = 11 * gb } });
     set(&found[0], .mlx_8bit, null);
     try t.expectEqual(@as(u64, 4 * gb), (try e.fit(0)).?.memory);
+}
+
+test "a selection's folder is labeled by its quantization" {
+    const t = std.testing;
+    var arena_state: std.heap.ArenaAllocator = .init(t.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    for ([_]struct { []const []const u8, []const u8 }{
+        .{ &.{"M-Q4_K_M/M-Q4_K_M-*-of-*.gguf"}, "q4_k_m" },
+        .{ &.{ "UD-Q4_K_XL/*", "mmproj-BF16.gguf" }, "ud-q4_k_xl-mmproj" },
+        .{ &.{"Qwen3-Coder-Next-Q4_K_M.gguf"}, "q4_k_m" },
+        .{ &.{"Hy4-flash-Q4_K_M-0000?-of-00002.gguf"}, "q4_k_m" },
+        .{ &.{"M-IQ2_XXS.gguf"}, "iq2_xxs" },
+        .{ &.{"M-Q8_0.gguf"}, "q8_0" },
+        .{ &.{"gpt-oss-120b-MXFP4-*.gguf"}, "mxfp4" },
+    }) |c| try t.expectEqualStrings(c[1], try selectionLabel(arena, c[0]));
+    const other = try selectionLabel(arena, &.{"weights/*.safetensors"});
+    try t.expect(std.mem.startsWith(u8, other, "sel-") and script.isLabel(other));
 }
 
 test "sizes as options write them" {

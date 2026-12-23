@@ -7,29 +7,29 @@
 #   pick --since 2026-01 --before 2026-07 --resident 12GB --best 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
 hub=https://huggingface.co rdme=README.md h=.hoard
-want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+want(){ grep -sqF "[$1](" $rdme||echo "| [$1]($hub/${1%@*}/tree/$2) | $3 | wanted |">>$rdme;}
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o"$1/#1" "$hub/${1%@*}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "\|\[$1]|s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
 mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # resident up to 12.0 GB, best #1: poolside/laguna-xs-2.1, needs 1.2 GB
-want 'poolside/Laguna-XS-2.1-GGUF' '1a37c0a5fb8c7a18e6106decb6be6327d1b63fa6' 'GGUF Q4_K_M | 20.3 (1.8) | 11496 | 12GB #61 |  | 70.9 |  | '
+want 'poolside/Laguna-XS-2.1-GGUF@q4_k_m' '1a37c0a5fb8c7a18e6106decb6be6327d1b63fa6' 'GGUF Q4_K_M | 20.3 (1.8) | 11496 | 12GB #61 |  | 70.9 |  | '
 # resident up to 12.0 GB, best #1: alibaba/qwen3.6-35b-a3b, needs 2.4 GB
-want 'unsloth/Qwen3.6-35B-A3B-MTP-GGUF' '5bc3e238d916f48a861bac2f8a1990a0e9b7e98d' 'GGUF Q4_K_M | 22.7 (1.9) | 3190030 | 12GB #42 | 83.8 | 73.4 |  | '
+want 'unsloth/Qwen3.6-35B-A3B-MTP-GGUF@ud-q4_k_m' '5bc3e238d916f48a861bac2f8a1990a0e9b7e98d' 'GGUF Q4_K_M | 22.7 (1.9) | 3190030 | 12GB #42 | 83.8 | 73.4 |  | '
 
-hoard 'poolside/Laguna-XS-2.1-GGUF' '1a37c0a5fb8c7a18e6106decb6be6327d1b63fa6' <<'EOF'
-12c41dfb6d188168d54121b0900c7747f8065385bb007060622ce2b024e5af70  poolside/Laguna-XS-2.1-GGUF/.gitattributes
-8a0c5e232551abcb102d1bd39a34866ef4520361b613bd6405d55b36562e4d88  poolside/Laguna-XS-2.1-GGUF/LICENSE.md
-1ac7079101fca5a6df8c5a7523a3c30ea7d1c0e4b1258090e7d6d4039287f6cb  poolside/Laguna-XS-2.1-GGUF/Laguna-XS-2.1-Q4_K_M.gguf
-acdafabc0e1d0907ef18db50ace69208b8b187aab5ffc3539786539739203512  poolside/Laguna-XS-2.1-GGUF/README.md
+hoard 'poolside/Laguna-XS-2.1-GGUF@q4_k_m' '1a37c0a5fb8c7a18e6106decb6be6327d1b63fa6' <<'EOF'
+12c41dfb6d188168d54121b0900c7747f8065385bb007060622ce2b024e5af70  poolside/Laguna-XS-2.1-GGUF@q4_k_m/.gitattributes
+8a0c5e232551abcb102d1bd39a34866ef4520361b613bd6405d55b36562e4d88  poolside/Laguna-XS-2.1-GGUF@q4_k_m/LICENSE.md
+1ac7079101fca5a6df8c5a7523a3c30ea7d1c0e4b1258090e7d6d4039287f6cb  poolside/Laguna-XS-2.1-GGUF@q4_k_m/Laguna-XS-2.1-Q4_K_M.gguf
+acdafabc0e1d0907ef18db50ace69208b8b187aab5ffc3539786539739203512  poolside/Laguna-XS-2.1-GGUF@q4_k_m/README.md
 EOF
 
-hoard 'unsloth/Qwen3.6-35B-A3B-MTP-GGUF' '5bc3e238d916f48a861bac2f8a1990a0e9b7e98d' <<'EOF'
-24d906142b3e61973bce81f1f5a97925f3c0b5cfd9b6ac0129ccf7c2d22b91b5  unsloth/Qwen3.6-35B-A3B-MTP-GGUF/.gitattributes
-0b21525e972670ed59e1812e170b27c26355381f0656ecc4e25617ece7dac58b  unsloth/Qwen3.6-35B-A3B-MTP-GGUF/Qwen3.6-35B-A3B-UD-Q4_K_M.gguf
-03b88d9a26d2c06644e8620f0ee0a3fbb98749321344a4e7e40805ffdaf49e6e  unsloth/Qwen3.6-35B-A3B-MTP-GGUF/README.md
+hoard 'unsloth/Qwen3.6-35B-A3B-MTP-GGUF@ud-q4_k_m' '5bc3e238d916f48a861bac2f8a1990a0e9b7e98d' <<'EOF'
+24d906142b3e61973bce81f1f5a97925f3c0b5cfd9b6ac0129ccf7c2d22b91b5  unsloth/Qwen3.6-35B-A3B-MTP-GGUF@ud-q4_k_m/.gitattributes
+0b21525e972670ed59e1812e170b27c26355381f0656ecc4e25617ece7dac58b  unsloth/Qwen3.6-35B-A3B-MTP-GGUF@ud-q4_k_m/Qwen3.6-35B-A3B-UD-Q4_K_M.gguf
+03b88d9a26d2c06644e8620f0ee0a3fbb98749321344a4e7e40805ffdaf49e6e  unsloth/Qwen3.6-35B-A3B-MTP-GGUF@ud-q4_k_m/README.md
 EOF
 
 exit ${failed-0}

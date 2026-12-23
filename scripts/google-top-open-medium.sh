@@ -12,145 +12,145 @@
 #   add unsloth/Qwen3-Coder-Next-GGUF@ce09c67b53bc8739eef83fe67b2f5d293c270632:Qwen3-Coder-Next-Q4_K_M.gguf
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
 hub=https://huggingface.co rdme=README.md h=.hoard
-want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+want(){ grep -sqF "[$1](" $rdme||echo "| [$1]($hub/${1%@*}/tree/$2) | $3 | wanted |">>$rdme;}
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o"$1/#1" "$hub/${1%@*}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "\|\[$1]|s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
 mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
-want 'unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF' '230bd63684ec5070de38c6feecec8ce2767de429' 'GGUF | 56.8 |  |  |  |  |  | '
-want 'bartowski/Ling-3.2-air-GGUF' '2073edb5da4296cb37b334584b858aa6141e352f' 'GGUF | 81.3 |  |  |  |  |  | '
-want 'unsloth/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF' '75a5829055f69a0359085ae6bbd0a81b60bc05c6' 'GGUF | 88.6 |  |  |  |  |  | '
-want 'bartowski/Ling-3.0-flash-VL-GGUF' '2904b2b35bf3fde46a9f6740c92939aa32a5ba28' 'GGUF | 79.5 |  |  |  |  |  | '
+want 'unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF@ud-q4_k_xl-mmproj' '230bd63684ec5070de38c6feecec8ce2767de429' 'GGUF | 56.8 |  |  |  |  |  | '
+want 'bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj' '2073edb5da4296cb37b334584b858aa6141e352f' 'GGUF | 81.3 |  |  |  |  |  | '
+want 'unsloth/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF@ud-q4_k_xl-mmproj' '75a5829055f69a0359085ae6bbd0a81b60bc05c6' 'GGUF | 88.6 |  |  |  |  |  | '
+want 'bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj' '2904b2b35bf3fde46a9f6740c92939aa32a5ba28' 'GGUF | 79.5 |  |  |  |  |  | '
 want 'nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF' 'e0fecb69cb3e5e4c5e8a056fa2aec98c78e91246' 'GGUF | 23.8 |  |  |  |  |  | '
-want 'unsloth/Qwen3.5-122B-A10B-GGUF' '51eab4d59d53f573fb9206cb3ce613f1d0aa392b' 'GGUF | 77.4 |  |  |  |  |  | '
-want 'unsloth/Mistral-Medium-3.5-128B-GGUF' 'c8f5b1477e1b22cd2d819157d450f001f7047298' 'GGUF | 80.3 |  |  |  |  |  | '
-want 'unsloth/gpt-oss-120b-GGUF' 'ff1a82da6ad466e32284fa3d2b86694db3204789' 'GGUF | 62.8 |  |  |  |  |  | '
-want 'unsloth/Qwen3-Coder-Next-GGUF' 'ce09c67b53bc8739eef83fe67b2f5d293c270632' 'GGUF | 48.5 |  |  |  |  |  | '
+want 'unsloth/Qwen3.5-122B-A10B-GGUF@q4_k_m-mmproj' '51eab4d59d53f573fb9206cb3ce613f1d0aa392b' 'GGUF | 77.4 |  |  |  |  |  | '
+want 'unsloth/Mistral-Medium-3.5-128B-GGUF@q4_k_m-mmproj' 'c8f5b1477e1b22cd2d819157d450f001f7047298' 'GGUF | 80.3 |  |  |  |  |  | '
+want 'unsloth/gpt-oss-120b-GGUF@q4_k_m' 'ff1a82da6ad466e32284fa3d2b86694db3204789' 'GGUF | 62.8 |  |  |  |  |  | '
+want 'unsloth/Qwen3-Coder-Next-GGUF@q4_k_m' 'ce09c67b53bc8739eef83fe67b2f5d293c270632' 'GGUF | 48.5 |  |  |  |  |  | '
 
-hoard 'unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF' '230bd63684ec5070de38c6feecec8ce2767de429' <<'EOF'
-41bd20d1e26dee7255c37f699daf11c1cc3982101df3142fc06149db89eb8606  unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/.gitattributes
-a40351d5d332178c615e02d19de08f0203945e2766550616a433c417a32125b6  unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/README.md
-acaa1922b5c5ec587179a7781ae1d144a985b7929406e9a21c4d59dc0a594c8d  unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/UD-Q4_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf
-c874ab8b2eac25887ac94889ef1bf966f91945e35f107f020d1f1b84b94ff5c4  unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/UD-Q4_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00002-of-00002.gguf
-6bbdcc3e5c69bc909d19fbd9f7eaaf35096018354398ec723198d932b0b1087b  unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/mmproj-BF16.gguf
+hoard 'unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF@ud-q4_k_xl-mmproj' '230bd63684ec5070de38c6feecec8ce2767de429' <<'EOF'
+41bd20d1e26dee7255c37f699daf11c1cc3982101df3142fc06149db89eb8606  unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF@ud-q4_k_xl-mmproj/.gitattributes
+a40351d5d332178c615e02d19de08f0203945e2766550616a433c417a32125b6  unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF@ud-q4_k_xl-mmproj/README.md
+acaa1922b5c5ec587179a7781ae1d144a985b7929406e9a21c4d59dc0a594c8d  unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF@ud-q4_k_xl-mmproj/UD-Q4_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf
+c874ab8b2eac25887ac94889ef1bf966f91945e35f107f020d1f1b84b94ff5c4  unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF@ud-q4_k_xl-mmproj/UD-Q4_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00002-of-00002.gguf
+6bbdcc3e5c69bc909d19fbd9f7eaaf35096018354398ec723198d932b0b1087b  unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF@ud-q4_k_xl-mmproj/mmproj-BF16.gguf
 EOF
 
-hoard 'bartowski/Ling-3.2-air-GGUF' '2073edb5da4296cb37b334584b858aa6141e352f' <<'EOF'
-83594c3a8193caa4b4370af0b7c2dab146c602737255c579f4971ba95f0f01da  bartowski/Ling-3.2-air-GGUF/.gitattributes
-ff8db6ab125f99429e8b71b2deea8e7f874665bc0ac1d2f433bae0e26d645106  bartowski/Ling-3.2-air-GGUF/Ling-3.2-air-Q4_K_M/Ling-3.2-air-Q4_K_M-00001-of-00003.gguf
-eb9d2589ed048177effddf9e81e8cdd396626f826871c269e610692b094bf1f5  bartowski/Ling-3.2-air-GGUF/Ling-3.2-air-Q4_K_M/Ling-3.2-air-Q4_K_M-00002-of-00003.gguf
-a23be9904fc1186cd025801a6ac3877e5a478a93b2d743b4b5040308c6b7774f  bartowski/Ling-3.2-air-GGUF/Ling-3.2-air-Q4_K_M/Ling-3.2-air-Q4_K_M-00003-of-00003.gguf
-fa0c53fb28ba5f39a93d708f8fd0b08464247a1560b2ee18016803390b19ac5b  bartowski/Ling-3.2-air-GGUF/Ling-3.2-air-calibration-v6.txt
-4f931b7d400e46b42afdc0ece09acf9369ea1a0b47cd83fb16e59b4eee224c28  bartowski/Ling-3.2-air-GGUF/README.md
-3fd9692534f44029b692e7272d789b921028100a66743483d4137eb97c7de20c  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ1_M.layout.json
-8bdbe29441e82e75d4fd749162a1aaa78c283a1fbb5338f727ffbaaffeb48c3b  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ1_M.tensor-types.txt
-acdfd1e1c2d0ae6ad24e9b080a63421128c58cc6722f5c769add6720e4b6cc1f  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ1_S.layout.json
-29f2198da80eef93021d55f444f982a34baabbdde5dc6bb16fbf56584d33bc14  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ1_S.tensor-types.txt
-af13e8b3ade3f35cccf598587d3f8d15676ac32d6ed91d3c6f8b977a5041d93b  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ2_M.layout.json
-d03cafbdebb0c9ea203acf446d15da1e47dc7e719070c1f771dffbfe8a5896ba  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ2_M.tensor-types.txt
-c44a3b58dc6b40886bc7f15053b8ab1bf242fa2ec6018d835f2e76e19b0a78cf  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ2_S.layout.json
-080e574c7ce12f7633faa91b8fbe8f381c8704f59c37dc53c87fa14c54023547  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ2_S.tensor-types.txt
-81da3aebe24130fe99ca33665e23f3fc69a9621c3f9839a7a43f238a4bd9ef11  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ2_XS.layout.json
-f9ac0f37448be903688f561b945edee20e843cf953c72807ff675ab4c15497c8  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ2_XS.tensor-types.txt
-43354c4990702b96be9f741c7c63e3e12349e99263f2b582d5b3c6de3e5a20b7  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ2_XXS.layout.json
-b27fc63b20d67a3b8030146e4c3b8684fec70dd02a76de0f257c482a7663e0f1  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ2_XXS.tensor-types.txt
-43ce9201519ee5fdbb5983c8e7f3b8bf219c90dcf613b2f61911ae7b14e01a90  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ3_M.layout.json
-4a23b4cc6dcddc934d7bf4e7201f6476ee0331d52b74c8cb9e90da4bed326c00  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ3_M.tensor-types.txt
-40dd222f0a4fa5afe477881b5dd1a5fe33057660e49c7aaf009b5decac6fbc66  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ3_XS.layout.json
-0409d62f6860dbd9489cf74ec0696b08149645b3c9fad48c7126b4414565c8b7  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ3_XS.tensor-types.txt
-486c224b2177ec044ab9675b0c5dea57c159e868378ebb886bb4b1219520c802  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ3_XXS.layout.json
-6ba97b402e91fd4e544b3d0ca71cefd3e626daa5ad87376bb66d8f7c695b8de4  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ3_XXS.tensor-types.txt
-c1d7f42da11a438abb0563ceb51875ac27abd53a07a59cce193a9112e2cc1c6a  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ4_NL.layout.json
-4f374ed90f8b5768fef581fea40ac0ab35f1d80aa03878aa004c9f8336ec2bfa  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ4_NL.tensor-types.txt
-ef874eb6b56c870d3698a6def4f0ee9cf0bf999b3823dc157d382689edf346ba  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ4_XS.layout.json
-ee499761487f4ea87f1e25d8ac1180b6b0ccba7f384b6b77642aa63244e5bcdc  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-IQ4_XS.tensor-types.txt
-b724285c9da6241ad8d5d5068f86ac9b8c542a9e21fb130d6dcd38e8917bbea9  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q2_K.layout.json
-c7fb9f9ee885836499fe1734f5306a180c8974867178703445e7bd7256b34b34  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q2_K.tensor-types.txt
-28d8bbec01956a96e814b9babfe25cd2ec9ba2eb94e6098814f76d1f4962df61  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q3_K_L.layout.json
-5c45df34912717cfa249a1200cd4fd8c23d1884c3b5c8413b1c536a920610f68  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q3_K_L.tensor-types.txt
-b3d40072b8f21b16cb2354e096e37739efeb1878b560385e368f8e339d1b88bd  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q3_K_M.layout.json
-15e04cee567b0affe2a6f75aa54b0c84145969d6f17e0053272c34d3a0db8bb9  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q3_K_M.tensor-types.txt
-80e07c9f9cbfb25afc560080199e3e32c31114976247f50c272d2e2ca3c46308  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q3_K_S.layout.json
-a07a3390c44faf4b27a74bdc8aa3eda2687100159509b5cce0ad44810ca56644  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q3_K_S.tensor-types.txt
-84fb202b767048da1d3cde928c3223e32e4c4a2bfd07c34b2d854fac2f5ccb25  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q4_K_L.layout.json
-d649f738b7134b5bb954b048d5f15b435af810e0672c7ea6de7094318be874db  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q4_K_L.tensor-types.txt
-bc0e26f1107e41eca4a3c68cee9706b8152feefd11404a79fb1ad0a5d8ae6a6f  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q4_K_M.layout.json
-251861dae49a26954e0221fdce26f8af80430a71c29c63e6a74e1a7855cd8fd4  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q4_K_M.tensor-types.txt
-4200e95c0fa9dd90c7d63f3cac9a8bff0be02c656203868ebaf70d42b9fb10bb  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q4_K_S.layout.json
-36fca327973e632963facf91389c044f75ccee2687276c3784cd76799aec61b1  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q4_K_S.tensor-types.txt
-10c95783baf7cb5d1cb9efdfc64e09e28421b189a0b7e55aba059a6b17153bdc  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q5_K_M.layout.json
-1eca9a3653cee780b48fb694688c16c26686cd269b234eb6e7b125aad1097753  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q5_K_M.tensor-types.txt
-bbe8487e908f37819ec02163783b22f0bb6f5237944c302b41412b57f7cb705d  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q5_K_S.layout.json
-d84a3a6fb766b5adafd63023b53d69e96742922d8bb9c2d33ba6c5635027874f  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q5_K_S.tensor-types.txt
-6a927bd6d1f9b88aded2674dfb1ecaa9efe0859da65b7cc7f37b6c05549db78b  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q6_K.layout.json
-b1cba650c41c9346f4950f2321934eaae7c46a7b673cf27f7517c0825c7ac8ed  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q6_K.tensor-types.txt
-29a166781bb4c70dacdc8e3552c6b37e20107b67a29f1382a9fecd23885556c5  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q6_K_S.layout.json
-23fe1d815b3f287d926e79e6bd25f83d4f880b96ba207dfe18b57d249c6918fe  bartowski/Ling-3.2-air-GGUF/layouts/Ling-3.2-air-Q6_K_S.tensor-types.txt
-4a62c78357d8fc29cad39fa74b731a0ec245bd49de843a7c45c4254f507a9e47  bartowski/Ling-3.2-air-GGUF/mmproj-Ling-3.2-air-bf16.gguf
+hoard 'bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj' '2073edb5da4296cb37b334584b858aa6141e352f' <<'EOF'
+83594c3a8193caa4b4370af0b7c2dab146c602737255c579f4971ba95f0f01da  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/.gitattributes
+ff8db6ab125f99429e8b71b2deea8e7f874665bc0ac1d2f433bae0e26d645106  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/Ling-3.2-air-Q4_K_M/Ling-3.2-air-Q4_K_M-00001-of-00003.gguf
+eb9d2589ed048177effddf9e81e8cdd396626f826871c269e610692b094bf1f5  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/Ling-3.2-air-Q4_K_M/Ling-3.2-air-Q4_K_M-00002-of-00003.gguf
+a23be9904fc1186cd025801a6ac3877e5a478a93b2d743b4b5040308c6b7774f  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/Ling-3.2-air-Q4_K_M/Ling-3.2-air-Q4_K_M-00003-of-00003.gguf
+fa0c53fb28ba5f39a93d708f8fd0b08464247a1560b2ee18016803390b19ac5b  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/Ling-3.2-air-calibration-v6.txt
+4f931b7d400e46b42afdc0ece09acf9369ea1a0b47cd83fb16e59b4eee224c28  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/README.md
+3fd9692534f44029b692e7272d789b921028100a66743483d4137eb97c7de20c  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ1_M.layout.json
+8bdbe29441e82e75d4fd749162a1aaa78c283a1fbb5338f727ffbaaffeb48c3b  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ1_M.tensor-types.txt
+acdfd1e1c2d0ae6ad24e9b080a63421128c58cc6722f5c769add6720e4b6cc1f  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ1_S.layout.json
+29f2198da80eef93021d55f444f982a34baabbdde5dc6bb16fbf56584d33bc14  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ1_S.tensor-types.txt
+af13e8b3ade3f35cccf598587d3f8d15676ac32d6ed91d3c6f8b977a5041d93b  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ2_M.layout.json
+d03cafbdebb0c9ea203acf446d15da1e47dc7e719070c1f771dffbfe8a5896ba  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ2_M.tensor-types.txt
+c44a3b58dc6b40886bc7f15053b8ab1bf242fa2ec6018d835f2e76e19b0a78cf  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ2_S.layout.json
+080e574c7ce12f7633faa91b8fbe8f381c8704f59c37dc53c87fa14c54023547  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ2_S.tensor-types.txt
+81da3aebe24130fe99ca33665e23f3fc69a9621c3f9839a7a43f238a4bd9ef11  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ2_XS.layout.json
+f9ac0f37448be903688f561b945edee20e843cf953c72807ff675ab4c15497c8  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ2_XS.tensor-types.txt
+43354c4990702b96be9f741c7c63e3e12349e99263f2b582d5b3c6de3e5a20b7  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ2_XXS.layout.json
+b27fc63b20d67a3b8030146e4c3b8684fec70dd02a76de0f257c482a7663e0f1  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ2_XXS.tensor-types.txt
+43ce9201519ee5fdbb5983c8e7f3b8bf219c90dcf613b2f61911ae7b14e01a90  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ3_M.layout.json
+4a23b4cc6dcddc934d7bf4e7201f6476ee0331d52b74c8cb9e90da4bed326c00  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ3_M.tensor-types.txt
+40dd222f0a4fa5afe477881b5dd1a5fe33057660e49c7aaf009b5decac6fbc66  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ3_XS.layout.json
+0409d62f6860dbd9489cf74ec0696b08149645b3c9fad48c7126b4414565c8b7  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ3_XS.tensor-types.txt
+486c224b2177ec044ab9675b0c5dea57c159e868378ebb886bb4b1219520c802  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ3_XXS.layout.json
+6ba97b402e91fd4e544b3d0ca71cefd3e626daa5ad87376bb66d8f7c695b8de4  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ3_XXS.tensor-types.txt
+c1d7f42da11a438abb0563ceb51875ac27abd53a07a59cce193a9112e2cc1c6a  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ4_NL.layout.json
+4f374ed90f8b5768fef581fea40ac0ab35f1d80aa03878aa004c9f8336ec2bfa  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ4_NL.tensor-types.txt
+ef874eb6b56c870d3698a6def4f0ee9cf0bf999b3823dc157d382689edf346ba  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ4_XS.layout.json
+ee499761487f4ea87f1e25d8ac1180b6b0ccba7f384b6b77642aa63244e5bcdc  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-IQ4_XS.tensor-types.txt
+b724285c9da6241ad8d5d5068f86ac9b8c542a9e21fb130d6dcd38e8917bbea9  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q2_K.layout.json
+c7fb9f9ee885836499fe1734f5306a180c8974867178703445e7bd7256b34b34  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q2_K.tensor-types.txt
+28d8bbec01956a96e814b9babfe25cd2ec9ba2eb94e6098814f76d1f4962df61  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q3_K_L.layout.json
+5c45df34912717cfa249a1200cd4fd8c23d1884c3b5c8413b1c536a920610f68  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q3_K_L.tensor-types.txt
+b3d40072b8f21b16cb2354e096e37739efeb1878b560385e368f8e339d1b88bd  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q3_K_M.layout.json
+15e04cee567b0affe2a6f75aa54b0c84145969d6f17e0053272c34d3a0db8bb9  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q3_K_M.tensor-types.txt
+80e07c9f9cbfb25afc560080199e3e32c31114976247f50c272d2e2ca3c46308  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q3_K_S.layout.json
+a07a3390c44faf4b27a74bdc8aa3eda2687100159509b5cce0ad44810ca56644  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q3_K_S.tensor-types.txt
+84fb202b767048da1d3cde928c3223e32e4c4a2bfd07c34b2d854fac2f5ccb25  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q4_K_L.layout.json
+d649f738b7134b5bb954b048d5f15b435af810e0672c7ea6de7094318be874db  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q4_K_L.tensor-types.txt
+bc0e26f1107e41eca4a3c68cee9706b8152feefd11404a79fb1ad0a5d8ae6a6f  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q4_K_M.layout.json
+251861dae49a26954e0221fdce26f8af80430a71c29c63e6a74e1a7855cd8fd4  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q4_K_M.tensor-types.txt
+4200e95c0fa9dd90c7d63f3cac9a8bff0be02c656203868ebaf70d42b9fb10bb  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q4_K_S.layout.json
+36fca327973e632963facf91389c044f75ccee2687276c3784cd76799aec61b1  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q4_K_S.tensor-types.txt
+10c95783baf7cb5d1cb9efdfc64e09e28421b189a0b7e55aba059a6b17153bdc  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q5_K_M.layout.json
+1eca9a3653cee780b48fb694688c16c26686cd269b234eb6e7b125aad1097753  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q5_K_M.tensor-types.txt
+bbe8487e908f37819ec02163783b22f0bb6f5237944c302b41412b57f7cb705d  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q5_K_S.layout.json
+d84a3a6fb766b5adafd63023b53d69e96742922d8bb9c2d33ba6c5635027874f  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q5_K_S.tensor-types.txt
+6a927bd6d1f9b88aded2674dfb1ecaa9efe0859da65b7cc7f37b6c05549db78b  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q6_K.layout.json
+b1cba650c41c9346f4950f2321934eaae7c46a7b673cf27f7517c0825c7ac8ed  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q6_K.tensor-types.txt
+29a166781bb4c70dacdc8e3552c6b37e20107b67a29f1382a9fecd23885556c5  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q6_K_S.layout.json
+23fe1d815b3f287d926e79e6bd25f83d4f880b96ba207dfe18b57d249c6918fe  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/layouts/Ling-3.2-air-Q6_K_S.tensor-types.txt
+4a62c78357d8fc29cad39fa74b731a0ec245bd49de843a7c45c4254f507a9e47  bartowski/Ling-3.2-air-GGUF@q4_k_m-mmproj/mmproj-Ling-3.2-air-bf16.gguf
 EOF
 
-hoard 'unsloth/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF' '75a5829055f69a0359085ae6bbd0a81b60bc05c6' <<'EOF'
-f2437185989d8ba7d17e87929c57abe03ba2dd4bdd40141fbe1246f7457bd4c7  unsloth/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF/.gitattributes
-70ce3b51c596e77a946c5f1278269a2b5ab65869b8c0c80f2112c8813e78afbe  unsloth/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF/README.md
-04e0b45e70ab5c86c6b5d3b0133cc35fc10861015bac7dcff867dcf115dc81c5  unsloth/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF/UD-Q4_K_XL/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-UD-Q4_K_XL-00001-of-00003.gguf
-868a7fa360ff10bc7e072e4bb4f8771b280ca35a087a55125bc21f7ebb9962b7  unsloth/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF/UD-Q4_K_XL/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-UD-Q4_K_XL-00002-of-00003.gguf
-684abb5b5306b18a046ee69e3375a0e863d14d265e0ffa52c33442d375d08b7d  unsloth/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF/UD-Q4_K_XL/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-UD-Q4_K_XL-00003-of-00003.gguf
-9c09381a5744d0ea9a30048c94922f6f25ee0d63842de9c45779eca4fb5924d9  unsloth/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF/mmproj-BF16.gguf
+hoard 'unsloth/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF@ud-q4_k_xl-mmproj' '75a5829055f69a0359085ae6bbd0a81b60bc05c6' <<'EOF'
+f2437185989d8ba7d17e87929c57abe03ba2dd4bdd40141fbe1246f7457bd4c7  unsloth/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF@ud-q4_k_xl-mmproj/.gitattributes
+70ce3b51c596e77a946c5f1278269a2b5ab65869b8c0c80f2112c8813e78afbe  unsloth/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF@ud-q4_k_xl-mmproj/README.md
+04e0b45e70ab5c86c6b5d3b0133cc35fc10861015bac7dcff867dcf115dc81c5  unsloth/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF@ud-q4_k_xl-mmproj/UD-Q4_K_XL/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-UD-Q4_K_XL-00001-of-00003.gguf
+868a7fa360ff10bc7e072e4bb4f8771b280ca35a087a55125bc21f7ebb9962b7  unsloth/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF@ud-q4_k_xl-mmproj/UD-Q4_K_XL/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-UD-Q4_K_XL-00002-of-00003.gguf
+684abb5b5306b18a046ee69e3375a0e863d14d265e0ffa52c33442d375d08b7d  unsloth/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF@ud-q4_k_xl-mmproj/UD-Q4_K_XL/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-UD-Q4_K_XL-00003-of-00003.gguf
+9c09381a5744d0ea9a30048c94922f6f25ee0d63842de9c45779eca4fb5924d9  unsloth/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF@ud-q4_k_xl-mmproj/mmproj-BF16.gguf
 EOF
 
-hoard 'bartowski/Ling-3.0-flash-VL-GGUF' '2904b2b35bf3fde46a9f6740c92939aa32a5ba28' <<'EOF'
-f1b5522de21078e68496e8e4ada816a7ce367a249cb3f0e341241ed5c0135752  bartowski/Ling-3.0-flash-VL-GGUF/.gitattributes
-987fd5f84e32e98118fcd36a487680b7bf8b592a13ff5ec88ee84657bda66812  bartowski/Ling-3.0-flash-VL-GGUF/Ling-3.0-flash-VL-Q4_K_M/Ling-3.0-flash-VL-Q4_K_M-00001-of-00002.gguf
-fc264f78ca8e1046f3d86c38f24035f2cafe867720e0705467a658d49a6f8799  bartowski/Ling-3.0-flash-VL-GGUF/Ling-3.0-flash-VL-Q4_K_M/Ling-3.0-flash-VL-Q4_K_M-00002-of-00002.gguf
-fa0c53fb28ba5f39a93d708f8fd0b08464247a1560b2ee18016803390b19ac5b  bartowski/Ling-3.0-flash-VL-GGUF/Ling-3.0-flash-VL-calibration-v6.txt
-65f08726c5d04b26ebfcefd048b6c0bf96fd391bb6f958d20c98503eb26e7eb3  bartowski/Ling-3.0-flash-VL-GGUF/README.md
-3fc81a6eece00c976d8d013abe897bd11e60ba9fd56efcf5bbd173228690f73a  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ1_M.layout.json
-184d0189a231114fc3cfe9f8853d1b1bf30d5c25f1b85a0ccea1f8f4a5878ad2  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ1_M.tensor-types.txt
-7985616a9e8b896198a1c7e065353ab7edf2791fd2b720cf92234c8d31804fa7  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ1_S.layout.json
-41501a43bc3b14acefa3c00e5e6427d21b1ad624e2ef7140d2c55304c2e38800  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ1_S.tensor-types.txt
-24ef03434c6cd7abcded71181dab780121be860e73088018f9ef79176f38f0ff  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ2_M.layout.json
-a89201acfce18d37b5b39a886e7f30547eb094c71ca2dd1f0e257d64efa44c63  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ2_M.tensor-types.txt
-f0c76a45fbc4e65089d2499df9d6d0bfe32d140e9a02aa74b07e11351ab0ade6  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ2_S.layout.json
-4d58512a50ee2528f787dade3f1876e83da9c8d009d95b09a04fd0bb8a1b633f  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ2_S.tensor-types.txt
-fe92061d24b24d292cc83906768b9d7d165e384a00bb80a393018ad47bdb6ba0  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ2_XS.layout.json
-da5ca0a2d06c9b306cc5851b513963ff5958a0928d3d1f66d087d57aeb762910  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ2_XS.tensor-types.txt
-7e796e3ae862e6937f90c75fafbec34288981dba46d60a2dbfed9680b2432569  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ2_XXS.layout.json
-1d0016dbdd14661e751619d97c40b70403458cef489bc5dfe95e8408e239d4b9  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ2_XXS.tensor-types.txt
-2e763508c16a9c2276601775e6c2e814d8db9d4fa50d57c319e0fe7b33c3e8ce  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ3_M.layout.json
-2b51ef2f4bbce253bbd33834f21a2e49fd1a48b47192700c47dd39c48ed86284  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ3_M.tensor-types.txt
-f2c2aaca1406f20ac834b471184566a3d81a244fdeb4a4de4d80cb527a41335b  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ3_XS.layout.json
-ffd84e62570544c482042d9a0ff7609bfa6acf1945a5bca3b626989f82dbaafe  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ3_XS.tensor-types.txt
-f8c1ff4cf1c75bcb23e123f8f88be89a31483d0cbc20ebe67075c8f36b65d970  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ3_XXS.layout.json
-bf7d98cf2ecd93342819f05138b69a01ef18e6675a774778e004633f181c834f  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ3_XXS.tensor-types.txt
-5b40e9ba721e56c675ff7e7404a5cd4a925f8e745667df80e8a230f8d3c274b8  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ4_NL.layout.json
-be8b56282b92f8834d0c858f78df617a633c9258746980cecf484cc0c91f5c79  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ4_NL.tensor-types.txt
-caee661ba227c0fa1715690ab713fe3daa0ae30cc52008a9dbdb275c6deb45ef  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ4_XS.layout.json
-9b1a76e5157affdb2281851f8e4330587b212781221e51c84e8bc724abfdcbe6  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-IQ4_XS.tensor-types.txt
-8b82082b2df94f890760550d4ca2171d8985a94985f01d7a549e25af0cc3f6c2  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q2_K.layout.json
-b142439a14d9890f2af4c812155e287039c67a29557ff2b3e70e3efa263b71a9  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q2_K.tensor-types.txt
-5515ac48f24ce10dcfcde1f0112f2e7af5d49446445012c93f9bcb594c42ca34  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q3_K_L.layout.json
-3875819f2b0fc653cba225b4c24b6c5602637eefca5209e55f8b29fe11fd1a1e  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q3_K_L.tensor-types.txt
-02ce19eb8ee6e7e97a7f9f74ddf8a0d2bb9ce8c1286c38c378c6b8ef0dbe2ae0  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q3_K_M.layout.json
-e23a5a97e985f6c7b974ed322877a31b9aa23d48d4b215b440c47e384668a8d8  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q3_K_M.tensor-types.txt
-8f8285c0df8c724aebecf1289057925d7ef62297ffef7b8edc7d9302092e7958  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q3_K_S.layout.json
-89226ea3c2836a8d3b0105577f6da8d9d8f93908d143b62cd4386ebc9b3f03f8  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q3_K_S.tensor-types.txt
-dc9d4438f67037dd2daefbac2110e4d1ce1ce827f8470e4ca03558846eca4daa  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q4_K_L.layout.json
-0aa6cd5de13b613cf24625d6aa60e350174c2fce058d05461ef7c2a1a8008aef  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q4_K_L.tensor-types.txt
-48aafbdec618ed31ff5f55d3182210ba81e85906b91ae137be1a190188a249b8  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q4_K_M.layout.json
-23f51225b6f67fde1855a2e0546f2d25ead7cdcb6a110444cf77b508f85f2d58  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q4_K_M.tensor-types.txt
-27ecb667b29b983b2105b20b44c87a5db61a0051271be204651b815667a4d395  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q4_K_S.layout.json
-4015f5d007b7da79558b1dbaa56b5ae77ea231a4b8f0e225419832aeaec8ee89  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q4_K_S.tensor-types.txt
-01f81a98ee5a0c60e2b9632f12fbbce6c0e631f80f5676a30753c767581a82cf  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q5_K_M.layout.json
-12a7e1a074c4fe2b28a205105290625931425b1e9a9f53b3e01fac2839cbfb88  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q5_K_M.tensor-types.txt
-49262aca99f059d50c8704957c9be20f660be45f78aeed6a9907ba756adb1a86  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q5_K_S.layout.json
-168abd34ccb048b47cb30dd00b139a9e166ca43f8650ced0522cd06fb0e81f27  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q5_K_S.tensor-types.txt
-75c310194604a32fa56ac5a284471d40aa2d8614f79154ea7d9318f7178c0515  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q6_K.layout.json
-ce1d38b4e781a4898966ee384e2bd94357807aa87b4d08ba4693eaaaeaae3f6d  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q6_K.tensor-types.txt
-1211d10d395f53a90e67b0abb5a5444d48cc3f310ff63eff78f73a3aeaec6b5a  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q6_K_S.layout.json
-2c4662b5a241eb45c754b5900e703a76d3c128b45717bbef1204ac7026441a97  bartowski/Ling-3.0-flash-VL-GGUF/layouts/Ling-3.0-flash-VL-Q6_K_S.tensor-types.txt
-23ef2712e1ad74c106afbac3c8b4290fa7c9f4c8da97543f6c3b4ad5f8690822  bartowski/Ling-3.0-flash-VL-GGUF/mmproj-Ling-3.0-flash-VL-bf16.gguf
+hoard 'bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj' '2904b2b35bf3fde46a9f6740c92939aa32a5ba28' <<'EOF'
+f1b5522de21078e68496e8e4ada816a7ce367a249cb3f0e341241ed5c0135752  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/.gitattributes
+987fd5f84e32e98118fcd36a487680b7bf8b592a13ff5ec88ee84657bda66812  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/Ling-3.0-flash-VL-Q4_K_M/Ling-3.0-flash-VL-Q4_K_M-00001-of-00002.gguf
+fc264f78ca8e1046f3d86c38f24035f2cafe867720e0705467a658d49a6f8799  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/Ling-3.0-flash-VL-Q4_K_M/Ling-3.0-flash-VL-Q4_K_M-00002-of-00002.gguf
+fa0c53fb28ba5f39a93d708f8fd0b08464247a1560b2ee18016803390b19ac5b  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/Ling-3.0-flash-VL-calibration-v6.txt
+65f08726c5d04b26ebfcefd048b6c0bf96fd391bb6f958d20c98503eb26e7eb3  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/README.md
+3fc81a6eece00c976d8d013abe897bd11e60ba9fd56efcf5bbd173228690f73a  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ1_M.layout.json
+184d0189a231114fc3cfe9f8853d1b1bf30d5c25f1b85a0ccea1f8f4a5878ad2  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ1_M.tensor-types.txt
+7985616a9e8b896198a1c7e065353ab7edf2791fd2b720cf92234c8d31804fa7  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ1_S.layout.json
+41501a43bc3b14acefa3c00e5e6427d21b1ad624e2ef7140d2c55304c2e38800  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ1_S.tensor-types.txt
+24ef03434c6cd7abcded71181dab780121be860e73088018f9ef79176f38f0ff  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ2_M.layout.json
+a89201acfce18d37b5b39a886e7f30547eb094c71ca2dd1f0e257d64efa44c63  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ2_M.tensor-types.txt
+f0c76a45fbc4e65089d2499df9d6d0bfe32d140e9a02aa74b07e11351ab0ade6  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ2_S.layout.json
+4d58512a50ee2528f787dade3f1876e83da9c8d009d95b09a04fd0bb8a1b633f  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ2_S.tensor-types.txt
+fe92061d24b24d292cc83906768b9d7d165e384a00bb80a393018ad47bdb6ba0  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ2_XS.layout.json
+da5ca0a2d06c9b306cc5851b513963ff5958a0928d3d1f66d087d57aeb762910  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ2_XS.tensor-types.txt
+7e796e3ae862e6937f90c75fafbec34288981dba46d60a2dbfed9680b2432569  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ2_XXS.layout.json
+1d0016dbdd14661e751619d97c40b70403458cef489bc5dfe95e8408e239d4b9  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ2_XXS.tensor-types.txt
+2e763508c16a9c2276601775e6c2e814d8db9d4fa50d57c319e0fe7b33c3e8ce  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ3_M.layout.json
+2b51ef2f4bbce253bbd33834f21a2e49fd1a48b47192700c47dd39c48ed86284  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ3_M.tensor-types.txt
+f2c2aaca1406f20ac834b471184566a3d81a244fdeb4a4de4d80cb527a41335b  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ3_XS.layout.json
+ffd84e62570544c482042d9a0ff7609bfa6acf1945a5bca3b626989f82dbaafe  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ3_XS.tensor-types.txt
+f8c1ff4cf1c75bcb23e123f8f88be89a31483d0cbc20ebe67075c8f36b65d970  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ3_XXS.layout.json
+bf7d98cf2ecd93342819f05138b69a01ef18e6675a774778e004633f181c834f  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ3_XXS.tensor-types.txt
+5b40e9ba721e56c675ff7e7404a5cd4a925f8e745667df80e8a230f8d3c274b8  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ4_NL.layout.json
+be8b56282b92f8834d0c858f78df617a633c9258746980cecf484cc0c91f5c79  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ4_NL.tensor-types.txt
+caee661ba227c0fa1715690ab713fe3daa0ae30cc52008a9dbdb275c6deb45ef  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ4_XS.layout.json
+9b1a76e5157affdb2281851f8e4330587b212781221e51c84e8bc724abfdcbe6  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-IQ4_XS.tensor-types.txt
+8b82082b2df94f890760550d4ca2171d8985a94985f01d7a549e25af0cc3f6c2  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q2_K.layout.json
+b142439a14d9890f2af4c812155e287039c67a29557ff2b3e70e3efa263b71a9  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q2_K.tensor-types.txt
+5515ac48f24ce10dcfcde1f0112f2e7af5d49446445012c93f9bcb594c42ca34  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q3_K_L.layout.json
+3875819f2b0fc653cba225b4c24b6c5602637eefca5209e55f8b29fe11fd1a1e  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q3_K_L.tensor-types.txt
+02ce19eb8ee6e7e97a7f9f74ddf8a0d2bb9ce8c1286c38c378c6b8ef0dbe2ae0  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q3_K_M.layout.json
+e23a5a97e985f6c7b974ed322877a31b9aa23d48d4b215b440c47e384668a8d8  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q3_K_M.tensor-types.txt
+8f8285c0df8c724aebecf1289057925d7ef62297ffef7b8edc7d9302092e7958  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q3_K_S.layout.json
+89226ea3c2836a8d3b0105577f6da8d9d8f93908d143b62cd4386ebc9b3f03f8  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q3_K_S.tensor-types.txt
+dc9d4438f67037dd2daefbac2110e4d1ce1ce827f8470e4ca03558846eca4daa  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q4_K_L.layout.json
+0aa6cd5de13b613cf24625d6aa60e350174c2fce058d05461ef7c2a1a8008aef  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q4_K_L.tensor-types.txt
+48aafbdec618ed31ff5f55d3182210ba81e85906b91ae137be1a190188a249b8  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q4_K_M.layout.json
+23f51225b6f67fde1855a2e0546f2d25ead7cdcb6a110444cf77b508f85f2d58  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q4_K_M.tensor-types.txt
+27ecb667b29b983b2105b20b44c87a5db61a0051271be204651b815667a4d395  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q4_K_S.layout.json
+4015f5d007b7da79558b1dbaa56b5ae77ea231a4b8f0e225419832aeaec8ee89  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q4_K_S.tensor-types.txt
+01f81a98ee5a0c60e2b9632f12fbbce6c0e631f80f5676a30753c767581a82cf  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q5_K_M.layout.json
+12a7e1a074c4fe2b28a205105290625931425b1e9a9f53b3e01fac2839cbfb88  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q5_K_M.tensor-types.txt
+49262aca99f059d50c8704957c9be20f660be45f78aeed6a9907ba756adb1a86  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q5_K_S.layout.json
+168abd34ccb048b47cb30dd00b139a9e166ca43f8650ced0522cd06fb0e81f27  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q5_K_S.tensor-types.txt
+75c310194604a32fa56ac5a284471d40aa2d8614f79154ea7d9318f7178c0515  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q6_K.layout.json
+ce1d38b4e781a4898966ee384e2bd94357807aa87b4d08ba4693eaaaeaae3f6d  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q6_K.tensor-types.txt
+1211d10d395f53a90e67b0abb5a5444d48cc3f310ff63eff78f73a3aeaec6b5a  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q6_K_S.layout.json
+2c4662b5a241eb45c754b5900e703a76d3c128b45717bbef1204ac7026441a97  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/layouts/Ling-3.0-flash-VL-Q6_K_S.tensor-types.txt
+23ef2712e1ad74c106afbac3c8b4290fa7c9f4c8da97543f6c3b4ad5f8690822  bartowski/Ling-3.0-flash-VL-GGUF@q4_k_m-mmproj/mmproj-Ling-3.0-flash-VL-bf16.gguf
 EOF
 
 hoard 'nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF' 'e0fecb69cb3e5e4c5e8a056fa2aec98c78e91246' <<'EOF'
@@ -166,40 +166,40 @@ c048eb257c10d128d35a8a90d8c98e7684e2019d9e110f7db1543cf88f1ce63a  nvidia/NVIDIA-
 ad9a16f6a07f375009bbec1cc831c2adbd7bbd953d66a2457227659779ad93eb  nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF/safety.md
 EOF
 
-hoard 'unsloth/Qwen3.5-122B-A10B-GGUF' '51eab4d59d53f573fb9206cb3ce613f1d0aa392b' <<'EOF'
-489b80aa8468efbfecb3b595c5e1f6d31859e695eff9a193780770d571898cad  unsloth/Qwen3.5-122B-A10B-GGUF/.gitattributes
-467c9bd92ea518539cf75bf5a5fbfbd35e9a0b40d766ccaa67bf120e12041df3  unsloth/Qwen3.5-122B-A10B-GGUF/Q4_K_M/Qwen3.5-122B-A10B-Q4_K_M-00001-of-00003.gguf
-90db14846413aebdac365b57206441437cac5f7e5037d94b325f0167f902e6e7  unsloth/Qwen3.5-122B-A10B-GGUF/Q4_K_M/Qwen3.5-122B-A10B-Q4_K_M-00002-of-00003.gguf
-e3c24b8ebec070bb4f69ea0aca25a16531da7440cd515529953e046882901f97  unsloth/Qwen3.5-122B-A10B-GGUF/Q4_K_M/Qwen3.5-122B-A10B-Q4_K_M-00003-of-00003.gguf
-99a4dd08b5afd32c0fdb727a14cb53289de896b8b0a439e62b2f71a76590da1f  unsloth/Qwen3.5-122B-A10B-GGUF/README.md
-22ae8b715b4fe37bdd67d61282ab932c207aa0141ea000d5377715a5f386b272  unsloth/Qwen3.5-122B-A10B-GGUF/config.json
-c4f22a6b5101ac85930029e0eec321bfaa4c0b16851f569759d3bac3fa31c744  unsloth/Qwen3.5-122B-A10B-GGUF/mmproj-BF16.gguf
+hoard 'unsloth/Qwen3.5-122B-A10B-GGUF@q4_k_m-mmproj' '51eab4d59d53f573fb9206cb3ce613f1d0aa392b' <<'EOF'
+489b80aa8468efbfecb3b595c5e1f6d31859e695eff9a193780770d571898cad  unsloth/Qwen3.5-122B-A10B-GGUF@q4_k_m-mmproj/.gitattributes
+467c9bd92ea518539cf75bf5a5fbfbd35e9a0b40d766ccaa67bf120e12041df3  unsloth/Qwen3.5-122B-A10B-GGUF@q4_k_m-mmproj/Q4_K_M/Qwen3.5-122B-A10B-Q4_K_M-00001-of-00003.gguf
+90db14846413aebdac365b57206441437cac5f7e5037d94b325f0167f902e6e7  unsloth/Qwen3.5-122B-A10B-GGUF@q4_k_m-mmproj/Q4_K_M/Qwen3.5-122B-A10B-Q4_K_M-00002-of-00003.gguf
+e3c24b8ebec070bb4f69ea0aca25a16531da7440cd515529953e046882901f97  unsloth/Qwen3.5-122B-A10B-GGUF@q4_k_m-mmproj/Q4_K_M/Qwen3.5-122B-A10B-Q4_K_M-00003-of-00003.gguf
+99a4dd08b5afd32c0fdb727a14cb53289de896b8b0a439e62b2f71a76590da1f  unsloth/Qwen3.5-122B-A10B-GGUF@q4_k_m-mmproj/README.md
+22ae8b715b4fe37bdd67d61282ab932c207aa0141ea000d5377715a5f386b272  unsloth/Qwen3.5-122B-A10B-GGUF@q4_k_m-mmproj/config.json
+c4f22a6b5101ac85930029e0eec321bfaa4c0b16851f569759d3bac3fa31c744  unsloth/Qwen3.5-122B-A10B-GGUF@q4_k_m-mmproj/mmproj-BF16.gguf
 EOF
 
-hoard 'unsloth/Mistral-Medium-3.5-128B-GGUF' 'c8f5b1477e1b22cd2d819157d450f001f7047298' <<'EOF'
-638bb70b5ec8144b3794760ce8cdf0187b1cd6a4714d397c0d3a2d2af4accc6b  unsloth/Mistral-Medium-3.5-128B-GGUF/.gitattributes
-94bf2dd90d80f41b1dfb1f94b569d11fd78fd302a79ae9fdf828f8082d1dfeaa  unsloth/Mistral-Medium-3.5-128B-GGUF/Q4_K_M/Mistral-Medium-3.5-128B-Q4_K_M-00001-of-00003.gguf
-8396392f4b9eafac69e59355b569b6603f42d103505988e26939db7f5bfecb95  unsloth/Mistral-Medium-3.5-128B-GGUF/Q4_K_M/Mistral-Medium-3.5-128B-Q4_K_M-00002-of-00003.gguf
-3f4ddc0284d522e6f1a020eaa731eaf851d6708a26431773de7bba504227c2e5  unsloth/Mistral-Medium-3.5-128B-GGUF/Q4_K_M/Mistral-Medium-3.5-128B-Q4_K_M-00003-of-00003.gguf
-ebe908334004d7e75297c5cfc8e5ec0248d49521794e9a7253a9df5a7a2119ba  unsloth/Mistral-Medium-3.5-128B-GGUF/README.md
-61b9a28a0d456e4e18fd0ed145eba84804d9881da737203971a0d9cc1fec10f8  unsloth/Mistral-Medium-3.5-128B-GGUF/config.json
-e66fe23ad15c9331eae0cbb2069171747a945a055a47410d5b6986f98eb096c6  unsloth/Mistral-Medium-3.5-128B-GGUF/mmproj-BF16.gguf
+hoard 'unsloth/Mistral-Medium-3.5-128B-GGUF@q4_k_m-mmproj' 'c8f5b1477e1b22cd2d819157d450f001f7047298' <<'EOF'
+638bb70b5ec8144b3794760ce8cdf0187b1cd6a4714d397c0d3a2d2af4accc6b  unsloth/Mistral-Medium-3.5-128B-GGUF@q4_k_m-mmproj/.gitattributes
+94bf2dd90d80f41b1dfb1f94b569d11fd78fd302a79ae9fdf828f8082d1dfeaa  unsloth/Mistral-Medium-3.5-128B-GGUF@q4_k_m-mmproj/Q4_K_M/Mistral-Medium-3.5-128B-Q4_K_M-00001-of-00003.gguf
+8396392f4b9eafac69e59355b569b6603f42d103505988e26939db7f5bfecb95  unsloth/Mistral-Medium-3.5-128B-GGUF@q4_k_m-mmproj/Q4_K_M/Mistral-Medium-3.5-128B-Q4_K_M-00002-of-00003.gguf
+3f4ddc0284d522e6f1a020eaa731eaf851d6708a26431773de7bba504227c2e5  unsloth/Mistral-Medium-3.5-128B-GGUF@q4_k_m-mmproj/Q4_K_M/Mistral-Medium-3.5-128B-Q4_K_M-00003-of-00003.gguf
+ebe908334004d7e75297c5cfc8e5ec0248d49521794e9a7253a9df5a7a2119ba  unsloth/Mistral-Medium-3.5-128B-GGUF@q4_k_m-mmproj/README.md
+61b9a28a0d456e4e18fd0ed145eba84804d9881da737203971a0d9cc1fec10f8  unsloth/Mistral-Medium-3.5-128B-GGUF@q4_k_m-mmproj/config.json
+e66fe23ad15c9331eae0cbb2069171747a945a055a47410d5b6986f98eb096c6  unsloth/Mistral-Medium-3.5-128B-GGUF@q4_k_m-mmproj/mmproj-BF16.gguf
 EOF
 
-hoard 'unsloth/gpt-oss-120b-GGUF' 'ff1a82da6ad466e32284fa3d2b86694db3204789' <<'EOF'
-50acd6cca64d0b1fa54a9d40a536d9f5d601de79196854db8e7b609c973ccd92  unsloth/gpt-oss-120b-GGUF/.gitattributes
-b1d7474caa92717b8a7f75e3c1d1006eb40f3bd3591522e5a2b095f36b12757d  unsloth/gpt-oss-120b-GGUF/Q4_K_M/gpt-oss-120b-Q4_K_M-00001-of-00002.gguf
-b7cc4f7dd8dfd252900d79ab462abc0ad4bf06e4bcf0e59e491b6625bfee36e6  unsloth/gpt-oss-120b-GGUF/Q4_K_M/gpt-oss-120b-Q4_K_M-00002-of-00002.gguf
-d5f36b9ac1e20c7357c99d82a6395da56f8d6217eabfb1d0e071ab6099764662  unsloth/gpt-oss-120b-GGUF/README.md
-b874ab3e7e829714c481fbf9f779e90ffbb26ea7f99799fe4d105bd39c4b5634  unsloth/gpt-oss-120b-GGUF/config.json
-2642302885489af386025647cd0bb65811b23b0544fae8024069615f119b5ceb  unsloth/gpt-oss-120b-GGUF/params
-51468a0fd901ba85884effc057a361f6dd33e4b3c99ead45f2673d2fd79a8943  unsloth/gpt-oss-120b-GGUF/template
+hoard 'unsloth/gpt-oss-120b-GGUF@q4_k_m' 'ff1a82da6ad466e32284fa3d2b86694db3204789' <<'EOF'
+50acd6cca64d0b1fa54a9d40a536d9f5d601de79196854db8e7b609c973ccd92  unsloth/gpt-oss-120b-GGUF@q4_k_m/.gitattributes
+b1d7474caa92717b8a7f75e3c1d1006eb40f3bd3591522e5a2b095f36b12757d  unsloth/gpt-oss-120b-GGUF@q4_k_m/Q4_K_M/gpt-oss-120b-Q4_K_M-00001-of-00002.gguf
+b7cc4f7dd8dfd252900d79ab462abc0ad4bf06e4bcf0e59e491b6625bfee36e6  unsloth/gpt-oss-120b-GGUF@q4_k_m/Q4_K_M/gpt-oss-120b-Q4_K_M-00002-of-00002.gguf
+d5f36b9ac1e20c7357c99d82a6395da56f8d6217eabfb1d0e071ab6099764662  unsloth/gpt-oss-120b-GGUF@q4_k_m/README.md
+b874ab3e7e829714c481fbf9f779e90ffbb26ea7f99799fe4d105bd39c4b5634  unsloth/gpt-oss-120b-GGUF@q4_k_m/config.json
+2642302885489af386025647cd0bb65811b23b0544fae8024069615f119b5ceb  unsloth/gpt-oss-120b-GGUF@q4_k_m/params
+51468a0fd901ba85884effc057a361f6dd33e4b3c99ead45f2673d2fd79a8943  unsloth/gpt-oss-120b-GGUF@q4_k_m/template
 EOF
 
-hoard 'unsloth/Qwen3-Coder-Next-GGUF' 'ce09c67b53bc8739eef83fe67b2f5d293c270632' <<'EOF'
-cc315589299e20ea2555e69c4b1ab529db8cd27935d034d0a2939950a6b722b2  unsloth/Qwen3-Coder-Next-GGUF/.gitattributes
-9e6032d2f3b50a60f17ce8bf5a1d85c71af9b53b89c7978020ae7c660f29b090  unsloth/Qwen3-Coder-Next-GGUF/Qwen3-Coder-Next-Q4_K_M.gguf
-1254040b59e3933e2f5199c817b69cc359197233a2f72bbc5b7082746c3f02b1  unsloth/Qwen3-Coder-Next-GGUF/README.md
+hoard 'unsloth/Qwen3-Coder-Next-GGUF@q4_k_m' 'ce09c67b53bc8739eef83fe67b2f5d293c270632' <<'EOF'
+cc315589299e20ea2555e69c4b1ab529db8cd27935d034d0a2939950a6b722b2  unsloth/Qwen3-Coder-Next-GGUF@q4_k_m/.gitattributes
+9e6032d2f3b50a60f17ce8bf5a1d85c71af9b53b89c7978020ae7c660f29b090  unsloth/Qwen3-Coder-Next-GGUF@q4_k_m/Qwen3-Coder-Next-Q4_K_M.gguf
+1254040b59e3933e2f5199c817b69cc359197233a2f72bbc5b7082746c3f02b1  unsloth/Qwen3-Coder-Next-GGUF@q4_k_m/README.md
 EOF
 
 exit ${failed-0}

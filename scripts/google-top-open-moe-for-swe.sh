@@ -8,18 +8,18 @@
 #   add unsloth/Qwen3.5-397B-A17B-GGUF@da33c16fa4440f831149fcf53b98a22bc07785e5:Q4_K_M/*,mmproj-BF16.gguf
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
 hub=https://huggingface.co rdme=README.md h=.hoard
-want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+want(){ grep -sqF "[$1](" $rdme||echo "| [$1]($hub/${1%@*}/tree/$2) | $3 | wanted |">>$rdme;}
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o"$1/#1" "$hub/${1%@*}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "\|\[$1]|s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
 mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 want 'moonshotai/Kimi-K3.1-Pro' 'c51ef0766d2cef8b78c972f97710245f9866c939' ' | 1561.4 |  |  |  |  |  | '
-want 'unsloth/GLM-5.3-GGUF' '346b3591c7f28d1a23716f97a065ecf12ec14771' 'GGUF | 467.3 |  |  |  |  |  | '
+want 'unsloth/GLM-5.3-GGUF@ud-q4_k_xl' '346b3591c7f28d1a23716f97a065ecf12ec14771' 'GGUF | 467.3 |  |  |  |  |  | '
 want 'deepseek-ai/DeepSeek-V4.1-Flash' '314113f8a7dadb388215396ba5fbee2c610a04d6' ' | 510.3 |  |  |  |  |  | '
-want 'unsloth/MiniMax-M3.1-Flash-GGUF' 'b17b7f5459c0b8f127ea12ee774409b282521d6a' 'GGUF | 251.1 |  |  |  |  |  | '
-want 'unsloth/Qwen3.5-397B-A17B-GGUF' 'da33c16fa4440f831149fcf53b98a22bc07785e5' 'GGUF | 245.0 |  |  |  |  |  | '
+want 'unsloth/MiniMax-M3.1-Flash-GGUF@ud-q4_k_xl-mmproj' 'b17b7f5459c0b8f127ea12ee774409b282521d6a' 'GGUF | 251.1 |  |  |  |  |  | '
+want 'unsloth/Qwen3.5-397B-A17B-GGUF@q4_k_m-mmproj' 'da33c16fa4440f831149fcf53b98a22bc07785e5' 'GGUF | 245.0 |  |  |  |  |  | '
 
 hoard 'moonshotai/Kimi-K3.1-Pro' 'c51ef0766d2cef8b78c972f97710245f9866c939' <<'EOF'
 c96667522371c060c119874628058a5d62f0277ab322a30f717a42b20c92204b  moonshotai/Kimi-K3.1-Pro/.gitattributes
@@ -136,21 +136,21 @@ b6c497a7469b33ced9c38afb1ad6e47f03f5e5dc05f15930799210ec050c5103  moonshotai/Kim
 9fc322181b8ec44236e148916aea4b6c2467b66ded7bfaff0efe623ad750b852  moonshotai/Kimi-K3.1-Pro/tokenizer_config.json
 EOF
 
-hoard 'unsloth/GLM-5.3-GGUF' '346b3591c7f28d1a23716f97a065ecf12ec14771' <<'EOF'
-7a64c29d30b1a859095f9d4cc536a451793efd665ecf518a10520fabe750f955  unsloth/GLM-5.3-GGUF/.gitattributes
-96e1622099fc9d6b70c9760f007d99e66d7497eec636b63c60fe208401e9170c  unsloth/GLM-5.3-GGUF/LICENSE
-99bedbc8ef940ead10eaaab9b106e47b4db761e0ca463dff268549a496ca29f9  unsloth/GLM-5.3-GGUF/README.md
-02a3e367e8b5f5ee3341d556211faa2cc956c3e77ad0e298c6805323bfaeb02d  unsloth/GLM-5.3-GGUF/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00001-of-00011.gguf
-374daff9e093b362a12ca89904fd0511df38b2a9794029e272c8639587a13402  unsloth/GLM-5.3-GGUF/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00002-of-00011.gguf
-9a13948a0c7747e374766ab32272e8bf5ee2ac260ed581419cc980c00df1bb9c  unsloth/GLM-5.3-GGUF/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00003-of-00011.gguf
-1fee29db6ab247f97e42cc7dd4132ce35f15f41fb42ba9110b73c25471171f9b  unsloth/GLM-5.3-GGUF/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00004-of-00011.gguf
-7d38557e09934a3f6cf4eb7aa7ea8c04929bf2d40db8ba8494529d51be04bb4e  unsloth/GLM-5.3-GGUF/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00005-of-00011.gguf
-3f6c47e4e32f7b1f9b844124622cc8d506facdb58e3304b9b4429b6c3af4f53d  unsloth/GLM-5.3-GGUF/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00006-of-00011.gguf
-03114618ca505e4dbd63e0c8fb478cb54db86ff32ddd3681160589d8a958db8e  unsloth/GLM-5.3-GGUF/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00007-of-00011.gguf
-e202e8679571572ae5ab490d021e3f0d0ada4794521464e6735e62516bedff96  unsloth/GLM-5.3-GGUF/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00008-of-00011.gguf
-05d81908bc8ffd1e2ff6bb6a4e7a347c455ce87d7d6c473415d37f1749f0a337  unsloth/GLM-5.3-GGUF/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00009-of-00011.gguf
-252eac782187e63ffdbf0650eb79538a53626991f7dfd06106cfbbd5eb1a0bb3  unsloth/GLM-5.3-GGUF/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00010-of-00011.gguf
-d69bc418b2a08103d1b42340e803e1a98582d3766e4593c4a490475ac5bb811b  unsloth/GLM-5.3-GGUF/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00011-of-00011.gguf
+hoard 'unsloth/GLM-5.3-GGUF@ud-q4_k_xl' '346b3591c7f28d1a23716f97a065ecf12ec14771' <<'EOF'
+7a64c29d30b1a859095f9d4cc536a451793efd665ecf518a10520fabe750f955  unsloth/GLM-5.3-GGUF@ud-q4_k_xl/.gitattributes
+96e1622099fc9d6b70c9760f007d99e66d7497eec636b63c60fe208401e9170c  unsloth/GLM-5.3-GGUF@ud-q4_k_xl/LICENSE
+99bedbc8ef940ead10eaaab9b106e47b4db761e0ca463dff268549a496ca29f9  unsloth/GLM-5.3-GGUF@ud-q4_k_xl/README.md
+02a3e367e8b5f5ee3341d556211faa2cc956c3e77ad0e298c6805323bfaeb02d  unsloth/GLM-5.3-GGUF@ud-q4_k_xl/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00001-of-00011.gguf
+374daff9e093b362a12ca89904fd0511df38b2a9794029e272c8639587a13402  unsloth/GLM-5.3-GGUF@ud-q4_k_xl/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00002-of-00011.gguf
+9a13948a0c7747e374766ab32272e8bf5ee2ac260ed581419cc980c00df1bb9c  unsloth/GLM-5.3-GGUF@ud-q4_k_xl/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00003-of-00011.gguf
+1fee29db6ab247f97e42cc7dd4132ce35f15f41fb42ba9110b73c25471171f9b  unsloth/GLM-5.3-GGUF@ud-q4_k_xl/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00004-of-00011.gguf
+7d38557e09934a3f6cf4eb7aa7ea8c04929bf2d40db8ba8494529d51be04bb4e  unsloth/GLM-5.3-GGUF@ud-q4_k_xl/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00005-of-00011.gguf
+3f6c47e4e32f7b1f9b844124622cc8d506facdb58e3304b9b4429b6c3af4f53d  unsloth/GLM-5.3-GGUF@ud-q4_k_xl/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00006-of-00011.gguf
+03114618ca505e4dbd63e0c8fb478cb54db86ff32ddd3681160589d8a958db8e  unsloth/GLM-5.3-GGUF@ud-q4_k_xl/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00007-of-00011.gguf
+e202e8679571572ae5ab490d021e3f0d0ada4794521464e6735e62516bedff96  unsloth/GLM-5.3-GGUF@ud-q4_k_xl/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00008-of-00011.gguf
+05d81908bc8ffd1e2ff6bb6a4e7a347c455ce87d7d6c473415d37f1749f0a337  unsloth/GLM-5.3-GGUF@ud-q4_k_xl/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00009-of-00011.gguf
+252eac782187e63ffdbf0650eb79538a53626991f7dfd06106cfbbd5eb1a0bb3  unsloth/GLM-5.3-GGUF@ud-q4_k_xl/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00010-of-00011.gguf
+d69bc418b2a08103d1b42340e803e1a98582d3766e4593c4a490475ac5bb811b  unsloth/GLM-5.3-GGUF@ud-q4_k_xl/UD-Q4_K_XL/GLM-5.3-UD-Q4_K_XL-00011-of-00011.gguf
 EOF
 
 hoard 'deepseek-ai/DeepSeek-V4.1-Flash' '314113f8a7dadb388215396ba5fbee2c610a04d6' <<'EOF'
@@ -246,30 +246,30 @@ c90dfa01249db1be4245780a052ede752e1361c612ac6d08e2bdada7d599476b  deepseek-ai/De
 6ac8c8dc065ed118161d02dd532749ae3f52c243deac27872134fae2f50d8547  deepseek-ai/DeepSeek-V4.1-Flash/tokenizer_config.json
 EOF
 
-hoard 'unsloth/MiniMax-M3.1-Flash-GGUF' 'b17b7f5459c0b8f127ea12ee774409b282521d6a' <<'EOF'
-b6bafc9b72a2e68723e3a821b0b00177742c883f107954ac4010701d6a7c62ff  unsloth/MiniMax-M3.1-Flash-GGUF/.gitattributes
-10174575d1e9bd1ce0b8417e0c671c44fe2d59e9e91464498f48b2d9b8a9f227  unsloth/MiniMax-M3.1-Flash-GGUF/README.md
-33859402ee4d2e195ca0a2556310db7b8da0a14f6104917cd5203288f73f3030  unsloth/MiniMax-M3.1-Flash-GGUF/UD-Q4_K_XL/MiniMax-M3.1-Flash-UD-Q4_K_XL-00001-of-00007.gguf
-bbd9f034daeeb857c2435da1153c6f3b9e11e28e0325a3048c428f26f53d0c00  unsloth/MiniMax-M3.1-Flash-GGUF/UD-Q4_K_XL/MiniMax-M3.1-Flash-UD-Q4_K_XL-00002-of-00007.gguf
-18cfd1957e6593af07e0c8045d1e37825bb6c1413ff50d99aea5a060ace537f4  unsloth/MiniMax-M3.1-Flash-GGUF/UD-Q4_K_XL/MiniMax-M3.1-Flash-UD-Q4_K_XL-00003-of-00007.gguf
-520e886b521cb0f77cfdcdc88e8934be0cd55de01209cad92667bf85cfdf595e  unsloth/MiniMax-M3.1-Flash-GGUF/UD-Q4_K_XL/MiniMax-M3.1-Flash-UD-Q4_K_XL-00004-of-00007.gguf
-c761ad19c980a67946a963faebd0175d5751cd64ccdec1bb6274810d3156013f  unsloth/MiniMax-M3.1-Flash-GGUF/UD-Q4_K_XL/MiniMax-M3.1-Flash-UD-Q4_K_XL-00005-of-00007.gguf
-367e01f928ed33c9d994b7fe22cb5e623b2bda9b67984b418f4367873c082436  unsloth/MiniMax-M3.1-Flash-GGUF/UD-Q4_K_XL/MiniMax-M3.1-Flash-UD-Q4_K_XL-00006-of-00007.gguf
-4d67d5144fb734820da7ba78aa58bfb0408dacfcf8601507b71e3e60310f74ef  unsloth/MiniMax-M3.1-Flash-GGUF/UD-Q4_K_XL/MiniMax-M3.1-Flash-UD-Q4_K_XL-00007-of-00007.gguf
-8aae10398d53fa7a726199877a07f04f3d371274ae4ce7a1a639af3f0d5124ca  unsloth/MiniMax-M3.1-Flash-GGUF/mmproj-BF16.gguf
+hoard 'unsloth/MiniMax-M3.1-Flash-GGUF@ud-q4_k_xl-mmproj' 'b17b7f5459c0b8f127ea12ee774409b282521d6a' <<'EOF'
+b6bafc9b72a2e68723e3a821b0b00177742c883f107954ac4010701d6a7c62ff  unsloth/MiniMax-M3.1-Flash-GGUF@ud-q4_k_xl-mmproj/.gitattributes
+10174575d1e9bd1ce0b8417e0c671c44fe2d59e9e91464498f48b2d9b8a9f227  unsloth/MiniMax-M3.1-Flash-GGUF@ud-q4_k_xl-mmproj/README.md
+33859402ee4d2e195ca0a2556310db7b8da0a14f6104917cd5203288f73f3030  unsloth/MiniMax-M3.1-Flash-GGUF@ud-q4_k_xl-mmproj/UD-Q4_K_XL/MiniMax-M3.1-Flash-UD-Q4_K_XL-00001-of-00007.gguf
+bbd9f034daeeb857c2435da1153c6f3b9e11e28e0325a3048c428f26f53d0c00  unsloth/MiniMax-M3.1-Flash-GGUF@ud-q4_k_xl-mmproj/UD-Q4_K_XL/MiniMax-M3.1-Flash-UD-Q4_K_XL-00002-of-00007.gguf
+18cfd1957e6593af07e0c8045d1e37825bb6c1413ff50d99aea5a060ace537f4  unsloth/MiniMax-M3.1-Flash-GGUF@ud-q4_k_xl-mmproj/UD-Q4_K_XL/MiniMax-M3.1-Flash-UD-Q4_K_XL-00003-of-00007.gguf
+520e886b521cb0f77cfdcdc88e8934be0cd55de01209cad92667bf85cfdf595e  unsloth/MiniMax-M3.1-Flash-GGUF@ud-q4_k_xl-mmproj/UD-Q4_K_XL/MiniMax-M3.1-Flash-UD-Q4_K_XL-00004-of-00007.gguf
+c761ad19c980a67946a963faebd0175d5751cd64ccdec1bb6274810d3156013f  unsloth/MiniMax-M3.1-Flash-GGUF@ud-q4_k_xl-mmproj/UD-Q4_K_XL/MiniMax-M3.1-Flash-UD-Q4_K_XL-00005-of-00007.gguf
+367e01f928ed33c9d994b7fe22cb5e623b2bda9b67984b418f4367873c082436  unsloth/MiniMax-M3.1-Flash-GGUF@ud-q4_k_xl-mmproj/UD-Q4_K_XL/MiniMax-M3.1-Flash-UD-Q4_K_XL-00006-of-00007.gguf
+4d67d5144fb734820da7ba78aa58bfb0408dacfcf8601507b71e3e60310f74ef  unsloth/MiniMax-M3.1-Flash-GGUF@ud-q4_k_xl-mmproj/UD-Q4_K_XL/MiniMax-M3.1-Flash-UD-Q4_K_XL-00007-of-00007.gguf
+8aae10398d53fa7a726199877a07f04f3d371274ae4ce7a1a639af3f0d5124ca  unsloth/MiniMax-M3.1-Flash-GGUF@ud-q4_k_xl-mmproj/mmproj-BF16.gguf
 EOF
 
-hoard 'unsloth/Qwen3.5-397B-A17B-GGUF' 'da33c16fa4440f831149fcf53b98a22bc07785e5' <<'EOF'
-d998a79ac941991c2bafd7a5b2323b5f9d4623946254136349768ef24262ed1c  unsloth/Qwen3.5-397B-A17B-GGUF/.gitattributes
-63c290c9be83e1b4dd41833d81bd933afd535d65657579b9f92f5c3f76e0218d  unsloth/Qwen3.5-397B-A17B-GGUF/Q4_K_M/Qwen3.5-397B-A17B-Q4_K_M-00001-of-00006.gguf
-dc94995a3605f3130700e96df51ee56cf93bd9340fe891918403450556453ed7  unsloth/Qwen3.5-397B-A17B-GGUF/Q4_K_M/Qwen3.5-397B-A17B-Q4_K_M-00002-of-00006.gguf
-2952dadb60137f413d5f70f6ca3c06007e24198e712c882a094432f58f76c230  unsloth/Qwen3.5-397B-A17B-GGUF/Q4_K_M/Qwen3.5-397B-A17B-Q4_K_M-00003-of-00006.gguf
-c7b99959e8fb78c8cfc9b71f3da07a2b4a6d39bf377dfa226f0a7b730c8cf3ba  unsloth/Qwen3.5-397B-A17B-GGUF/Q4_K_M/Qwen3.5-397B-A17B-Q4_K_M-00004-of-00006.gguf
-eeea4540f7289ab3baad2b3f2b4b6798e70a1802b9b4b269799a1f04d75b0af0  unsloth/Qwen3.5-397B-A17B-GGUF/Q4_K_M/Qwen3.5-397B-A17B-Q4_K_M-00005-of-00006.gguf
-d3bf93bb9fe007910ae9c0fd130d7776d7c6149635c9e7f158312308beb9b754  unsloth/Qwen3.5-397B-A17B-GGUF/Q4_K_M/Qwen3.5-397B-A17B-Q4_K_M-00006-of-00006.gguf
-9bff92dac4457e083e87c738e125f288a8c848816d13aac3c65a7ab5189af617  unsloth/Qwen3.5-397B-A17B-GGUF/README.md
-e8fb6d966535b12cd42deba495219724f16584f201d3946987eff0279a2d7389  unsloth/Qwen3.5-397B-A17B-GGUF/config.json
-b3624272d7b9b49ffe6c6d0c592980bed6b026ce59cde11708bb230395c2a227  unsloth/Qwen3.5-397B-A17B-GGUF/mmproj-BF16.gguf
+hoard 'unsloth/Qwen3.5-397B-A17B-GGUF@q4_k_m-mmproj' 'da33c16fa4440f831149fcf53b98a22bc07785e5' <<'EOF'
+d998a79ac941991c2bafd7a5b2323b5f9d4623946254136349768ef24262ed1c  unsloth/Qwen3.5-397B-A17B-GGUF@q4_k_m-mmproj/.gitattributes
+63c290c9be83e1b4dd41833d81bd933afd535d65657579b9f92f5c3f76e0218d  unsloth/Qwen3.5-397B-A17B-GGUF@q4_k_m-mmproj/Q4_K_M/Qwen3.5-397B-A17B-Q4_K_M-00001-of-00006.gguf
+dc94995a3605f3130700e96df51ee56cf93bd9340fe891918403450556453ed7  unsloth/Qwen3.5-397B-A17B-GGUF@q4_k_m-mmproj/Q4_K_M/Qwen3.5-397B-A17B-Q4_K_M-00002-of-00006.gguf
+2952dadb60137f413d5f70f6ca3c06007e24198e712c882a094432f58f76c230  unsloth/Qwen3.5-397B-A17B-GGUF@q4_k_m-mmproj/Q4_K_M/Qwen3.5-397B-A17B-Q4_K_M-00003-of-00006.gguf
+c7b99959e8fb78c8cfc9b71f3da07a2b4a6d39bf377dfa226f0a7b730c8cf3ba  unsloth/Qwen3.5-397B-A17B-GGUF@q4_k_m-mmproj/Q4_K_M/Qwen3.5-397B-A17B-Q4_K_M-00004-of-00006.gguf
+eeea4540f7289ab3baad2b3f2b4b6798e70a1802b9b4b269799a1f04d75b0af0  unsloth/Qwen3.5-397B-A17B-GGUF@q4_k_m-mmproj/Q4_K_M/Qwen3.5-397B-A17B-Q4_K_M-00005-of-00006.gguf
+d3bf93bb9fe007910ae9c0fd130d7776d7c6149635c9e7f158312308beb9b754  unsloth/Qwen3.5-397B-A17B-GGUF@q4_k_m-mmproj/Q4_K_M/Qwen3.5-397B-A17B-Q4_K_M-00006-of-00006.gguf
+9bff92dac4457e083e87c738e125f288a8c848816d13aac3c65a7ab5189af617  unsloth/Qwen3.5-397B-A17B-GGUF@q4_k_m-mmproj/README.md
+e8fb6d966535b12cd42deba495219724f16584f201d3946987eff0279a2d7389  unsloth/Qwen3.5-397B-A17B-GGUF@q4_k_m-mmproj/config.json
+b3624272d7b9b49ffe6c6d0c592980bed6b026ce59cde11708bb230395c2a227  unsloth/Qwen3.5-397B-A17B-GGUF@q4_k_m-mmproj/mmproj-BF16.gguf
 EOF
 
 exit ${failed-0}

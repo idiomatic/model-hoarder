@@ -7,7 +7,7 @@ What `model-hoarder add`, `pick`, and `batch` write: a shell script that downloa
 * **Where:** in the archive's root, on whatever host holds the drive, as `sh SCRIPT`, or `sh scripts/SCRIPT` with the scripts kept in a `scripts/` folder there: every path a script writes is relative to where it runs, not where it's kept.[^user-output]
 * **Self-contained:** a script needs only the tools below, so it can be shared and run without model-hoarder.[^user-header]
 * **Requirements:** `sh`, `curl`, `grep`, `sed`, `paste`, `cmp`, `cat`, `mkdir`, `mv`, `rm`, and `sha256sum` (macOS 15 or later, or Linux); gated repositories need curl 8.3 or later. Alpine lacks `curl` until `apk add curl`; without it, each download fails with `curl: not found`.[^user-script][^user-tiny]
-* **Paths:** relative to the current directory, mirroring Hugging Face as `<owner>/<repo>/<file>`; the owner is often the quantizer, such as mlx-community, not the lab.[^memory]
+* **Paths:** relative to the current directory, mirroring Hugging Face as `<owner>/<repo>/<file>`; the owner is often the quantizer, such as mlx-community, not the lab.[^memory] A selection of a repository's files, as a GGUF quantization, has a folder of its own, `<owner>/<repo>@<label>/`, so selections of one repository, as its Q4_K_M and Q8_0, don't replace each other: the label is the first quantization its patterns name, lowercase, as `q4_k_m` or `ud-q4_k_xl`, else `mxfp4`, `bf16`, `f16`, or `f32`, else `sel-` and 8 hex digits of the patterns' SHA-256; then `-mmproj` if a pattern names an image encoder, as a text-only selection of the same quantization lacks one.[^user-selection-folders]
 * **Staging:** downloads go to `.hoard/OWNER/NAME/`, and a repository moves into place, `OWNER/NAME/`, only once every file matches its manifest, so the archive's folders, and any server pointed at them, see only verified files. `.hoard/` is on the archive's drive, so the move is a rename.[^user-hoard]
 * **Rerunning:** a rerun, or a later script, skips a repository whose manifest in place is the script's, reading nothing else, and resumes what's staged in `.hoard/` under the same manifest; a staged copy under another manifest is removed and fetched afresh, as manifests rarely change, so recycling one isn't worth the preamble.[^user-tiny]
 * **Ownership:** files and folders get the downloading account's owner and umask, so run the script as the archive's owner, or another account may be unable to read them.[^user-podman]
@@ -66,14 +66,14 @@ exit ${failed-0}
 
 ### Functions
 
-* **`want OWNER/NAME COMMIT CELLS`:** appends the repository's row, `| [OWNER/NAME]($hub/OWNER/NAME/tree/COMMIT) | CELLS | wanted |`, to `README.md` unless a line holds COMMIT; CELLS are the columns from Variant to HLE.[^user-tiny][^user-want]
-* **`hoard OWNER/NAME COMMIT`:** the manifest follows as a quoted here-document (`<<'EOF'`), so the shell expands nothing in it, and no line of it can read `EOF`, as each starts with a hash. In order:[^user-hoard][^user-tiny]
+* **`want FOLDER COMMIT CELLS`:** appends the row, `| [FOLDER]($hub/OWNER/NAME/tree/COMMIT) | CELLS | wanted |`, to `README.md` unless a line holds `[FOLDER](`; FOLDER is `OWNER/NAME`, or `OWNER/NAME@LABEL`, and CELLS are the columns from Variant to HLE.[^user-tiny][^user-want][^user-selection-folders]
+* **`hoard FOLDER COMMIT`:** the manifest follows as a quoted here-document (`<<'EOF'`), so the shell expands nothing in it, and no line of it can read `EOF`, as each starts with a hash. In order:[^user-hoard][^user-tiny]
   * **Skip:** keeps the manifest in `n`, a shell variable, so the script writes no temporary file, and returns if `OWNER/NAME.sha256` holds it, byte for byte.
   * **Label:** prints `OWNER/NAME`, above curl's meter.[^user-echo]
   * **Stage:** removes `.hoard/OWNER/NAME/` unless `.hoard/OWNER/NAME.sha256` holds `n`, as a staged copy of another selection or commit; makes `OWNER/` and `.hoard/OWNER/` in one `mkdir -p`; and writes `n` to `.hoard/OWNER/NAME.sha256`.[^user-tiny]
-  * **Download:** one `curl` in `.hoard/`, its paths the staged manifest's after `OWNER/NAME/`, joined with commas by `sed` and `paste`; with `-C -`, a complete file gets HTTP 416 and a partial one resumes (206). If curl fails, as when interrupted, or a repository renamed or delisted answers 404, it fails.
+  * **Download:** one `curl` in `.hoard/`, from `OWNER/NAME`, FOLDER without its `@LABEL`, into FOLDER, its paths the staged manifest's after `FOLDER/`, joined with commas by `sed` and `paste`; with `-C -`, a complete file gets HTTP 416 and a partial one resumes (206). If curl fails, as when interrupted, or a repository renamed or delisted answers 404, it fails.
   * **Check:** `sha256sum -c` of the staged manifest, in `.hoard/`, printing only lines not ending `: OK`, as `sha256sum` has no portable quiet option (GNU's `--quiet`, BusyBox's `-s`), stderr too, as macOS reports a missing file only there; it fails if anything printed.[^user-quiet]
-  * **Move:** on a pass, marks the row holding COMMIT `verified` with `sed -i~`, the form GNU, BSD, and BusyBox `sed` share, then removes the old `OWNER/NAME`, if any, and the backup, `README.md~`, with one `rm`, and moves `.hoard/OWNER/NAME` and its manifest into place, as `OWNER/NAME` and `OWNER/NAME.sha256`.
+  * **Move:** on a pass, marks FOLDER's row `verified` with `sed -i~`, the form GNU, BSD, and BusyBox `sed` share, then removes the old `OWNER/NAME`, if any, and the backup, `README.md~`, with one `rm`, and moves `.hoard/OWNER/NAME` and its manifest into place, as `OWNER/NAME` and `OWNER/NAME.sha256`.
   * **Failing:** sets `failed=1`; the script goes on to the next repository.
 * **Limit:** a repository whose manifest changed, as for another commit, is fetched whole again, as manifests rarely change.[^user-tiny]
 * **Limit:** a file staged whole but wrong stays in `.hoard/`, and `curl -C -` won't fetch it again (416), so delete it, as its `FAILED` line names it, and rerun.[^user-tiny]
@@ -81,7 +81,7 @@ exit ${failed-0}
 
 ### curl
 
-* **Globs:** the braces make `OWNER/NAME` and the paths URL globs, which `-o'#1/#2'` joins into the output path, so each is written once, and no file can be saved under a path other than the one it's fetched from. Tested with curl 8.14.1 on macOS (fresh, rerun, resume, and a path with folders) and in [tests/cli.zig](../tests/cli.zig).[^user-glob][^user-parallel]
+* **Globs:** the braces make the paths a URL glob, which `-o"$1/#1"` joins to FOLDER, so each is written once, and no file can be saved under a path other than the one it's fetched from. Tested with curl 8.14.1 on macOS (fresh, rerun, resume, and a path with folders) and in [tests/cli.zig](../tests/cli.zig).[^user-glob][^user-parallel]
 * **Options:** `--parallel N` sets `--parallel-max N`; `--progress meter`, the default, adds no flags, for curl's meter, one line for all transfers with `-Z`, and `quiet` adds `-sS -w '%{response_code} %{filename_effective}\n'`, silent but for errors and a line per file as it ends; curl 8.14.1 ignores `-#` with `-Z`, so there's no bar. See [cli.md](cli.md#add).[^user-index]
 * **Gated:** a script with a gated repository adds `--variable "tok@$HOME/.cache/huggingface/token" --expand-header 'Authorization: Bearer {{tok:trim}}'` to every download, reading the downloader's own token from Hugging Face's token file, so the token never appears in the script or on a command line, and curl drops it when the Hub redirects to its CDN.[^memory]
 
@@ -89,18 +89,17 @@ exit ${failed-0}
 
 The script appends a table of the archive's repositories to `README.md` in the archive's root, leaving what's already there, the user's prose, alone.[^user-index-prose][^user-tiny]
 
-* **Columns:** Model (the repository, linked at its commit), Variant (format and quantization: `MLX 4-bit`, `MLX 8-bit`, `GGUF Q4_K_M`, `GGUF Q8_0`, or `Original`), Size (GB), Downloads, Rank, GPQA, SWE-V, TB 2.1, HLE, and Status; numbers and Rank right-aligned.[^user-index-width]
+* **Columns:** Model (its folder, linked to the repository at its commit), Variant (format and quantization: `MLX 4-bit`, `MLX 8-bit`, `GGUF Q4_K_M`, `GGUF Q8_0`, or `Original`), Size (GB), Downloads, Rank, GPQA, SWE-V, TB 2.1, HLE, and Status; numbers and Rank right-aligned.[^user-index-width]
   * **Size:** on disk, with the GB used per token in parentheses for a mixture-of-experts model, following the `35B-A3B` convention.
   * **Rank:** a pick's place by score among models of its size, as `32GB #1`: the band it was picked for, by its upper bound, resident or not, and its place among the band's scored peers, ties sharing one; blank without a score.[^user-rank]
   * **Sources:** Variant comes from `pick`, or for a repository named by hand, from its name; Downloads, Rank, and the benchmarks come from `pick`, blank for repositories named by hand.
   * **Values:** each 1 to 16 letters, digits, `._-#`, and inner spaces, so none holds a quote, `|`, or parenthesis; any other, as an absurd score, is left blank with a warning on stderr rather than stopping the script.[^user-index][^user-index-width]
 * **Benchmarks:** four widely reported on models.dev in December 2026, as counted in [benchmarks.md](benchmarks.md): GPQA Diamond, SWE-bench Verified, Terminal-Bench 2.1 (its most reported version), and Humanity's Last Exam. Fixed, as every script's rows share one table.[^user-index]
-* **Rows:** one per commit, added once; a new commit of a repository adds a row, the old one staying until the user removes it.[^user-want][^user-tiny]
+* **Rows:** one per folder, added once; a new commit of a repository keeps its row, linked to the old commit, until the user edits it.[^user-want][^user-tiny][^user-selection-folders]
 * **Status:** `wanted`, then `verified` once `hoard` moves the repository into place; no `failed` and no date, to keep the prelude short.[^user-tiny]
 * **Limit:** a row stays `verified` if its repository later fails, as when a changed manifest fails its check, and is marked just before the move, so a move that fails, as on a full disk, leaves it `verified` with the run exiting 1.[^user-tiny]
 * **Limit:** the table must be the last thing in `README.md`, as rows are appended to the file's end; prose after it would split the table.[^user-tiny]
 * **Limit:** two scripts run at once in one folder can lose each other's index updates, and fetching one repository at once would corrupt its staged files; the Podman command's `--name` prevents that for its runs. A lock per repository, about 75 characters, was postponed.[^memory][^user-tiny]
-* **Limit:** scripts selecting different files of one repository, as its Q4_K_M and Q8_0, each replace the other's selection when run, re-downloading it; run one selection per archive, or accept the re-downloads.[^user-tiny]
 
 ## What it holds
 
@@ -135,4 +134,5 @@ The script appends a table of the archive's repositories to `README.md` in the a
 [^user-short-header]: The user's request, December 23, 2026, to simplify the script's header and the index: no prose above the table, footnotes half as long, none on Status; the header's wording, an agent's, approved.
 [^user-want]: The user's design, December 23, 2026: find the row by its commit, keep its status, else add the row at the table's end.
 [^user-tiny]: The user's direction, December 23, 2026: a preamble of at most 500 characters, later 530 for readable names (`hub`, `rdme`, `want`, `hoard`, `failed`, and `.hoard/` for staging), then 625 for the staged manifest kept beside a staged copy, the manifest held in a variable, and one `mkdir`, in a more functional `sh` with `sed`, taking shortcuts such as skipping a repository whose manifest matches; giving up in-place row edits, the status `failed`, dates, the first run's re-check, deleting a file that fails, the `shasum` fallback, the symbolic-link check, and restaging a repository whose manifest changed, as manifests rarely change; the Status column kept; `w` as `grep -sqF`, then `echo`, the user's own.
+[^user-selection-folders]: The user's choice, December 23, 2026, of a folder per selection, as `OWNER/NAME@LABEL`, over a manifest per selection sharing one folder, so selections of one repository don't collide; the label's rule, an agent's.
 [^memory]: Suggested by an agent, with no source.

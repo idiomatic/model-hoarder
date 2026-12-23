@@ -9,206 +9,206 @@
 #   pick --since 2026-01 --before 2026-07 --resident 12GB --best 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
 hub=https://huggingface.co rdme=README.md h=.hoard
-want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+want(){ grep -sqF "[$1](" $rdme||echo "| [$1]($hub/${1%@*}/tree/$2) | $3 | wanted |">>$rdme;}
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o"$1/#1" "$hub/${1%@*}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "\|\[$1]|s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
 mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # up to 12.0 GB, popular #1 of its lab: openbmb/minicpm5-2b, needs 2.7 GB
-want 'bartowski/MiniCPM5-2B-GGUF' '31fee0334c4ed9f1e079afe586ba30cb83e0f883' 'GGUF Q8_0 | 2.7 | 1330205 |  |  |  |  | '
+want 'bartowski/MiniCPM5-2B-GGUF@q8_0' '31fee0334c4ed9f1e079afe586ba30cb83e0f883' 'GGUF Q8_0 | 2.7 | 1330205 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: mistral/mistral-5-nano, needs 3.5 GB
-want 'unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF' '230bd63684ec5070de38c6feecec8ce2767de429' 'GGUF Q8_0 | 3.5 (3.9) | 34632 |  |  |  |  | '
+want 'unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF@q8_0' '230bd63684ec5070de38c6feecec8ce2767de429' 'GGUF Q8_0 | 3.5 (3.9) | 34632 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: liquid/lfm3-1.7b, needs 1.8 GB
-want 'LiquidAI/LFM3-1.7B-GGUF' 'cd0c74c575b5c416f3011b5b4c298077f26ca8c2' 'GGUF Q8_0 | 1.8 | 147877 |  |  |  |  | '
+want 'LiquidAI/LFM3-1.7B-GGUF@q8_0' 'cd0c74c575b5c416f3011b5b4c298077f26ca8c2' 'GGUF Q8_0 | 1.8 | 147877 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: tencent/hy-mt3-1.8b, needs 1.9 GB
-want 'tencent/Hy-MT3-1.8B-GGUF' '02969629feae5b30a9c084179517a5de188f8862' 'GGUF Q8_0 | 1.9 | 8937 |  |  |  |  | '
+want 'tencent/Hy-MT3-1.8B-GGUF@q8_0' '02969629feae5b30a9c084179517a5de188f8862' 'GGUF Q8_0 | 1.9 | 8937 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: ibm/granite-4.2-8b, needs 9.3 GB
-want 'ibm-granite/granite-4.2-8b-GGUF' '40810e10af3567962da08f06a982d795f4238bd5' 'GGUF Q8_0 | 9.3 | 73416 |  |  |  |  | '
+want 'ibm-granite/granite-4.2-8b-GGUF@q8_0' '40810e10af3567962da08f06a982d795f4238bd5' 'GGUF Q8_0 | 9.3 | 73416 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: inclusionai/ling-3.0-tiny, needs 8.4 GB
-want 'bartowski/Ling-3.0-tiny-GGUF' 'ea072726af0d2e8ba325b2f90fc0efa762105a91' 'GGUF Q8_0 | 8.4 (1.5) | 12394 |  |  |  |  | '
+want 'bartowski/Ling-3.0-tiny-GGUF@q8_0' 'ea072726af0d2e8ba325b2f90fc0efa762105a91' 'GGUF Q8_0 | 8.4 (1.5) | 12394 |  |  |  |  | '
 # resident up to 12.0 GB, popular #1: recursive/flint, needs 2.1 GB
-want 'unsloth/flint-GGUF' '20468edfc38ab43d6914cc88b08cbecb05d0fc62' 'GGUF Q8_0 | 42.3 (3.0) | 44715 |  | 74.0 |  |  | '
+want 'unsloth/flint-GGUF@q8_0' '20468edfc38ab43d6914cc88b08cbecb05d0fc62' 'GGUF Q8_0 | 42.3 (3.0) | 44715 |  | 74.0 |  |  | '
 # up to 12.0 GB, popular #1 of its lab: alibaba/qwen3.5-4b, needs 4.5 GB
-want 'unsloth/Qwen3.5-4B-GGUF' 'e87f176479d0855a907a41277aca2f8ee7a09523' 'GGUF Q8_0 | 4.5 | 3500491 |  |  |  |  | '
+want 'unsloth/Qwen3.5-4B-GGUF@q8_0' 'e87f176479d0855a907a41277aca2f8ee7a09523' 'GGUF Q8_0 | 4.5 | 3500491 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: google/gemma-4-E4B-it, needs 8.2 GB
-want 'unsloth/gemma-4-E4B-it-GGUF' 'bfc15c382204943c3a8fff0c750b94ae2364d7a3' 'GGUF Q8_0 | 8.2 | 3231366 |  |  |  |  | '
+want 'unsloth/gemma-4-E4B-it-GGUF@q8_0' 'bfc15c382204943c3a8fff0c750b94ae2364d7a3' 'GGUF Q8_0 | 8.2 | 3231366 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: deepreinforce/ornith-1.0-9b, needs 9.5 GB
-want 'lmstudio-community/Ornith-1.0-9B-GGUF' 'a08035c0ca9285763a4daa9db5bef8fa47695ac4' 'GGUF Q8_0 | 9.5 | 859921 |  |  | 69.4 |  | '
+want 'lmstudio-community/Ornith-1.0-9B-GGUF@q8_0' 'a08035c0ca9285763a4daa9db5bef8fa47695ac4' 'GGUF Q8_0 | 9.5 | 859921 |  |  | 69.4 |  | '
 # up to 12.0 GB, popular #1 of its lab: tencent/hy-mt2-1.8b, needs 1.9 GB
-want 'tencent/Hy-MT2-1.8B-GGUF' '6c541cd9ceb0f6ae60efb2c29fb597a498203db1' 'GGUF Q8_0 | 1.9 | 19295 |  |  |  |  | '
+want 'tencent/Hy-MT2-1.8B-GGUF@q8_0' '6c541cd9ceb0f6ae60efb2c29fb597a498203db1' 'GGUF Q8_0 | 1.9 | 19295 |  |  |  |  | '
 
-hoard 'bartowski/MiniCPM5-2B-GGUF' '31fee0334c4ed9f1e079afe586ba30cb83e0f883' <<'EOF'
-472dbd6ec9e1a4ab560fcd11883acf5f2887684d14a1bc1ccc262276ae783d52  bartowski/MiniCPM5-2B-GGUF/.gitattributes
-a62c4b475bb5998391d520d29f2617dbdc197a46b9dcca9ca693a96bfdde5b51  bartowski/MiniCPM5-2B-GGUF/MiniCPM5-2B-Q8_0.gguf
-2db1a48f3816c478514c227712952752fd344fad241761c2f10b185b6cd86873  bartowski/MiniCPM5-2B-GGUF/README.md
-920bb5309085b4f0cdac0989fb8384f59d58b3ab5c4b218e7263b8e38553f48e  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-IQ2_M.layout.json
-179a477253e4e27a6c789ccfe769b193153aaee0f16522eaea1f4e88167f9270  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-IQ2_M.tensor-types.txt
-8dd6d6de51f06b75212e7616a098e1ec66d39dc152d421868a64af082af37999  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-IQ3_M.layout.json
-94bd9e1103a2815a8cc523c9c8fd0e844a259ca6db9dedae57d588e49fe67ada  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-IQ3_M.tensor-types.txt
-6e5f683d23cc2ed0d45bd8c3831c681ace70636ab6a35188463e12a9b1fa28ae  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-IQ3_XS.layout.json
-bbeb050840f0a0fe3244c7e85e0e8dd68cb2b498824655a8f4b56935320cf2f0  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-IQ3_XS.tensor-types.txt
-a5ea7cac06c3dd7c9b4d7f58d957243243536f96942c7a5a64f6a6c7549faf15  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-IQ3_XXS.layout.json
-6b5241c9190b0bc0d814684f684557cb002cf91345d786eeee374ac5070ed6d5  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-IQ3_XXS.tensor-types.txt
-31bf7a0c86112946932af6bde57b08fa5a33cb72271f03d1755ee53da21342e8  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-IQ4_NL.layout.json
-6dd85d94f7963e869a5ca62eaba957788c8a2c72725ba00270fed3ccb1d939d4  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-IQ4_NL.tensor-types.txt
-8ace6474fb7252a739540c8bb11a325c97db921fd8e716daedc597b521d43dbe  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-IQ4_XS.layout.json
-a0f3cf33b4d96bbcb9cda4a4d9346e52a2200db589576129253fede3c492e56f  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-IQ4_XS.tensor-types.txt
-f00771a093b929c24e93ec0fde4eb6e638f227b3b1775f0b5732721269a1c721  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q2_K.layout.json
-2cafa8ad3020f8cddcdae384521bac85a5cc4eeecd9e4314ebdebcb6b0870dc1  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q2_K.tensor-types.txt
-14bdb0dc7b1062078833ac4f02d2fad103c51e85060ceaa8118fad30b7c423c0  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q3_K_L.layout.json
-543c0a752b7ade734f767bcaa27c1218333cb38e90c226b77c01b49108212c1e  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q3_K_L.tensor-types.txt
-3b6f778c26ab06b6ddf16dd8a53ab21e5cd4bc1690ccbfd076223c9ca831d8f7  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q3_K_M.layout.json
-090035c7533502e4c642931dd2b9a69c8f454531a55b8856411c67d135be65f0  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q3_K_M.tensor-types.txt
-eab0b21456711a4853d54ba2ae2120d2ac7cccfd7ef246f01e24afc06420850e  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q3_K_S.layout.json
-71b0f0f1e9da4121d841e8fc93e3dd1141ecbc079bc6113919cb126f4115a5ef  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q3_K_S.tensor-types.txt
-496ebb0f3d8a753bed054def719d3ff7cf9b2851bf4c17a91e38f06dce52e317  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q4_K_L.layout.json
-41419f886b5c0f5d4e5d468fb844ba45081fd32dc6e828705f5394c649980461  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q4_K_L.tensor-types.txt
-61b05f841e02aecf97908d71369e1a63db1a28af5a3f586f3c7085c33694bb3f  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q4_K_M.layout.json
-52ede5a83df5f4ac6a7f799a224ef93e61e838eb8c2d0d3154f83119e7647416  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q4_K_M.tensor-types.txt
-5fc23e64fc74d6f3d68a3d9b11459ff0ccadc2f1a17e07e4175ed7d7e998f49b  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q4_K_S.layout.json
-6bf0df765582a2bc506c9f55b768296a117b644fcf5504748d690e9735db7e90  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q4_K_S.tensor-types.txt
-66b5402b94c0e202bf8a3f062fcbfbc428a2ae58214aec5a6b0b027041036e52  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q5_K_M.layout.json
-52911d9f4f7527c5e28e52e030bb7811fdbb6485ec9577a8185a3955d0a302ad  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q5_K_M.tensor-types.txt
-dddbe142c0aa9c9f50ce2bbb828ad3df7fe0969cb59a5c0edb16e8c19446e812  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q5_K_S.layout.json
-94a9b496a3fe0d28a83fc1af998f206b46b377d641b62fe27898575582056bac  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q5_K_S.tensor-types.txt
-ae54810981312b1e2d577fc34e69c59476cbc4fbe431c9512179b0f148b8386d  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q6_K.layout.json
-247ac5c6f279b32ec022062a51d0c1d43ede699dec652e1c477028efa75d63b6  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q6_K.tensor-types.txt
-e1dbdd1193df08b0e0a26701608be7142610a6f67b9f8134eb3e785a329fe06d  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q6_K_L.layout.json
-d6c512cc0c357dbc2aa5f6704a029c2291bc42ed5f3d4d89727949ef79b778b6  bartowski/MiniCPM5-2B-GGUF/layouts/MiniCPM5-2B-Q6_K_L.tensor-types.txt
+hoard 'bartowski/MiniCPM5-2B-GGUF@q8_0' '31fee0334c4ed9f1e079afe586ba30cb83e0f883' <<'EOF'
+472dbd6ec9e1a4ab560fcd11883acf5f2887684d14a1bc1ccc262276ae783d52  bartowski/MiniCPM5-2B-GGUF@q8_0/.gitattributes
+a62c4b475bb5998391d520d29f2617dbdc197a46b9dcca9ca693a96bfdde5b51  bartowski/MiniCPM5-2B-GGUF@q8_0/MiniCPM5-2B-Q8_0.gguf
+2db1a48f3816c478514c227712952752fd344fad241761c2f10b185b6cd86873  bartowski/MiniCPM5-2B-GGUF@q8_0/README.md
+920bb5309085b4f0cdac0989fb8384f59d58b3ab5c4b218e7263b8e38553f48e  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-IQ2_M.layout.json
+179a477253e4e27a6c789ccfe769b193153aaee0f16522eaea1f4e88167f9270  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-IQ2_M.tensor-types.txt
+8dd6d6de51f06b75212e7616a098e1ec66d39dc152d421868a64af082af37999  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-IQ3_M.layout.json
+94bd9e1103a2815a8cc523c9c8fd0e844a259ca6db9dedae57d588e49fe67ada  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-IQ3_M.tensor-types.txt
+6e5f683d23cc2ed0d45bd8c3831c681ace70636ab6a35188463e12a9b1fa28ae  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-IQ3_XS.layout.json
+bbeb050840f0a0fe3244c7e85e0e8dd68cb2b498824655a8f4b56935320cf2f0  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-IQ3_XS.tensor-types.txt
+a5ea7cac06c3dd7c9b4d7f58d957243243536f96942c7a5a64f6a6c7549faf15  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-IQ3_XXS.layout.json
+6b5241c9190b0bc0d814684f684557cb002cf91345d786eeee374ac5070ed6d5  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-IQ3_XXS.tensor-types.txt
+31bf7a0c86112946932af6bde57b08fa5a33cb72271f03d1755ee53da21342e8  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-IQ4_NL.layout.json
+6dd85d94f7963e869a5ca62eaba957788c8a2c72725ba00270fed3ccb1d939d4  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-IQ4_NL.tensor-types.txt
+8ace6474fb7252a739540c8bb11a325c97db921fd8e716daedc597b521d43dbe  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-IQ4_XS.layout.json
+a0f3cf33b4d96bbcb9cda4a4d9346e52a2200db589576129253fede3c492e56f  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-IQ4_XS.tensor-types.txt
+f00771a093b929c24e93ec0fde4eb6e638f227b3b1775f0b5732721269a1c721  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q2_K.layout.json
+2cafa8ad3020f8cddcdae384521bac85a5cc4eeecd9e4314ebdebcb6b0870dc1  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q2_K.tensor-types.txt
+14bdb0dc7b1062078833ac4f02d2fad103c51e85060ceaa8118fad30b7c423c0  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q3_K_L.layout.json
+543c0a752b7ade734f767bcaa27c1218333cb38e90c226b77c01b49108212c1e  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q3_K_L.tensor-types.txt
+3b6f778c26ab06b6ddf16dd8a53ab21e5cd4bc1690ccbfd076223c9ca831d8f7  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q3_K_M.layout.json
+090035c7533502e4c642931dd2b9a69c8f454531a55b8856411c67d135be65f0  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q3_K_M.tensor-types.txt
+eab0b21456711a4853d54ba2ae2120d2ac7cccfd7ef246f01e24afc06420850e  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q3_K_S.layout.json
+71b0f0f1e9da4121d841e8fc93e3dd1141ecbc079bc6113919cb126f4115a5ef  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q3_K_S.tensor-types.txt
+496ebb0f3d8a753bed054def719d3ff7cf9b2851bf4c17a91e38f06dce52e317  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q4_K_L.layout.json
+41419f886b5c0f5d4e5d468fb844ba45081fd32dc6e828705f5394c649980461  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q4_K_L.tensor-types.txt
+61b05f841e02aecf97908d71369e1a63db1a28af5a3f586f3c7085c33694bb3f  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q4_K_M.layout.json
+52ede5a83df5f4ac6a7f799a224ef93e61e838eb8c2d0d3154f83119e7647416  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q4_K_M.tensor-types.txt
+5fc23e64fc74d6f3d68a3d9b11459ff0ccadc2f1a17e07e4175ed7d7e998f49b  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q4_K_S.layout.json
+6bf0df765582a2bc506c9f55b768296a117b644fcf5504748d690e9735db7e90  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q4_K_S.tensor-types.txt
+66b5402b94c0e202bf8a3f062fcbfbc428a2ae58214aec5a6b0b027041036e52  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q5_K_M.layout.json
+52911d9f4f7527c5e28e52e030bb7811fdbb6485ec9577a8185a3955d0a302ad  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q5_K_M.tensor-types.txt
+dddbe142c0aa9c9f50ce2bbb828ad3df7fe0969cb59a5c0edb16e8c19446e812  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q5_K_S.layout.json
+94a9b496a3fe0d28a83fc1af998f206b46b377d641b62fe27898575582056bac  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q5_K_S.tensor-types.txt
+ae54810981312b1e2d577fc34e69c59476cbc4fbe431c9512179b0f148b8386d  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q6_K.layout.json
+247ac5c6f279b32ec022062a51d0c1d43ede699dec652e1c477028efa75d63b6  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q6_K.tensor-types.txt
+e1dbdd1193df08b0e0a26701608be7142610a6f67b9f8134eb3e785a329fe06d  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q6_K_L.layout.json
+d6c512cc0c357dbc2aa5f6704a029c2291bc42ed5f3d4d89727949ef79b778b6  bartowski/MiniCPM5-2B-GGUF@q8_0/layouts/MiniCPM5-2B-Q6_K_L.tensor-types.txt
 EOF
 
-hoard 'unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF' '230bd63684ec5070de38c6feecec8ce2767de429' <<'EOF'
-41bd20d1e26dee7255c37f699daf11c1cc3982101df3142fc06149db89eb8606  unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/.gitattributes
-a40351d5d332178c615e02d19de08f0203945e2766550616a433c417a32125b6  unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/README.md
-634a6f417421b99bc16e02e1844e55b352406de3adbbd84e4df6fbb536ba69ce  unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf
+hoard 'unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF@q8_0' '230bd63684ec5070de38c6feecec8ce2767de429' <<'EOF'
+41bd20d1e26dee7255c37f699daf11c1cc3982101df3142fc06149db89eb8606  unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF@q8_0/.gitattributes
+a40351d5d332178c615e02d19de08f0203945e2766550616a433c417a32125b6  unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF@q8_0/README.md
+634a6f417421b99bc16e02e1844e55b352406de3adbbd84e4df6fbb536ba69ce  unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF@q8_0/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf
 EOF
 
-hoard 'LiquidAI/LFM3-1.7B-GGUF' 'cd0c74c575b5c416f3011b5b4c298077f26ca8c2' <<'EOF'
-8095bd0f5b930e80faedcc6c36f89de64ec952f42f82b769e79776302fa72ada  LiquidAI/LFM3-1.7B-GGUF/.gitattributes
-8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6  LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0.gguf
-4d28ca14dedc0b3d0fcc2b3339f0e79931faa33874f3d24f522183a8fc70068c  LiquidAI/LFM3-1.7B-GGUF/LICENSE
-71b4dfe7b015b1bd0df6bf3e637966a670ff41e150f0683bca959d5c8203635e  LiquidAI/LFM3-1.7B-GGUF/README.md
-d65d2b38688c678f8bf5117b8cae83aac41b49eafc04b80e8efa7b3c82a072aa  LiquidAI/LFM3-1.7B-GGUF/leap/Q4_0.json
-73997dc3ab4a9cad8cfe717b30af1795eb4c0e7120eec581386dab50a1af8aab  LiquidAI/LFM3-1.7B-GGUF/leap/Q4_K_M.json
-2ee52d3ea5968227fa5e36cef4354a5029e0b55e78fa016237a968291eaa5b7d  LiquidAI/LFM3-1.7B-GGUF/leap/Q5_K_M.json
-32710e685eb48bdb090bf996fd47a619ebdd4b63f5d4944aaea454e840e56422  LiquidAI/LFM3-1.7B-GGUF/leap/Q8_0.json
+hoard 'LiquidAI/LFM3-1.7B-GGUF@q8_0' 'cd0c74c575b5c416f3011b5b4c298077f26ca8c2' <<'EOF'
+8095bd0f5b930e80faedcc6c36f89de64ec952f42f82b769e79776302fa72ada  LiquidAI/LFM3-1.7B-GGUF@q8_0/.gitattributes
+8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6  LiquidAI/LFM3-1.7B-GGUF@q8_0/LFM3-1.7B-Q8_0.gguf
+4d28ca14dedc0b3d0fcc2b3339f0e79931faa33874f3d24f522183a8fc70068c  LiquidAI/LFM3-1.7B-GGUF@q8_0/LICENSE
+71b4dfe7b015b1bd0df6bf3e637966a670ff41e150f0683bca959d5c8203635e  LiquidAI/LFM3-1.7B-GGUF@q8_0/README.md
+d65d2b38688c678f8bf5117b8cae83aac41b49eafc04b80e8efa7b3c82a072aa  LiquidAI/LFM3-1.7B-GGUF@q8_0/leap/Q4_0.json
+73997dc3ab4a9cad8cfe717b30af1795eb4c0e7120eec581386dab50a1af8aab  LiquidAI/LFM3-1.7B-GGUF@q8_0/leap/Q4_K_M.json
+2ee52d3ea5968227fa5e36cef4354a5029e0b55e78fa016237a968291eaa5b7d  LiquidAI/LFM3-1.7B-GGUF@q8_0/leap/Q5_K_M.json
+32710e685eb48bdb090bf996fd47a619ebdd4b63f5d4944aaea454e840e56422  LiquidAI/LFM3-1.7B-GGUF@q8_0/leap/Q8_0.json
 EOF
 
-hoard 'tencent/Hy-MT3-1.8B-GGUF' '02969629feae5b30a9c084179517a5de188f8862' <<'EOF'
-96c9305d2a53121d41d9be0b7e91724f9f4b89c6470a712142ccb2ba548512d9  tencent/Hy-MT3-1.8B-GGUF/.gitattributes
-03e246991a57d31fe01ac203331e032eabd327ffd0098e570411b811f6119af8  tencent/Hy-MT3-1.8B-GGUF/Hy-MT3-1.8B-Q8_0.gguf
-974b62424d5627567283a4808181293e3ea53894cea7e75341d8e9f5f1b874cc  tencent/Hy-MT3-1.8B-GGUF/LICENSE.txt
-5734e33551ad79ef2b83e7c1f1fa0ac1dda305426aa111c77b391df586f47d61  tencent/Hy-MT3-1.8B-GGUF/README.md
-269a34c7903bc5671a34e81cc109175c7ceeebe55d84d707be9ad81df4956d6f  tencent/Hy-MT3-1.8B-GGUF/README_CN.md
-9b90fb50620eb6fda128695376f73d4767576b25980bb8151ca3f0e147bd77e6  tencent/Hy-MT3-1.8B-GGUF/imgs/app_android_qr.png
-bf8849f0c19255d5f43e49fd119e47791811b8b530221ce8dee9889ce99f4ff3  tencent/Hy-MT3-1.8B-GGUF/imgs/app_ios_qr.png
-0cd56e2438d4c91a5d529b3102f800de5f17c768f73caaf4848a864e7b741080  tencent/Hy-MT3-1.8B-GGUF/imgs/logo-en.png
-1e9a9aea04658439e1af23db01c4cd2c6c6765fd1efd1a594c7ffdd312f31bb6  tencent/Hy-MT3-1.8B-GGUF/imgs/logo-zh.png
+hoard 'tencent/Hy-MT3-1.8B-GGUF@q8_0' '02969629feae5b30a9c084179517a5de188f8862' <<'EOF'
+96c9305d2a53121d41d9be0b7e91724f9f4b89c6470a712142ccb2ba548512d9  tencent/Hy-MT3-1.8B-GGUF@q8_0/.gitattributes
+03e246991a57d31fe01ac203331e032eabd327ffd0098e570411b811f6119af8  tencent/Hy-MT3-1.8B-GGUF@q8_0/Hy-MT3-1.8B-Q8_0.gguf
+974b62424d5627567283a4808181293e3ea53894cea7e75341d8e9f5f1b874cc  tencent/Hy-MT3-1.8B-GGUF@q8_0/LICENSE.txt
+5734e33551ad79ef2b83e7c1f1fa0ac1dda305426aa111c77b391df586f47d61  tencent/Hy-MT3-1.8B-GGUF@q8_0/README.md
+269a34c7903bc5671a34e81cc109175c7ceeebe55d84d707be9ad81df4956d6f  tencent/Hy-MT3-1.8B-GGUF@q8_0/README_CN.md
+9b90fb50620eb6fda128695376f73d4767576b25980bb8151ca3f0e147bd77e6  tencent/Hy-MT3-1.8B-GGUF@q8_0/imgs/app_android_qr.png
+bf8849f0c19255d5f43e49fd119e47791811b8b530221ce8dee9889ce99f4ff3  tencent/Hy-MT3-1.8B-GGUF@q8_0/imgs/app_ios_qr.png
+0cd56e2438d4c91a5d529b3102f800de5f17c768f73caaf4848a864e7b741080  tencent/Hy-MT3-1.8B-GGUF@q8_0/imgs/logo-en.png
+1e9a9aea04658439e1af23db01c4cd2c6c6765fd1efd1a594c7ffdd312f31bb6  tencent/Hy-MT3-1.8B-GGUF@q8_0/imgs/logo-zh.png
 EOF
 
-hoard 'ibm-granite/granite-4.2-8b-GGUF' '40810e10af3567962da08f06a982d795f4238bd5' <<'EOF'
-40c59fe9e41ccb3dd9b9c2909f05cc3e3f9bce4d697290c133144d0422a7a1bd  ibm-granite/granite-4.2-8b-GGUF/.gitattributes
-1f43efacac28527c2392735115a1f14f9bc736bedc6f7982f41513e81041899f  ibm-granite/granite-4.2-8b-GGUF/README.md
-c2ff63566628dec572eab782c0a0c08c68008c34d1904e69c94cfaf02358eb53  ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q2_K.sig
-119da1d4772df07965fe1a84f346441bacb8995afea097e5f400834d49a3538a  ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q3_K_L.sig
-e1437f5a5658c3756daad990d5a1c529d53101d33eb8f3f00e0cfa850ffd7a6f  ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q3_K_M.sig
-f6c9dd0b2e2babade7025afef14302621a59ae0b8dad558828df44b30f835b44  ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q3_K_S.sig
-46c46af1082c802bd0191e1cb32fb2c07b43ed22c8cc46514a7d2bb73d020b48  ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.sig
-1896d1c4fd4a070e7d9cc4bbd6f922225add8dfa735d19138827031446d36822  ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_1.sig
-689ebdc66ad36b258b7f024e00b0faac888c1b099b0d9723f71f66f6215ff3bb  ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_K_M.sig
-1d19c6226ff36a38d657a1920c8a91d8d8bf88b1416ede72e55cbba9344eac9d  ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_K_S.sig
-062cd4de18a6d6bac5ebbf9ee04e0e08a20b9073bdceb537df9ee16bef595e8a  ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q5_0.sig
-249476b7c308145db977277e96878b2bef95c71a039185d3d82a5e562a72411f  ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q5_1.sig
-cd02252a43060b429849dd6f42fc848574f7222df667fe187b211edda94f3ab9  ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q5_K_M.sig
-58df6531a4840cc7920aed1a501d3a570507762ceb378401b9ec760a6ca3b5bf  ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q5_K_S.sig
-bc11e9c0cd219b2de8a3101141ff33af6061bee6c771f7c7050a877a1a859a6c  ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q6_K.sig
-fb66ad5750680c77c76b9dc095961375f14fc88ba15fd5fc084ef6e6701bad77  ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.gguf
-87c18e086fec7300b9e354084375c4f1fadf4436da46cf56dfb32341c6b16259  ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.sig
-5cf9a1d068373c3e2ff509bf64a83457b52bdecbcb8e75be918568ab45ad8aa0  ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-bf16.sig
-cd5eef99f559f33dc402e0475174a97dcb43724d7e810149c702e9bbc473048a  ibm-granite/granite-4.2-8b-GGUF/granite_thinking_parser.py
+hoard 'ibm-granite/granite-4.2-8b-GGUF@q8_0' '40810e10af3567962da08f06a982d795f4238bd5' <<'EOF'
+40c59fe9e41ccb3dd9b9c2909f05cc3e3f9bce4d697290c133144d0422a7a1bd  ibm-granite/granite-4.2-8b-GGUF@q8_0/.gitattributes
+1f43efacac28527c2392735115a1f14f9bc736bedc6f7982f41513e81041899f  ibm-granite/granite-4.2-8b-GGUF@q8_0/README.md
+c2ff63566628dec572eab782c0a0c08c68008c34d1904e69c94cfaf02358eb53  ibm-granite/granite-4.2-8b-GGUF@q8_0/granite-4.2-8b-Q2_K.sig
+119da1d4772df07965fe1a84f346441bacb8995afea097e5f400834d49a3538a  ibm-granite/granite-4.2-8b-GGUF@q8_0/granite-4.2-8b-Q3_K_L.sig
+e1437f5a5658c3756daad990d5a1c529d53101d33eb8f3f00e0cfa850ffd7a6f  ibm-granite/granite-4.2-8b-GGUF@q8_0/granite-4.2-8b-Q3_K_M.sig
+f6c9dd0b2e2babade7025afef14302621a59ae0b8dad558828df44b30f835b44  ibm-granite/granite-4.2-8b-GGUF@q8_0/granite-4.2-8b-Q3_K_S.sig
+46c46af1082c802bd0191e1cb32fb2c07b43ed22c8cc46514a7d2bb73d020b48  ibm-granite/granite-4.2-8b-GGUF@q8_0/granite-4.2-8b-Q4_0.sig
+1896d1c4fd4a070e7d9cc4bbd6f922225add8dfa735d19138827031446d36822  ibm-granite/granite-4.2-8b-GGUF@q8_0/granite-4.2-8b-Q4_1.sig
+689ebdc66ad36b258b7f024e00b0faac888c1b099b0d9723f71f66f6215ff3bb  ibm-granite/granite-4.2-8b-GGUF@q8_0/granite-4.2-8b-Q4_K_M.sig
+1d19c6226ff36a38d657a1920c8a91d8d8bf88b1416ede72e55cbba9344eac9d  ibm-granite/granite-4.2-8b-GGUF@q8_0/granite-4.2-8b-Q4_K_S.sig
+062cd4de18a6d6bac5ebbf9ee04e0e08a20b9073bdceb537df9ee16bef595e8a  ibm-granite/granite-4.2-8b-GGUF@q8_0/granite-4.2-8b-Q5_0.sig
+249476b7c308145db977277e96878b2bef95c71a039185d3d82a5e562a72411f  ibm-granite/granite-4.2-8b-GGUF@q8_0/granite-4.2-8b-Q5_1.sig
+cd02252a43060b429849dd6f42fc848574f7222df667fe187b211edda94f3ab9  ibm-granite/granite-4.2-8b-GGUF@q8_0/granite-4.2-8b-Q5_K_M.sig
+58df6531a4840cc7920aed1a501d3a570507762ceb378401b9ec760a6ca3b5bf  ibm-granite/granite-4.2-8b-GGUF@q8_0/granite-4.2-8b-Q5_K_S.sig
+bc11e9c0cd219b2de8a3101141ff33af6061bee6c771f7c7050a877a1a859a6c  ibm-granite/granite-4.2-8b-GGUF@q8_0/granite-4.2-8b-Q6_K.sig
+fb66ad5750680c77c76b9dc095961375f14fc88ba15fd5fc084ef6e6701bad77  ibm-granite/granite-4.2-8b-GGUF@q8_0/granite-4.2-8b-Q8_0.gguf
+87c18e086fec7300b9e354084375c4f1fadf4436da46cf56dfb32341c6b16259  ibm-granite/granite-4.2-8b-GGUF@q8_0/granite-4.2-8b-Q8_0.sig
+5cf9a1d068373c3e2ff509bf64a83457b52bdecbcb8e75be918568ab45ad8aa0  ibm-granite/granite-4.2-8b-GGUF@q8_0/granite-4.2-8b-bf16.sig
+cd5eef99f559f33dc402e0475174a97dcb43724d7e810149c702e9bbc473048a  ibm-granite/granite-4.2-8b-GGUF@q8_0/granite_thinking_parser.py
 EOF
 
-hoard 'bartowski/Ling-3.0-tiny-GGUF' 'ea072726af0d2e8ba325b2f90fc0efa762105a91' <<'EOF'
-f803efb9167ee8a237bd2a8a66ff9bc9f4e4f5793b7fd281e2f8f0a6feca83a2  bartowski/Ling-3.0-tiny-GGUF/.gitattributes
-628fde593836ab3fd291e93802c8699c7e4eb3e32ba2562e05ba7b906a93be5e  bartowski/Ling-3.0-tiny-GGUF/Ling-3.0-tiny-Q8_0.gguf
-2209eeb41bbf59c25f40e0f5e38fe19008dd86fa749b1c04ad8dd1d6f9077701  bartowski/Ling-3.0-tiny-GGUF/Ling-3.0-tiny-calibration-v6.txt
-f6d1e9011fe5a73964b04a364b1c7b9ed1cf7da2ee8fede9de2171c624062597  bartowski/Ling-3.0-tiny-GGUF/README.md
+hoard 'bartowski/Ling-3.0-tiny-GGUF@q8_0' 'ea072726af0d2e8ba325b2f90fc0efa762105a91' <<'EOF'
+f803efb9167ee8a237bd2a8a66ff9bc9f4e4f5793b7fd281e2f8f0a6feca83a2  bartowski/Ling-3.0-tiny-GGUF@q8_0/.gitattributes
+628fde593836ab3fd291e93802c8699c7e4eb3e32ba2562e05ba7b906a93be5e  bartowski/Ling-3.0-tiny-GGUF@q8_0/Ling-3.0-tiny-Q8_0.gguf
+2209eeb41bbf59c25f40e0f5e38fe19008dd86fa749b1c04ad8dd1d6f9077701  bartowski/Ling-3.0-tiny-GGUF@q8_0/Ling-3.0-tiny-calibration-v6.txt
+f6d1e9011fe5a73964b04a364b1c7b9ed1cf7da2ee8fede9de2171c624062597  bartowski/Ling-3.0-tiny-GGUF@q8_0/README.md
 EOF
 
-hoard 'unsloth/flint-GGUF' '20468edfc38ab43d6914cc88b08cbecb05d0fc62' <<'EOF'
-5c6b45d4378a0c7581d3b77549b9b8429fa86340477288191f5b640927226866  unsloth/flint-GGUF/.gitattributes
-43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1  unsloth/flint-GGUF/LICENSE
-07675b7ac2bbc58cf67241b77205a70775fc9d4f1dbc5a1041f7f0ddbe03bd7c  unsloth/flint-GGUF/README.md
-5df42b56859c7b5142228005d7d63c327ec9e34c99c72548016d805309a0d284  unsloth/flint-GGUF/flint-Q8_0.gguf
+hoard 'unsloth/flint-GGUF@q8_0' '20468edfc38ab43d6914cc88b08cbecb05d0fc62' <<'EOF'
+5c6b45d4378a0c7581d3b77549b9b8429fa86340477288191f5b640927226866  unsloth/flint-GGUF@q8_0/.gitattributes
+43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1  unsloth/flint-GGUF@q8_0/LICENSE
+07675b7ac2bbc58cf67241b77205a70775fc9d4f1dbc5a1041f7f0ddbe03bd7c  unsloth/flint-GGUF@q8_0/README.md
+5df42b56859c7b5142228005d7d63c327ec9e34c99c72548016d805309a0d284  unsloth/flint-GGUF@q8_0/flint-Q8_0.gguf
 EOF
 
-hoard 'unsloth/Qwen3.5-4B-GGUF' 'e87f176479d0855a907a41277aca2f8ee7a09523' <<'EOF'
-74a2db2dafa13ae670a1a594851fe571e5bb54523b8415578598fb170675e599  unsloth/Qwen3.5-4B-GGUF/.gitattributes
-10cc391b403021dd11c614679d2fd92f611c3681d29e29651b717316965d61e1  unsloth/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0.gguf
-28546f5fc4f22ee1b3f17b908957f17fcfa66174032136265bdb27f404bc1e6c  unsloth/Qwen3.5-4B-GGUF/README.md
+hoard 'unsloth/Qwen3.5-4B-GGUF@q8_0' 'e87f176479d0855a907a41277aca2f8ee7a09523' <<'EOF'
+74a2db2dafa13ae670a1a594851fe571e5bb54523b8415578598fb170675e599  unsloth/Qwen3.5-4B-GGUF@q8_0/.gitattributes
+10cc391b403021dd11c614679d2fd92f611c3681d29e29651b717316965d61e1  unsloth/Qwen3.5-4B-GGUF@q8_0/Qwen3.5-4B-Q8_0.gguf
+28546f5fc4f22ee1b3f17b908957f17fcfa66174032136265bdb27f404bc1e6c  unsloth/Qwen3.5-4B-GGUF@q8_0/README.md
 EOF
 
-hoard 'unsloth/gemma-4-E4B-it-GGUF' 'bfc15c382204943c3a8fff0c750b94ae2364d7a3' <<'EOF'
-c62dba8b0991c3411c033e325a3d98d89b3b1c89c98268a37aba7bcc428d1500  unsloth/gemma-4-E4B-it-GGUF/.gitattributes
-6a1da265f7e7db53db679701cfb791d87c1e0963c9a9881415bd121176cd8607  unsloth/gemma-4-E4B-it-GGUF/MTP/README.md
-d741f0752fcf433cc3960ae20c609dbb159c25ce269da3b004246e8fd34245a3  unsloth/gemma-4-E4B-it-GGUF/README.md
-09d9b0ea0fa2e809f78ed15c0a0e3f03a9fc8d642ed60fcd18f474e2f7b08b0a  unsloth/gemma-4-E4B-it-GGUF/config.json
-f8854aa4480df62585a279e7ca0a881554fc18a41c59c4f62642d16a2ae47012  unsloth/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0.gguf
+hoard 'unsloth/gemma-4-E4B-it-GGUF@q8_0' 'bfc15c382204943c3a8fff0c750b94ae2364d7a3' <<'EOF'
+c62dba8b0991c3411c033e325a3d98d89b3b1c89c98268a37aba7bcc428d1500  unsloth/gemma-4-E4B-it-GGUF@q8_0/.gitattributes
+6a1da265f7e7db53db679701cfb791d87c1e0963c9a9881415bd121176cd8607  unsloth/gemma-4-E4B-it-GGUF@q8_0/MTP/README.md
+d741f0752fcf433cc3960ae20c609dbb159c25ce269da3b004246e8fd34245a3  unsloth/gemma-4-E4B-it-GGUF@q8_0/README.md
+09d9b0ea0fa2e809f78ed15c0a0e3f03a9fc8d642ed60fcd18f474e2f7b08b0a  unsloth/gemma-4-E4B-it-GGUF@q8_0/config.json
+f8854aa4480df62585a279e7ca0a881554fc18a41c59c4f62642d16a2ae47012  unsloth/gemma-4-E4B-it-GGUF@q8_0/gemma-4-E4B-it-Q8_0.gguf
 EOF
 
-hoard 'lmstudio-community/Ornith-1.0-9B-GGUF' 'a08035c0ca9285763a4daa9db5bef8fa47695ac4' <<'EOF'
-2e8763c81cd20877eafa5abe7c5ba85060f493ff15798e08513d64e07a8ae340  lmstudio-community/Ornith-1.0-9B-GGUF/.gitattributes
-8865c53586e70467137fb9d947ce8f1c6020c1f3bba5a8bf97ac6e0c93991773  lmstudio-community/Ornith-1.0-9B-GGUF/Ornith-1.0-9B-Q8_0.gguf
-cb92b190e0d0b4fe460b8aefa2a42cd395f06608cc4e19fd5d1509f847ba812e  lmstudio-community/Ornith-1.0-9B-GGUF/README.md
+hoard 'lmstudio-community/Ornith-1.0-9B-GGUF@q8_0' 'a08035c0ca9285763a4daa9db5bef8fa47695ac4' <<'EOF'
+2e8763c81cd20877eafa5abe7c5ba85060f493ff15798e08513d64e07a8ae340  lmstudio-community/Ornith-1.0-9B-GGUF@q8_0/.gitattributes
+8865c53586e70467137fb9d947ce8f1c6020c1f3bba5a8bf97ac6e0c93991773  lmstudio-community/Ornith-1.0-9B-GGUF@q8_0/Ornith-1.0-9B-Q8_0.gguf
+cb92b190e0d0b4fe460b8aefa2a42cd395f06608cc4e19fd5d1509f847ba812e  lmstudio-community/Ornith-1.0-9B-GGUF@q8_0/README.md
 EOF
 
-hoard 'tencent/Hy-MT2-1.8B-GGUF' '6c541cd9ceb0f6ae60efb2c29fb597a498203db1' <<'EOF'
-135768ef67b5def921e719df2a3328eb95eb7fce21a30ae3537be257e218e4cb  tencent/Hy-MT2-1.8B-GGUF/.gitattributes
-5c3fe0b1408a5ceb0143184ef247b11b579c525f4b02b060e6c851bb76fef1a4  tencent/Hy-MT2-1.8B-GGUF/Hy-MT2-1.8B-Q8_0.gguf
-a1d52d448f81c584a47c583e19dfab2d3851c7c84431b07baee093c1113ed114  tencent/Hy-MT2-1.8B-GGUF/LICENSE.txt
-51a8ad2e3159b78ea2c95b382ec55310d4a4385fa72f9e630fd5e40fd19b9528  tencent/Hy-MT2-1.8B-GGUF/README.md
-32c6815cd59f325ac2efa6e1aad025d73316c4d62f93728a411e4429f030b5b2  tencent/Hy-MT2-1.8B-GGUF/README_CN.md
-0cd56e2438d4c91a5d529b3102f800de5f17c768f73caaf4848a864e7b741080  tencent/Hy-MT2-1.8B-GGUF/imgs/logo-en.png
-1e9a9aea04658439e1af23db01c4cd2c6c6765fd1efd1a594c7ffdd312f31bb6  tencent/Hy-MT2-1.8B-GGUF/imgs/logo-zh.png
-52a6e022b7952456beb8bc687421c9ceb7907b20f5e43aa4b4e151f0366e64bb  tencent/Hy-MT2-1.8B-GGUF/train/README.md
-9e63999ed926d666ee7ee70e960ee95727efbe3ca4c2e8c127262a5c6dc923dd  tencent/Hy-MT2-1.8B-GGUF/train/README_CN.md
-93eb14aa231440026efab2a62d01625ab726f5fc5b05a2a650201c62a6d91919  tencent/Hy-MT2-1.8B-GGUF/train/data/example_data.jsonl
-2da79dccadac076531b7721ef91705ddac34b4122994a11bd0916187e572049f  tencent/Hy-MT2-1.8B-GGUF/train/deepspeed_support/ds_zero2_no_offload.json
-d9ddffe293c091891c9ac72557830d4fb4c3d9fc941da8497a7f5cf42d0313c6  tencent/Hy-MT2-1.8B-GGUF/train/deepspeed_support/ds_zero2_offload.json
-0056413515c3eae7ff997fec33cdff0c942956ddecd153185dc752cd7af417aa  tencent/Hy-MT2-1.8B-GGUF/train/deepspeed_support/ds_zero3_no_offload.json
-08db577e6e9cc723da661b93a4211ce8f4bb0677f010e8b46a8709d023cc185f  tencent/Hy-MT2-1.8B-GGUF/train/deepspeed_support/ds_zero3_offload.json
-a2eec2f9714a58126c44444fdc54c7e5deac6d27b495cd3fbd54f3ab25727a43  tencent/Hy-MT2-1.8B-GGUF/train/deepspeed_support/ds_zero3_offload_no_auto.json
-1cccdbfe8986fe033c6ad4a65308bb1127d4aeb1ff09bb8b8f9757f97e998f49  tencent/Hy-MT2-1.8B-GGUF/train/deepspeed_support/merge_lora_weight.py
-309b21db84a2cd041a602809de56fbb3ec94ec74333b9f9d73439f1dc200b595  tencent/Hy-MT2-1.8B-GGUF/train/deepspeed_support/merge_lora_weight.sh
-0ce02825dec02811aa0ec38464ce5bcd9e13788033a3a42ef663b515ae4e7c5a  tencent/Hy-MT2-1.8B-GGUF/train/deepspeed_support/train.py
-a907329b71f776bcdd74bc6df0f86bb8561860f0599262ae63d62d4feaac1a8b  tencent/Hy-MT2-1.8B-GGUF/train/deepspeed_support/train.sh
-48a8e797ae3787797763b5c8fd7bc711cc131157019184ec91e0712133d42935  tencent/Hy-MT2-1.8B-GGUF/train/deepspeed_support/train_dense.py
-04255c3287f6facd01a4106d500563abcab281e606f74d2307803f15e698d185  tencent/Hy-MT2-1.8B-GGUF/train/deepspeed_support/train_dense.sh
-de8e8d1f003d10ea434b5ed68d23a257750d06944a606b4956256012debb1ffb  tencent/Hy-MT2-1.8B-GGUF/train/deepspeed_support/train_dense_lora.sh
-e5c97d9f0ac93fc5f5570bb71767c372f004b6b34778209ca1d111bcc52aedf7  tencent/Hy-MT2-1.8B-GGUF/train/deepspeed_support/train_lora.sh
-5777d2f94d2459490355f4a3344f3e98f289641450036d721f0689862f839c2b  tencent/Hy-MT2-1.8B-GGUF/train/llama_factory_support/convert_zero_to_hf.sh
-c239efced4c24c867065061b97e52526a400bc1cb947bb563707777bf5062f96  tencent/Hy-MT2-1.8B-GGUF/train/llama_factory_support/dataset_info.json
-903b1d23add89ad81946d7eb4ca37f641a1746abdf5df119197008075ed04ef8  tencent/Hy-MT2-1.8B-GGUF/train/llama_factory_support/ds_zero2_offload.json
-f43dd911018ff918b858a9a7fd3a5f8b7cb38d402968d4dc4ad288fea396b892  tencent/Hy-MT2-1.8B-GGUF/train/llama_factory_support/ds_zero2_offload_lora.json
-c779017544f9ad21e6d44942267e9b68a7a820bc9cf03b04267e63a30a48ac23  tencent/Hy-MT2-1.8B-GGUF/train/llama_factory_support/ds_zero3_offload.json
-266c7eaff7e1c79de70b342684333d8999a71ba5ad1936b8fde9ba2ea7f5ff7b  tencent/Hy-MT2-1.8B-GGUF/train/llama_factory_support/hy_dense_1_8b_full_sft.yaml
-907b2015f600ed1601de2b9a79b60bc8b52bdddf4fc3b28dc334f483533f3618  tencent/Hy-MT2-1.8B-GGUF/train/llama_factory_support/hy_dense_1_8b_lora_sft.yaml
-db1df982fd808e1dccfdd9df09d274b69ce98827f03f0aa3f9cce4092f9956c8  tencent/Hy-MT2-1.8B-GGUF/train/llama_factory_support/hy_dense_7b_full_sft.yaml
-2ddd87a6347535945c8494dce69479a345d640088307864a1c0547c4b40afa4d  tencent/Hy-MT2-1.8B-GGUF/train/llama_factory_support/hy_dense_7b_lora_sft.yaml
-270b75167d6918c662aef5eb15d0e17293b1410540df9f9787ba7d06ee646587  tencent/Hy-MT2-1.8B-GGUF/train/llama_factory_support/hy_dense_template.py
-7baf1dbb3b71542c354e9e097252500c7499a55272dad87fbb1612c0f897c180  tencent/Hy-MT2-1.8B-GGUF/train/llama_factory_support/hy_v3_full_sft.yaml
-a4cd7172bfc1aa777f15fcb926b24f1aa6e677569f83bde45cfc3d2ebc21b535  tencent/Hy-MT2-1.8B-GGUF/train/llama_factory_support/hy_v3_lora_sft.yaml
-7fc1da6e408dc92919097370c52e13794191379dd5c17fa9ef3e0d2766dbcd68  tencent/Hy-MT2-1.8B-GGUF/train/llama_factory_support/hy_v3_patches.py
-b69ba86486d51519ee740dc8cec0d594242a253e0208d8461abd82382516d09a  tencent/Hy-MT2-1.8B-GGUF/train/llama_factory_support/hy_v3_template.py
-a76bdd3d8f5b64afa57cdffda18c0af50fc521ea953e56c11ec34856b778af33  tencent/Hy-MT2-1.8B-GGUF/train/llama_factory_support/train_hy_dense.py
-d9a25398a6c8a1cd1f84825214ad1c2bfa6909499b5154fb32807845f3d7ccc2  tencent/Hy-MT2-1.8B-GGUF/train/llama_factory_support/train_hy_v3.py
-b3fa0a34984979c7bb9022ff9c260e0ea0207d7388515c46db601a97237165d6  tencent/Hy-MT2-1.8B-GGUF/train/llama_factory_support/train_lf.sh
-69cee8af67568cb94396ec9221aa1af215a999a8f50d7d15f970ea24fe333ca3  tencent/Hy-MT2-1.8B-GGUF/train/llama_factory_support/train_lf_dense.sh
-9b2a03f384590d189cc798b71baa53c5aebfcf70c7c47123f8019a453aafa885  tencent/Hy-MT2-1.8B-GGUF/train/requirements.txt
-459fe1262a20a63a17a0eeb5b5778703776405c38b17958240c440c2e997cafa  tencent/Hy-MT2-1.8B-GGUF/train/tools/check_converted.py
-59dc37a2f5dc93c04ccc64e6550edc2d10ccb5b2e25b4789e657cc2b5a4084fa  tencent/Hy-MT2-1.8B-GGUF/train/tools/convert_ckpt_to_outer.py
+hoard 'tencent/Hy-MT2-1.8B-GGUF@q8_0' '6c541cd9ceb0f6ae60efb2c29fb597a498203db1' <<'EOF'
+135768ef67b5def921e719df2a3328eb95eb7fce21a30ae3537be257e218e4cb  tencent/Hy-MT2-1.8B-GGUF@q8_0/.gitattributes
+5c3fe0b1408a5ceb0143184ef247b11b579c525f4b02b060e6c851bb76fef1a4  tencent/Hy-MT2-1.8B-GGUF@q8_0/Hy-MT2-1.8B-Q8_0.gguf
+a1d52d448f81c584a47c583e19dfab2d3851c7c84431b07baee093c1113ed114  tencent/Hy-MT2-1.8B-GGUF@q8_0/LICENSE.txt
+51a8ad2e3159b78ea2c95b382ec55310d4a4385fa72f9e630fd5e40fd19b9528  tencent/Hy-MT2-1.8B-GGUF@q8_0/README.md
+32c6815cd59f325ac2efa6e1aad025d73316c4d62f93728a411e4429f030b5b2  tencent/Hy-MT2-1.8B-GGUF@q8_0/README_CN.md
+0cd56e2438d4c91a5d529b3102f800de5f17c768f73caaf4848a864e7b741080  tencent/Hy-MT2-1.8B-GGUF@q8_0/imgs/logo-en.png
+1e9a9aea04658439e1af23db01c4cd2c6c6765fd1efd1a594c7ffdd312f31bb6  tencent/Hy-MT2-1.8B-GGUF@q8_0/imgs/logo-zh.png
+52a6e022b7952456beb8bc687421c9ceb7907b20f5e43aa4b4e151f0366e64bb  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/README.md
+9e63999ed926d666ee7ee70e960ee95727efbe3ca4c2e8c127262a5c6dc923dd  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/README_CN.md
+93eb14aa231440026efab2a62d01625ab726f5fc5b05a2a650201c62a6d91919  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/data/example_data.jsonl
+2da79dccadac076531b7721ef91705ddac34b4122994a11bd0916187e572049f  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/deepspeed_support/ds_zero2_no_offload.json
+d9ddffe293c091891c9ac72557830d4fb4c3d9fc941da8497a7f5cf42d0313c6  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/deepspeed_support/ds_zero2_offload.json
+0056413515c3eae7ff997fec33cdff0c942956ddecd153185dc752cd7af417aa  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/deepspeed_support/ds_zero3_no_offload.json
+08db577e6e9cc723da661b93a4211ce8f4bb0677f010e8b46a8709d023cc185f  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/deepspeed_support/ds_zero3_offload.json
+a2eec2f9714a58126c44444fdc54c7e5deac6d27b495cd3fbd54f3ab25727a43  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/deepspeed_support/ds_zero3_offload_no_auto.json
+1cccdbfe8986fe033c6ad4a65308bb1127d4aeb1ff09bb8b8f9757f97e998f49  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/deepspeed_support/merge_lora_weight.py
+309b21db84a2cd041a602809de56fbb3ec94ec74333b9f9d73439f1dc200b595  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/deepspeed_support/merge_lora_weight.sh
+0ce02825dec02811aa0ec38464ce5bcd9e13788033a3a42ef663b515ae4e7c5a  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/deepspeed_support/train.py
+a907329b71f776bcdd74bc6df0f86bb8561860f0599262ae63d62d4feaac1a8b  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/deepspeed_support/train.sh
+48a8e797ae3787797763b5c8fd7bc711cc131157019184ec91e0712133d42935  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/deepspeed_support/train_dense.py
+04255c3287f6facd01a4106d500563abcab281e606f74d2307803f15e698d185  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/deepspeed_support/train_dense.sh
+de8e8d1f003d10ea434b5ed68d23a257750d06944a606b4956256012debb1ffb  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/deepspeed_support/train_dense_lora.sh
+e5c97d9f0ac93fc5f5570bb71767c372f004b6b34778209ca1d111bcc52aedf7  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/deepspeed_support/train_lora.sh
+5777d2f94d2459490355f4a3344f3e98f289641450036d721f0689862f839c2b  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/llama_factory_support/convert_zero_to_hf.sh
+c239efced4c24c867065061b97e52526a400bc1cb947bb563707777bf5062f96  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/llama_factory_support/dataset_info.json
+903b1d23add89ad81946d7eb4ca37f641a1746abdf5df119197008075ed04ef8  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/llama_factory_support/ds_zero2_offload.json
+f43dd911018ff918b858a9a7fd3a5f8b7cb38d402968d4dc4ad288fea396b892  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/llama_factory_support/ds_zero2_offload_lora.json
+c779017544f9ad21e6d44942267e9b68a7a820bc9cf03b04267e63a30a48ac23  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/llama_factory_support/ds_zero3_offload.json
+266c7eaff7e1c79de70b342684333d8999a71ba5ad1936b8fde9ba2ea7f5ff7b  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/llama_factory_support/hy_dense_1_8b_full_sft.yaml
+907b2015f600ed1601de2b9a79b60bc8b52bdddf4fc3b28dc334f483533f3618  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/llama_factory_support/hy_dense_1_8b_lora_sft.yaml
+db1df982fd808e1dccfdd9df09d274b69ce98827f03f0aa3f9cce4092f9956c8  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/llama_factory_support/hy_dense_7b_full_sft.yaml
+2ddd87a6347535945c8494dce69479a345d640088307864a1c0547c4b40afa4d  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/llama_factory_support/hy_dense_7b_lora_sft.yaml
+270b75167d6918c662aef5eb15d0e17293b1410540df9f9787ba7d06ee646587  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/llama_factory_support/hy_dense_template.py
+7baf1dbb3b71542c354e9e097252500c7499a55272dad87fbb1612c0f897c180  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/llama_factory_support/hy_v3_full_sft.yaml
+a4cd7172bfc1aa777f15fcb926b24f1aa6e677569f83bde45cfc3d2ebc21b535  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/llama_factory_support/hy_v3_lora_sft.yaml
+7fc1da6e408dc92919097370c52e13794191379dd5c17fa9ef3e0d2766dbcd68  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/llama_factory_support/hy_v3_patches.py
+b69ba86486d51519ee740dc8cec0d594242a253e0208d8461abd82382516d09a  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/llama_factory_support/hy_v3_template.py
+a76bdd3d8f5b64afa57cdffda18c0af50fc521ea953e56c11ec34856b778af33  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/llama_factory_support/train_hy_dense.py
+d9a25398a6c8a1cd1f84825214ad1c2bfa6909499b5154fb32807845f3d7ccc2  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/llama_factory_support/train_hy_v3.py
+b3fa0a34984979c7bb9022ff9c260e0ea0207d7388515c46db601a97237165d6  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/llama_factory_support/train_lf.sh
+69cee8af67568cb94396ec9221aa1af215a999a8f50d7d15f970ea24fe333ca3  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/llama_factory_support/train_lf_dense.sh
+9b2a03f384590d189cc798b71baa53c5aebfcf70c7c47123f8019a453aafa885  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/requirements.txt
+459fe1262a20a63a17a0eeb5b5778703776405c38b17958240c440c2e997cafa  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/tools/check_converted.py
+59dc37a2f5dc93c04ccc64e6550edc2d10ccb5b2e25b4789e657cc2b5a4084fa  tencent/Hy-MT2-1.8B-GGUF@q8_0/train/tools/convert_ckpt_to_outer.py
 EOF
 
 exit ${failed-0}
