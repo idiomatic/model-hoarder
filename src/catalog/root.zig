@@ -421,6 +421,13 @@ fn fuzzModel(_: void, smith: *std.testing.Smith) anyerror!void {
     try writeBenchmarks(&out.writer, &.{m});
     var rows = std.mem.splitScalar(u8, out.written(), '\n');
     while (rows.next()) |row| if (row.len > 0) try testing.expectEqual(@as(usize, 10), std.mem.count(u8, row, "\t"));
+    // So do candidates' rows.
+    var cands: Io.Writer.Allocating = .init(testing.allocator);
+    defer cands.deinit();
+    try writeCandidates(&cands.writer, &.{m});
+    var crows = std.mem.splitScalar(u8, cands.written(), '\n');
+    while (crows.next()) |row| if (row.len > 0) try testing.expectEqual(@as(usize, 7), std.mem.count(u8, row, "\t"));
+    try out.writer.writeAll(cands.written());
     // And nothing in it steers a terminal or reorders text.
     for (out.written(), 0..) |c, i| {
         try testing.expect(c >= 0x20 or c == '\t' or c == '\n');

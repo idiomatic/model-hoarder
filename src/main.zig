@@ -488,7 +488,7 @@ fn usageMessage(err: ParseError) []const u8 {
         error.UnknownOption => "unknown option",
         error.MissingValue => "option needs a value",
         error.InvalidProgress => "--progress takes meter or quiet",
-        error.InvalidEndpoint => "--endpoint takes https://HOST[:PORT], or http:// on 127.0.0.1 or localhost, with no path",
+        error.InvalidEndpoint => "--endpoint takes https://HOST[:PORT], or http:// on 127.0.0.1, with no path",
         error.InvalidDate => "--since takes YYYY-MM-DD or YYYY-MM",
         error.InvalidUploaders => "--uploaders takes up to 32 Hugging Face names, comma-separated",
         error.InvalidRam => "--ram takes a size with its unit, as 12GB",
@@ -637,7 +637,8 @@ fn readCatalog(io: Io, arena: std.mem.Allocator, options: CatalogOptions, stderr
                 failed += 1;
                 break;
             } orelse break;
-            if (e.kind != .file or !std.mem.endsWith(u8, e.name, ".toml")) continue;
+            // Some file systems don't report kinds; `readRegularFile` checks.
+            if ((e.kind != .file and e.kind != .unknown) or !std.mem.endsWith(u8, e.name, ".toml")) continue;
             if (!catalog.isId(e.name[0 .. e.name.len - ".toml".len])) {
                 try stderr.print("model-hoarder: skipped models/{s}/{f}: not a model name\n", .{ lab, Escaped{ .text = e.name } });
                 failed += 1;
@@ -698,7 +699,7 @@ fn readCatalog(io: Io, arena: std.mem.Allocator, options: CatalogOptions, stderr
 /// A failure in everyday words.
 fn failureMessage(err: anyerror) []const u8 {
     return switch (err) {
-        error.TokenReadableByOthers => "the token file is readable by other users; run chmod 600 on it",
+        error.TokenReadableByOthers => "the token file is readable by other users, as Hugging Face's login tool may leave it; run chmod 600 on it",
         error.InvalidToken => "the token file doesn't hold a Hugging Face token",
         error.TokenNotFound => "no token file there",
         error.ListNotFound => "no list file there",
@@ -915,11 +916,21 @@ const Hub = struct {
         return ex;
     }
 
-    /// Whether a redirect from `from` may be followed to `to`: never from
-    /// https to anything else, so an answer can't be read or changed in
-    /// transit.
+    /// Whether a redirect from `from` may be followed to `to`: to https,
+    /// or from http (on loopback, as endpoints are) to http on the same
+    /// host, so an answer can't be read or changed in transit.
     fn mayRedirect(from: std.Uri, to: std.Uri) bool {
-        return !std.ascii.eqlIgnoreCase(from.scheme, "https") or std.ascii.eqlIgnoreCase(to.scheme, "https");
+        if (std.ascii.eqlIgnoreCase(to.scheme, "https")) return true;
+        if (std.ascii.eqlIgnoreCase(from.scheme, "https")) return false;
+        const a = from.host orelse return false;
+        const b = to.host orelse return false;
+        return std.ascii.eqlIgnoreCase(componentText(a), componentText(b));
+    }
+
+    fn componentText(c: std.Uri.Component) []const u8 {
+        return switch (c) {
+            .raw, .percent_encoded => |text| text,
+        };
     }
 
     /// `scheme://host:port`, which decides where the token may go.
@@ -1291,7 +1302,9 @@ fn quantFiles(arena: std.mem.Allocator, files: []const hub.File, quant: []const 
     const Group = struct { key: []const u8, split: bool, size: u64 };
     var groups: std.ArrayList(Group) = .empty;
     for (files) |f| {
-        if (!isQuantFile(f.path, quant)) continue;
+        // A `*` or `?` in a name would make its pattern match more files
+        // than were sized.
+        if (!isQuantFile(f.path, quant) or std.mem.indexOfAny(u8, f.path, "*?") != null) continue;
         const stem = f.path[0 .. f.path.len - ".gguf".len];
         const split = splitSuffix(stem);
         const key = stem[0 .. stem.len - split];
@@ -2097,6 +2110,8 @@ test "a GGUF's quantization is its largest group of files" {
             return .{ .path = path, .size = size, .sha256 = null };
         }
     }.f;
+    // A name with a wildcard is passed over, as its pattern would match more.
+    try t.expectEqual(null, try quantFiles(arena, &.{f("*-Q4_K_M.gguf", 99)}, "Q4_K_M"));
     // A split model beside a draft head, an old copy, another quantization, and a layout.
     const split = try quantFiles(arena, &.{
         f("M-Q4_K_M/M-Q4_K_M-00001-of-00002.gguf", 50),
@@ -2244,6 +2259,8 @@ test "redirects never leave https" {
     try t.expect(Hub.mayRedirect(https, try std.Uri.parse("https://cdn.example/b")));
     try t.expect(!Hub.mayRedirect(https, try std.Uri.parse("http://cdn.example/b")));
     try t.expect(Hub.mayRedirect(try std.Uri.parse("http://127.0.0.1:1/a"), try std.Uri.parse("http://127.0.0.1:2/b")));
+    try t.expect(!Hub.mayRedirect(try std.Uri.parse("http://127.0.0.1:1/a"), try std.Uri.parse("http://cdn.example/b")));
+    try t.expect(Hub.mayRedirect(try std.Uri.parse("http://127.0.0.1:1/a"), try std.Uri.parse("https://cdn.example/b")));
 }
 
 test "a run's waits for 429s have a budget" {

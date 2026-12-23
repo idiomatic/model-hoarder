@@ -18,6 +18,7 @@ models.dev is crowd-edited and sometimes wrong for this project, as when an OCR 
 * **Files:** `corrections/models/LAB/MODEL.toml` in this repository, mirroring models.dev's `models/LAB/MODEL.toml`, read from the current folder by `candidates`, `benchmarks`, and `pick`.
 * **Contents:** top-level fields that replace models.dev's, only `name`, `type`, `open_weights`, `release_date`, and `license`; any other key skips the model's file as invalid, with a message. A comment says why.
 * **Reviewed:** like code, as part of this repository; refreshing the submodule never conflicts with them.
+* **Limit:** `corrections/` is read from the current folder, whatever `--models-dev` says, so run from this repository's root to apply them.[^audit-corrections]
 * **Limit:** a correction for a model models.dev renames or deletes is silently unused; `candidates`' `type` column shows whether one took effect.[^memory]
 * **Upstream:** a correction that's plainly models.dev's error could be offered to it as a pull request, with the user's go-ahead each time.
 
@@ -73,3 +74,4 @@ Only models.dev's benchmark entries are used today, as [selection.md](selection.
 [^user-aa]: The user's Artificial Analysis key, December 22, 2026, and an agent's coverage check with it the same day.
 [^user-aa-cache]: The user's direction, December 22, 2026, to cache Artificial Analysis's answers; refetching at most daily and keeping each day's pages are an agent's.
 [^memory]: Suggested by an agent, with no source.
+[^audit-corrections]: The security audit of December 22, 2026 (S-I), which noted corrections don't follow `--models-dev`; accepted, as they're this repository's.

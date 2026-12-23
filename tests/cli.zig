@@ -614,7 +614,7 @@ test "script: stages, checks, and moves into place, run with the system's sh and
     // The 7 small files only: the stand-in serves `a`s, which the LFS file's hash wouldn't match.
     const r = try run(arena, home, &.{ exe, "add", "--progress", "quiet", "--endpoint", endpoint, repo ++ ":nothing" });
     try testing.expectEqual(@as(?u8, 0), exitCode(r.term));
-    try testing.expectEqual(@as(usize, 1), std.mem.count(u8, r.stdout, "curl -fLZ --parallel-max 4 "));
+    try testing.expectEqual(@as(usize, 1), std.mem.count(u8, r.stdout, "curl -qfLZ --parallel-max 4 "));
     try tmp.dir.writeFile(io, .{ .sub_path = "archive.sh", .data = r.stdout });
     try tmp.dir.createDirPath(io, "archive");
     // The user's prose, which the table follows.

@@ -168,9 +168,14 @@ pub fn isSafePath(path: []const u8) bool {
     return true;
 }
 
-/// Whether `id` is `OWNER/NAME`: a safe path of exactly two segments.
+/// Whether `id` is `OWNER/NAME`: a safe path of exactly two segments,
+/// neither starting with `-` or `.`, so neither reads as an option to
+/// `mkdir` or a hidden folder.
 fn isRepoId(id: []const u8) bool {
-    return isSafePath(id) and std.mem.count(u8, id, "/") == 1;
+    if (!isSafePath(id) or std.mem.count(u8, id, "/") != 1) return false;
+    const slash = std.mem.indexOfScalar(u8, id, '/').?;
+    for ([_]u8{ id[0], id[slash + 1] }) |c| if (c == '-' or c == '.') return false;
+    return true;
 }
 
 /// Whether `url` is an endpoint: `https`, or `http` only on loopback, as a
@@ -185,7 +190,7 @@ pub fn isEndpoint(url: []const u8) bool {
     if (h.len == 0 or h.len > 253) return false;
     for (h) |c| if (!std.ascii.isAlphanumeric(c) and c != '.' and c != '-') return false;
     if (colon) |c| _ = std.fmt.parseInt(u16, rest[c + 1 ..], 10) catch return false;
-    if (std.mem.startsWith(u8, url, "http://") and !std.mem.eql(u8, h, "127.0.0.1") and !std.ascii.eqlIgnoreCase(h, "localhost")) return false;
+    if (std.mem.startsWith(u8, url, "http://") and !std.mem.eql(u8, h, "127.0.0.1")) return false;
     return true;
 }
 
@@ -244,6 +249,7 @@ pub fn write(w: *Io.Writer, header: Header, entries: []const Entry, progress: Pr
         for (r.facts) |f| if (f) |v| if (!isFactValue(v)) return error.UnsafeEntry;
     }
     for (header.commands) |c| if (!isComment(c)) return error.UnsafeEntry;
+    for (header.failures) |f| if (!isComment(f)) return error.UnsafeEntry;
     var consumed: usize = 0;
     for (header.repos) |r| _ = repoEntries(entries, &consumed, r);
     if (consumed != entries.len) return error.UnsafeEntry;
@@ -326,7 +332,7 @@ fn writePrelude(w: *Io.Writer, endpoint: []const u8, progress: Progress, paralle
     try w.print(
         \\hub={s} rdme=README.md h=.hoard
         \\want(){{ grep -sqF "[$1](" $rdme||echo "| [$1]($hub/${{1%@*}}/tree/$2) | $3 | wanted |">>$rdme;}}
-        \\hoard(){{ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${{1%/*}} $h/${{1%/*}};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max {d} -C - --create-dirs
+        \\hoard(){{ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${{1%/*}} $h/${{1%/*}};echo "$n">$h/$1.sha256;(cd $h&&curl -qfLZ --parallel-max {d} -C - --create-dirs
     , .{ endpoint, @max(parallel, 1) });
     switch (progress) {
         .meter => {},
@@ -366,7 +372,7 @@ test "writes the script" {
         \\# Gated repositories need curl 8.3 or later, your Hugging Face token in $HOME/.cache/huggingface/token, and their terms accepted on huggingface.co.
         \\hub=https://huggingface.co rdme=README.md h=.hoard
         \\want(){ grep -sqF "[$1](" $rdme||echo "| [$1]($hub/${1%@*}/tree/$2) | $3 | wanted |">>$rdme;}
-        \\hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs --variable "tok@$HOME/.cache/huggingface/token" --expand-header 'Authorization: Bearer {{tok:trim}}' -o"$1/#1" "$hub/${1%@*}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "\|\[$1]|s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+        \\hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -qfLZ --parallel-max 4 -C - --create-dirs --variable "tok@$HOME/.cache/huggingface/token" --expand-header 'Authorization: Bearer {{tok:trim}}' -o"$1/#1" "$hub/${1%@*}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "\|\[$1]|s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
         \\mkdir -p $h
         \\
         \\grep -sqF '| Model |' $rdme||echo '
@@ -396,7 +402,7 @@ test "the preamble fits 625 characters; quiet prints a line per file; public scr
     try write(&out.writer, .{ .endpoint = "https://h", .version = "0", .date = "d", .repos = &repos }, &entries, .quiet, 1);
     const s = out.written();
     try testing.expect(std.mem.indexOf(u8, s, "\nhub=https://h rdme=README.md h=.hoard\n") != null);
-    try testing.expect(std.mem.indexOf(u8, s, "curl -fLZ --parallel-max 1 -C - --create-dirs -sS -w '%{response_code} %{filename_effective}\\n' -o\"$1/#1\" \"$hub/${1%@*}/resolve") != null);
+    try testing.expect(std.mem.indexOf(u8, s, "curl -qfLZ --parallel-max 1 -C - --create-dirs -sS -w '%{response_code} %{filename_effective}\\n' -o\"$1/#1\" \"$hub/${1%@*}/resolve") != null);
     try testing.expect(std.mem.indexOf(u8, s, "tok@") == null);
 }
 
@@ -407,8 +413,10 @@ test "refuses unsafe paths, URLs, and facts" {
     for ([_][]const u8{ "o/n/a.json", "o/n/UD-Q4_K_XL/x-00001-of-00002.gguf", "o/n/.gitattributes", "o/n/a+b=c@d" }) |good| {
         try testing.expect(isSafePath(good));
     }
-    for ([_][]const u8{ "https://huggingface.co", "https://hf-mirror.com:8443", "http://127.0.0.1:8080", "http://localhost:1" }) |good| try testing.expect(isEndpoint(good));
-    for ([_][]const u8{ "", "huggingface.co", "ftp://x", "https://", "https://x/", "https://x'", "https://a b", "https://{a,b}", "https://a|b", "https://a)b", "https://h:x", "https://h:70000", "https://huggingface.co@evil.example", "http://huggingface.co", "http://127.0.0.2" }) |bad| try testing.expect(!isEndpoint(bad));
+    for ([_][]const u8{ "https://huggingface.co", "https://hf-mirror.com:8443", "http://127.0.0.1:8080" }) |good| try testing.expect(isEndpoint(good));
+    for ([_][]const u8{ "", "huggingface.co", "ftp://x", "https://", "https://x/", "https://x'", "https://a b", "https://{a,b}", "https://a|b", "https://a)b", "https://h:x", "https://h:70000", "https://huggingface.co@evil.example", "http://huggingface.co", "http://127.0.0.2", "http://localhost:1" }) |bad| try testing.expect(!isEndpoint(bad));
+    for ([_][]const u8{ "o/n", "o.x/n-1" }) |good| try testing.expect(isRepoId(good));
+    for ([_][]const u8{ "-o/n", "o/-n", ".o/n", "o/.n", "o", "o/n/x" }) |bad| try testing.expect(!isRepoId(bad));
     var out: Io.Writer.Allocating = .init(testing.allocator);
     defer out.deinit();
     const entries = [_]Entry{.{ .repo = "o/n", .commit = sample_commit, .file = "'; rm -rf ~; '", .size = 1, .sha256 = sample_sha }};

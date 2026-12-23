@@ -73,17 +73,15 @@ From the code review of December 22, 2026, at `48a84bb`. The high and medium fin
 
 ### Security
 
-From the security audit of December 22, 2026, at `bccfaed`, by trust boundary; none high. Kept out of anything pushed until the user decides.
+From the security audit of December 22, 2026, at `bccfaed`, by trust boundary; none high. Its findings were fixed, or accepted as `Limit:` lines where they apply, by December 23, 2026; what it judged sound and left uncovered: Kept out of anything pushed until the user decides.
 
-* **S-I, smaller points:** entries of `.unknown` type are skipped silently; `corrections/` is read from the current folder whatever `--models-dev` says; [SECURITY.md](SECURITY.md) lacks totals and CI as boundaries, and the planned API keys' reader; the model-files fuzz target checks only `benchmarks`' columns; `script.write` doesn't check `header.failures` or ids starting `-` or `.`; a runner's `~/.curlrc` applies (`curl -q` would ignore it); `sha256sum -c */*.sha256` on a received copy reads whatever a hostile manifest names; `A.bin` and `a.bin` collide on case-insensitive disks; a `*` in a Hub path makes a GGUF pattern match more than was sized; Hugging Face's login tool may write the token 0644, which the refusal message could explain.
 * **Sound:** the token's origin check, file checks, and character set; redirects capped and not followed by std; no decompression; bodies in fixed buffers; cache keys the SHA-256 of the full URL; every script value allow-listed (no shell, awk, glob, or Markdown injection); curl drops the token on cross-host redirects (8.14.1); the TOML parser's bounds; CI pinned by commit, Zig by SHA-256, tokens read-only but the release job's.
 * **Not covered:** std's TLS, proxy, and HTTP framing; Windows token permissions; real terminals for S-L8; long fuzzing.
 
 ### Security, second audit
 
-From the security audit of December 23, 2026, at `8031cf4`, covering `bccfaed..8031cf4`: the script's redesign, the removal of `--archive`, and the first audit's fixes. Stale claims in [SECURITY.md](SECURITY.md) were fixed with it. S2-M1 (a differing manifest deleting a folder), S2-L1 (concurrent runs sharing `.m`), and S2-L3 (fixed names in the archive's root) were resolved the same day by a folder per selection and the manifest kept in a variable, their remainders accepted as `Limit:` lines in [docs/download-script.md](docs/download-script.md); these remain. Kept out of anything pushed until the user decides.
+From the security audit of December 23, 2026, at `8031cf4`, covering `bccfaed..8031cf4`: the script's redesign, the removal of `--archive`, and the first audit's fixes. Stale claims in [SECURITY.md](SECURITY.md) were fixed with it. Its findings were fixed, or accepted as `Limit:` lines where they apply, the same day; what it judged sound and left uncovered:
 
-* **S2-I, smaller points:** a deadline can't interrupt a step that ignores cancellation, perhaps DNS or a TLS handshake ([src/main.zig:847](src/main.zig)), untested; without concurrency in `Io`, every request fails as unreachable, safe but unclear; an `http` loopback endpoint may redirect to `http` elsewhere, the token still withheld ([src/main.zig:899](src/main.zig)); `localhost` is trusted by name, so a resolver mapping it elsewhere gets the token over `http` ([src/script/root.zig:172](src/script/root.zig)).
 * **Sound:** every value from the Hub or models.dev reaching the script passes the generator's validators; the script's unquoted `$1`, `echo`, and here-documents are safe for those values; the token stays in its file, read by curl; `--archive`'s removal left no code or limit behind; prior findings S-L2, S-L8, and S-L9 are unchanged, S-I partly fixed, as [SECURITY.md](SECURITY.md) now lists the totals.
 * **Not covered:** `std`'s HTTP, TLS, proxy, and cancellation; DNS; fuzzing; BusyBox beyond the runs recorded in [docs/download-script.md](docs/download-script.md).
 
