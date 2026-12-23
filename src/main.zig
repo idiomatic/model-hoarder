@@ -1571,10 +1571,12 @@ fn pickJob(r: *Run, options: PickOptions) !?[]Wanted {
         const w = &note.writer;
         try w.print("{f}, {s} #{d}{s}: {s}, needs {f}; {d} downloads", .{ Band{ .rule = rule }, @tagName(rule.by), p.rank, if (rule.labs == .top_labs) " of its lab" else "", id, script.gb(p.choice.memory), c.popularity });
         if (p.score) |s| try w.print("; score {d:.2} among its size", .{s});
+        var facts = try factsOf(arena, p.choice, c, rule, pick.scoreRank(peer_scores, p.candidate));
+        try keepFit(r.stderr, id, &facts);
         try out.append(arena, .{
             .spec = p.choice.spec,
             .size = p.choice.size,
-            .facts = try factsOf(arena, p.choice, c, rule, pick.scoreRank(peer_scores, p.candidate)),
+            .facts = facts,
             .note = note.written(),
         });
     }
@@ -1615,6 +1617,15 @@ fn isExcluded(exclude: []const []const u8, m: catalog.Model) bool {
         if (std.mem.eql(u8, x[0..slash], m.lab) and std.mem.eql(u8, x[slash + 1 ..], m.id)) return true;
     }
     return false;
+}
+
+/// Leaves out of `facts`, with a warning, any value the index can't hold, as
+/// an absurd score from models.dev, so one bad value doesn't stop the script.
+fn keepFit(stderr: *Io.Writer, id: []const u8, facts: *script.Facts) !void {
+    for (facts, script.fact_keys) |*v, k| if (v.*) |x| if (!script.isFactValue(x)) {
+        try stderr.print("model-hoarder: {s}: its {s}, {f}, left out of the index, as the index can't hold it\n", .{ id, k, Escaped{ .text = x } });
+        v.* = null;
+    };
 }
 
 /// What the archive's index shows of a pick; `rank`, its place by score
@@ -2058,4 +2069,17 @@ test "a run's waits for 429s have a budget" {
     var buf: [64]u8 = undefined;
     try t.expectError(error.RateLimited, h.get(arena, "/busy", &buf));
     try t.expectEqual(Hub.max_total_wait_seconds, waited);
+}
+
+test "a value the index can't hold is left out, not the script" {
+    const t = std.testing;
+    var facts: script.Facts = @splat(null);
+    facts[@backingInt(script.Fact.downloads)] = "11258999068426240";
+    facts[@backingInt(script.Fact.quant)] = "4-bit";
+    var err: Io.Writer.Allocating = .init(t.allocator);
+    defer err.deinit();
+    try keepFit(&err.writer, "lab/m", &facts);
+    try t.expectEqual(@as(?[]const u8, null), facts[@backingInt(script.Fact.downloads)]);
+    try t.expectEqualStrings("4-bit", facts[@backingInt(script.Fact.quant)].?);
+    try t.expectEqualStrings("model-hoarder: lab/m: its downloads, 11258999068426240, left out of the index, as the index can't hold it\n", err.written());
 }

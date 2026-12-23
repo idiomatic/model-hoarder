@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* A value the index can't hold, as an absurd score, is left blank with a warning, rather than stopping the script.
 * A run waits out the Hub's 429s for at most an hour in all.
 * A cache entry cut short is ignored rather than crashing the run.
 * `--endpoint` takes `https://`, or `http://` only on 127.0.0.1 or localhost, and a host without `@`; redirects from https to http are refused; a script's note on gated repositories names its endpoint's host.
