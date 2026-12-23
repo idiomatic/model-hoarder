@@ -19,6 +19,7 @@ Each gets a fuzz target run by `zig build test` (briefly) and `zig build test --
 | Model info | the Hub's `downloads` and parameter total for a repository, parsed by `std.json` into fixed fields, up to 1 MiB; either refused past 2^50 | `fuzz: arbitrary model info` in [src/hub/root.zig](src/hub/root.zig), checking that both are bounded | built |
 | File paths | the listing's paths, checked before they go into the script | `fuzz: arbitrary paths` in [src/script/root.zig](src/script/root.zig), checking that whatever passes has no shell metacharacters and no empty, `.`, or `..` segments | built |
 | Manifests | the archive's `OWNER/NAME.sha256` files, `SHA256  OWNER/NAME/PATH` a line, up to 64 MiB; only the paths under the repository kept, compared, never written | `fuzz: arbitrary manifests` in [src/main.zig](src/main.zig), checking that every path is non-empty and within one line | built |
+| Cache entries | the files in the cache folder, which its owner or anyone it lets write there could change: a header (`model-hoarder cache 1`, the fetch time, the body's length, each a line), then the body, read into a buffer it must fit | `fuzz: arbitrary cache entries` in [src/cache/root.zig](src/cache/root.zig), checking that any header is read or refused without trapping | built |
 
 ## Other defenses
 

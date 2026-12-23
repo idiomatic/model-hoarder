@@ -35,14 +35,7 @@ pub const Cache = struct {
         defer file.close(io);
         var head_buf: [128]u8 = undefined;
         var r = file.reader(io, &head_buf);
-        const head = r.interface.takeDelimiterInclusive('\n') catch return null;
-        if (!std.mem.eql(u8, head, magic)) return null;
-        const time_line = r.interface.takeDelimiterExclusive('\n') catch return null;
-        r.interface.toss(1);
-        const fetched = std.fmt.parseInt(i64, time_line, 10) catch return null;
-        const len_line = r.interface.takeDelimiterExclusive('\n') catch return null;
-        r.interface.toss(1);
-        const len = std.fmt.parseInt(usize, len_line, 10) catch return null;
+        const fetched, const len = readHead(&r.interface) orelse return null;
         if (len > buf.len) return null;
         if (!isPinned(url) and (c.now - fetched >= c.max_age or fetched > c.now)) return null;
         r.interface.readSliceAll(buf[0..len]) catch return null;
@@ -70,6 +63,18 @@ pub const Cache = struct {
         af.replace(io) catch return;
     }
 };
+
+/// An entry's header: `magic`, then when it was fetched and its body's
+/// length, each on a line ended by a newline; null if it's anything else.
+fn readHead(r: *Io.Reader) ?struct { i64, usize } {
+    const head = r.takeDelimiterInclusive('\n') catch return null;
+    if (!std.mem.eql(u8, head, magic)) return null;
+    const time_line = r.takeDelimiterInclusive('\n') catch return null;
+    const fetched = std.fmt.parseInt(i64, time_line[0 .. time_line.len - 1], 10) catch return null;
+    const len_line = r.takeDelimiterInclusive('\n') catch return null;
+    const len = std.fmt.parseInt(usize, len_line[0 .. len_line.len - 1], 10) catch return null;
+    return .{ fetched, len };
+}
 
 /// An entry's file name: the SHA-256 of its URL, in hex.
 fn key(url: []const u8) [64]u8 {
@@ -137,4 +142,25 @@ test "keeps answers, expires the unpinned, and ignores damaged entries" {
         defer file.close(io);
         try testing.expectEqual(@as(std.posix.mode_t, 0o600), (try file.stat(io)).permissions.toMode() & 0o777);
     }
+}
+
+test "refuses a header cut short" {
+    for ([_][]const u8{ magic ++ "0", magic ++ "0\n5", magic, "x\n0\n0\n", magic ++ "a\n0\n" }) |bad| {
+        var r: Io.Reader = .fixed(bad);
+        try testing.expectEqual(null, readHead(&r));
+    }
+    var r: Io.Reader = .fixed(magic ++ "7\n5\nhello");
+    try testing.expectEqual(.{ @as(i64, 7), @as(usize, 5) }, readHead(&r).?);
+}
+
+fn fuzzHead(_: void, smith: *std.testing.Smith) anyerror!void {
+    var buf: [256]u8 = undefined;
+    const len = smith.slice(&buf);
+    var r: Io.Reader = .fixed(buf[0..len]);
+    // Whatever the bytes, a header is read or refused, never trapped on.
+    _ = readHead(&r);
+}
+
+test "fuzz: arbitrary cache entries" {
+    try std.testing.fuzz({}, fuzzHead, .{ .corpus = &.{ magic ++ "0", magic ++ "1\n2\nab", "\n\n\n" } });
 }
