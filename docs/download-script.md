@@ -76,6 +76,7 @@ exit ${failed-0}
   * **Move:** on a pass, marks FOLDER's row `verified` with `sed -i~`, the form GNU, BSD, and BusyBox `sed` share, then removes the old `OWNER/NAME`, if any, and the backup, `README.md~`, with one `rm`, and moves `.hoard/OWNER/NAME` and its manifest into place, as `OWNER/NAME` and `OWNER/NAME.sha256`.
   * **Failing:** sets `failed=1`; the script goes on to the next repository.
 * **Limit:** a repository whose manifest changed, as for another commit, is fetched whole again, as manifests rarely change.[^user-tiny]
+* **Limit:** any script's manifest for a folder replaces the one in place, so a script received from someone else, selecting other files or another commit of a repository you hold, replaces your copy once its own download checks; read a received script's `hoard` lines before running it.[^user-tiny][^audit-2]
 * **Limit:** a file staged whole but wrong stays in `.hoard/`, and `curl -C -` won't fetch it again (416), so delete it, as its `FAILED` line names it, and rerun.[^user-tiny]
 * **Limit:** a repository is usable only once all its files check; a large one arrives all at once.[^user-hoard]
 
@@ -98,6 +99,7 @@ The script appends a table of the archive's repositories to `README.md` in the a
 * **Rows:** one per folder, added once; a new commit of a repository keeps its row, linked to the old commit, until the user edits it.[^user-want][^user-tiny][^user-selection-folders]
 * **Status:** `wanted`, then `verified` once `hoard` moves the repository into place; no `failed` and no date, to keep the prelude short.[^user-tiny]
 * **Limit:** a row stays `verified` if its repository later fails, as when a changed manifest fails its check, and is marked just before the move, so a move that fails, as on a full disk, leaves it `verified` with the run exiting 1.[^user-tiny]
+* **Limit:** `sed -i~` writes `README.md~` beside the index and the move removes it, so a file of the user's by that name is lost.[^user-tiny][^audit-2]
 * **Limit:** the table must be the last thing in `README.md`, as rows are appended to the file's end; prose after it would split the table.[^user-tiny]
 * **Limit:** two scripts run at once in one folder can lose each other's index updates, and fetching one repository at once would corrupt its staged files; the Podman command's `--name` prevents that for its runs. A lock per repository, about 75 characters, was postponed.[^memory][^user-tiny]
 
@@ -135,4 +137,5 @@ The script appends a table of the archive's repositories to `README.md` in the a
 [^user-want]: The user's design, December 23, 2026: find the row by its commit, keep its status, else add the row at the table's end.
 [^user-tiny]: The user's direction, December 23, 2026: a preamble of at most 500 characters, later 530 for readable names (`hub`, `rdme`, `want`, `hoard`, `failed`, and `.hoard/` for staging), then 625 for the staged manifest kept beside a staged copy, the manifest held in a variable, and one `mkdir`, in a more functional `sh` with `sed`, taking shortcuts such as skipping a repository whose manifest matches; giving up in-place row edits, the status `failed`, dates, the first run's re-check, deleting a file that fails, the `shasum` fallback, the symbolic-link check, and restaging a repository whose manifest changed, as manifests rarely change; the Status column kept; `w` as `grep -sqF`, then `echo`, the user's own.
 [^user-selection-folders]: The user's choice, December 23, 2026, of a folder per selection, as `OWNER/NAME@LABEL`, over a manifest per selection sharing one folder, so selections of one repository don't collide; the label's rule, an agent's.
+[^audit-2]: The security audit of December 23, 2026, its findings S2-M1 and S2-L3, accepted as limits once selections got folders of their own and the manifest moved into a variable.
 [^memory]: Suggested by an agent, with no source.
