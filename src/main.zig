@@ -43,6 +43,9 @@ const usage =
 const default_endpoint = "https://huggingface.co";
 /// The largest file outside Git LFS hashed here; the Hub keeps larger files in LFS.
 const max_small_file = 64 << 20;
+/// The most bytes of such files hashed for one repository, as each is
+/// downloaded to be; a model's configs and tokenizer take a few MB.
+const max_small_total = 256 << 20;
 
 /// Options of `candidates` and `benchmarks`, which read models.dev.
 const CatalogOptions = struct {
@@ -575,6 +578,8 @@ const corrections_dir = "corrections";
 
 /// The most model files read from models.dev; it holds about 1,200.
 const max_model_files = 100_000;
+/// The most bytes of model files read in all; models.dev holds about 5 MB.
+const max_models_dev_bytes = 64 << 20;
 
 /// Reads every lab model file under `DIR/models/LAB/MODEL.toml`, returning
 /// the open-weight models released on or after `since`, sorted, and how many
@@ -589,6 +594,11 @@ fn readCatalog(io: Io, arena: std.mem.Allocator, options: CatalogOptions, stderr
     var models: std.ArrayList(catalog.Model) = .empty;
     var failed: usize = 0;
     var files: usize = 0;
+    var bytes: usize = 0;
+    // Each file is parsed here, then its model copied out, so a file costing
+    // far more to parse than to keep costs that only once.
+    var scratch: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+    defer scratch.deinit();
     var labs = models_dir.iterate();
     while (try labs.next(io)) |lab_entry| {
         if (lab_entry.kind != .directory) continue;
@@ -619,15 +629,19 @@ fn readCatalog(io: Io, arena: std.mem.Allocator, options: CatalogOptions, stderr
             }
             files += 1;
             if (files > max_model_files) return error.TooManyModelFiles;
-            const name = try arena.dupe(u8, e.name);
+            _ = scratch.reset(.retain_capacity);
+            const s = scratch.allocator();
+            const name = try s.dupe(u8, e.name);
             const id = name[0 .. name.len - ".toml".len];
-            const text = lab_dir.readFileAlloc(io, name, arena, .limited(toml.max_bytes)) catch |err| {
+            const text = lab_dir.readFileAlloc(io, name, s, .limited(toml.max_bytes)) catch |err| {
                 try stderr.print("model-hoarder: skipped models/{s}/{s}: {s}\n", .{ lab, name, failureMessage(err) });
                 failed += 1;
                 continue;
             };
+            bytes += text.len;
+            if (bytes > max_models_dev_bytes) return error.ModelsDevTooLarge;
             var diag: toml.Diagnostic = .{};
-            var m = catalog.readModel(arena, lab, id, text, &diag) catch |err| {
+            var m = catalog.readModel(s, lab, id, text, &diag) catch |err| {
                 try stderr.print("model-hoarder: skipped models/{s}/{s}", .{ lab, name });
                 if (diag.line > 0) try stderr.print(", line {d}", .{diag.line});
                 try stderr.print(": {s}\n", .{failureMessage(err)});
@@ -635,10 +649,10 @@ fn readCatalog(io: Io, arena: std.mem.Allocator, options: CatalogOptions, stderr
                 continue;
             };
             // A local correction, if any, over models.dev's file.
-            const correction_path = try std.fs.path.join(arena, &.{ corrections_dir, "models", lab, name });
-            if (Io.Dir.cwd().readFileAlloc(io, correction_path, arena, .limited(toml.max_bytes))) |fix| {
+            const correction_path = try std.fs.path.join(s, &.{ corrections_dir, "models", lab, name });
+            if (Io.Dir.cwd().readFileAlloc(io, correction_path, s, .limited(toml.max_bytes))) |fix| {
                 diag = .{};
-                catalog.applyCorrection(arena, &m, fix, &diag) catch |err| {
+                catalog.applyCorrection(s, &m, fix, &diag) catch |err| {
                     try stderr.print("model-hoarder: skipped models/{s}/{s}: its correction", .{ lab, name });
                     if (diag.line > 0) try stderr.print(", line {d},", .{diag.line});
                     try stderr.print(" is {s}\n", .{switch (err) {
@@ -658,7 +672,7 @@ fn readCatalog(io: Io, arena: std.mem.Allocator, options: CatalogOptions, stderr
             }
             if (!m.open_weights) continue;
             if (options.since) |since| if (std.mem.order(u8, m.release_date, since) == .lt) continue;
-            try models.append(arena, m);
+            try models.append(arena, try m.dupe(arena));
         }
     }
     std.mem.sort(catalog.Model, models.items, {}, catalog.lessThan);
@@ -678,12 +692,15 @@ fn failureMessage(err: anyerror) []const u8 {
         error.WriteFailed => "can't write the script to standard output",
         error.ModelsDevNotFound => "no models folder there; run git submodule update --init, or give --models-dev DIR",
         error.TooManyModelFiles => "more than 100,000 model files",
+        error.ArchiveTooLarge => "the archive holds over 100,000 manifests, or over 256 MiB of them",
+        error.ModelsDevTooLarge => "models.dev's files total more than 64 MiB",
         error.StreamTooLong, error.TooLarge => "larger than 64 KiB",
         error.InvalidUtf8 => "not UTF-8",
         error.Unsupported => "TOML this parser doesn't support",
         error.Syntax => "invalid TOML",
         error.DuplicateKey => "a key given twice",
         error.TooDeep => "nested over 32 deep",
+        error.TooManyKeys => std.fmt.comptimePrint("over {d} keys in one table", .{toml.max_keys}),
         error.InvalidModel => "a field missing or of the wrong type",
         error.InvalidWeights => "a [[weights]] URL that isn't a Hugging Face repository",
         error.FileNotFound => "no such file or directory",
@@ -896,7 +913,7 @@ const Hub = struct {
 /// Lists one repository and builds its entries: the files its patterns
 /// select, and every file outside Git LFS, small files like the model card,
 /// license, and config, which this hashes itself.
-fn readRepo(h: Hub, arena: std.mem.Allocator, s: spec.Spec, listing_buf: []u8, status: Status) RepoError!Found {
+fn readRepo(h: Hub, arena: std.mem.Allocator, s: spec.Spec, listing_buf: []u8, small_buf: []u8, status: Status) RepoError!Found {
     const id = try std.fmt.allocPrint(arena, "{s}/{s}", .{ s.owner, s.name });
     status.show("{s}: listing", .{id});
     const body = try h.get(arena, try hub.listingPath(arena, s.owner, s.name, s.revision), listing_buf);
@@ -905,6 +922,7 @@ fn readRepo(h: Hub, arena: std.mem.Allocator, s: spec.Spec, listing_buf: []u8, s
     if (gated and h.authorization == null) return error.Gated;
     var entries: std.ArrayList(script.Entry) = .empty;
     var found: Found = .{ .repo = .{ .id = id, .sha = rev.sha, .files = 0, .bytes = 0, .gated = gated }, .entries = &.{}, .skipped = 0 };
+    var small: u64 = 0;
     for (rev.files) |f| {
         if (f.sha256 != null and !spec.selects(s.patterns, f.path)) continue;
         if (!script.isSafePath(f.path)) {
@@ -914,8 +932,11 @@ fn readRepo(h: Hub, arena: std.mem.Allocator, s: spec.Spec, listing_buf: []u8, s
         const remote = try hub.resolvePath(arena, s.owner, s.name, &rev.sha, f.path);
         const sha256 = f.sha256 orelse sha: {
             if (f.size > max_small_file) return error.TooLarge;
+            small += f.size;
+            if (small > max_small_total) return error.TooLarge;
             status.show("{s}: hashing {s}", .{ id, f.path });
-            const content = try h.get(arena, remote, try arena.alloc(u8, @intCast(f.size)));
+            // One buffer for them all, as each is needed only for its hash.
+            const content = try h.get(arena, remote, small_buf[0..@intCast(f.size)]);
             if (content.len != f.size) return error.SizeMismatch;
             var digest: [32]u8 = undefined;
             std.crypto.hash.sha2.Sha256.hash(content, &digest, .{});
@@ -1099,7 +1120,7 @@ const Evaluator = struct {
         // The most downloaded whole MLX 4-bit variant; every whole one holds it.
         var mlx_repos: std.ArrayList([]const u8) = .empty;
         var best: ?variants.Variant = null;
-        for (vs) |v| if (v.isMlx4() and v.size.? >= least) {
+        for (vs) |v| if (v.isMlx4() and (v.size orelse 0) >= least) {
             try mlx_repos.append(e.arena, v.repo);
             if (best == null or v.downloads > best.?.downloads) best = v;
         };
@@ -1120,18 +1141,21 @@ const Evaluator = struct {
             try gguf_repos.append(e.arena, v.repo);
         };
         std.mem.sort(variants.Variant, ggufs.items, {}, moreDownloaded);
+        var scratch: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+        defer scratch.deinit();
         for (ggufs.items[0..@min(max_gguf_tries, ggufs.items.len)]) |g| {
+            _ = scratch.reset(.retain_capacity);
             const gs = std.mem.indexOfScalar(u8, g.repo, '/').?;
             e.status.show("[{d}] {s}/{s}: sizing {s}", .{ e.evaluated, m.lab, m.id, g.repo });
             const body = e.h.get(e.arena, try hub.listingPath(e.arena, g.repo[0..gs], g.repo[gs + 1 ..], "main"), e.listing_buf) catch |err| switch (err) {
                 error.NotFound, error.Forbidden => continue,
                 else => return err,
             };
-            const rev = try hub.parseRevision(e.arena, body);
-            const q = try quantFiles(e.arena, rev.files) orelse continue;
+            const rev = try hub.parseRevision(scratch.allocator(), body);
+            const q = try quantFiles(scratch.allocator(), rev.files) orelse continue;
             if (q.size < least) continue;
             const patterns = try e.arena.alloc([]const u8, 1);
-            patterns[0] = q.pattern;
+            patterns[0] = try e.arena.dupe(u8, q.pattern);
             out.gguf = .{
                 .choice = .{ .spec = .{ .owner = g.repo[0..gs], .name = g.repo[gs + 1 ..], .patterns = patterns }, .kind = .gguf_q4_k_m, .size = q.size, .memory = q.size, .active = sizing.active(q.size), .equivalents = gguf_repos.items },
                 .est = variants.shape.estimate(sh, q.size, q.size),
@@ -1299,6 +1323,8 @@ const Run = struct {
     status: Status,
     list_buf: []u8,
     listing_buf: []u8,
+    /// Where small files are hashed, `max_small_file` bytes.
+    small_buf: []u8,
     /// Models picked by an earlier job, as `LAB/MODEL`.
     picked: std.ArrayList([]const u8) = .empty,
     /// The candidates `pick` lines share.
@@ -1334,10 +1360,12 @@ fn runJobs(io: Io, gpa: std.mem.Allocator, arena: std.mem.Allocator, environ: *c
         .status = status,
         .list_buf = try gpa.alloc(u8, variants.max_list_bytes),
         .listing_buf = try gpa.alloc(u8, hub.max_listing_bytes),
+        .small_buf = try gpa.alloc(u8, max_small_file),
     };
     defer if (r.h.cache) |*c| c.close(io);
     defer gpa.free(r.list_buf);
     defer gpa.free(r.listing_buf);
+    defer gpa.free(r.small_buf);
     if (shared.archive) |dir| try readArchive(&r, dir);
 
     var wanted: std.ArrayList(Wanted) = .empty;
@@ -1370,6 +1398,10 @@ fn readArchive(r: *Run, path: []const u8) !void {
         return err;
     };
     defer root.close(r.io);
+    // Each manifest is read here; only what `isHeld` needs is kept.
+    var scratch: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+    defer scratch.deinit();
+    var bytes: usize = 0;
     var owners = root.iterate();
     while (try owners.next(r.io)) |owner| {
         if (owner.kind != .directory or !spec.isName(owner.name)) continue;
@@ -1382,11 +1414,16 @@ fn readArchive(r: *Run, path: []const u8) !void {
             if (!spec.isName(name)) continue;
             if (r.archived.items.len == max_archived) return error.ArchiveTooLarge;
             const repo = try std.fmt.allocPrint(r.arena, "{s}/{s}", .{ owner.name, name });
-            const text = dir.readFileAlloc(r.io, e.name, r.arena, .limited(max_manifest_bytes)) catch |err| {
+            _ = scratch.reset(.retain_capacity);
+            const text = dir.readFileAlloc(r.io, e.name, scratch.allocator(), .limited(max_manifest_bytes)) catch |err| {
                 try r.stderr.print("model-hoarder: can't read the manifest {s}{s}: {s}\n", .{ repo, manifest_suffix, failureMessage(err) });
                 return err;
             };
-            try r.archived.append(r.arena, .{ .repo = repo, .files = try manifestFiles(r.arena, text, repo) });
+            bytes += text.len;
+            if (bytes > max_manifests_bytes) return error.ArchiveTooLarge;
+            var quant: std.ArrayList([]const u8) = .empty;
+            for (try manifestFiles(scratch.allocator(), text, repo)) |f| if (isQuantFile(f)) try quant.append(r.arena, try r.arena.dupe(u8, f));
+            try r.archived.append(r.arena, .{ .repo = repo, .files = quant.items });
         }
     }
 }
@@ -1397,13 +1434,15 @@ const manifest_suffix = ".sha256";
 const max_archived = 100_000;
 /// The longest manifest read.
 const max_manifest_bytes = 64 << 20;
+/// The most bytes of manifests read in all.
+const max_manifests_bytes = 256 << 20;
 
 /// A repository archived, or wanted by an earlier job.
 const Held = struct {
     /// `OWNER/NAME`.
     repo: []const u8,
-    /// Its files, as its manifest lists them, or the patterns an earlier
-    /// job wanted; null for all of it.
+    /// Its files of the GGUF quantization taken, as its manifest lists them,
+    /// or the patterns an earlier job wanted; null for all of it.
     files: ?[]const []const u8,
 };
 
@@ -1664,7 +1703,7 @@ fn writeScriptOf(r: *Run, shared: Shared, wanted: []const Wanted, commands: []co
     for (wanted, 1..) |w, i| {
         const s = w.spec;
         r.status.show("[{d}/{d}] {s}/{s}", .{ i, wanted.len, s.owner, s.name });
-        const found = readRepo(r.h, r.arena, s, r.listing_buf, r.status) catch |err| {
+        const found = readRepo(r.h, r.arena, s, r.listing_buf, r.small_buf, r.status) catch |err| {
             r.status.clear();
             const message = try std.fmt.allocPrint(r.arena, "{s}/{s}: {s}", .{ s.owner, s.name, repoMessage(err) });
             try r.stderr.print("model-hoarder: {s}\n", .{message});
@@ -1714,6 +1753,10 @@ fn baseShapeAndTotal(h: Hub, arena: std.mem.Allocator, s: spec.Spec, buf: []u8) 
     return .{ .shape = variants.shape.parse(arena, config, total), .total = total };
 }
 
+/// The most MLX 4-bit variants of one base sized, most downloaded first, so
+/// a base with many costs a bounded number of listings; a few are usual.
+const max_sized = 10;
+
 /// One base's variants: asks its owner, then each uploader not yet asked.
 fn baseVariants(h: Hub, arena: std.mem.Allocator, s: spec.Spec, uploaders: []const []const u8, list_buf: []u8, listing_buf: []u8, status: Status) RepoError![]variants.Variant {
     var asked: std.ArrayList([]const u8) = .empty;
@@ -1734,14 +1777,26 @@ fn baseVariants(h: Hub, arena: std.mem.Allocator, s: spec.Spec, uploaders: []con
             error.TooMany => error.TooManyFiles,
         });
     }
-    for (all.items) |*v| if (v.isMlx4()) {
+    // The most downloaded MLX 4-bit variants are sized; each listing is
+    // parsed apart, as only its total is kept.
+    var mlx: std.ArrayList(*variants.Variant) = .empty;
+    for (all.items) |*v| if (v.isMlx4()) try mlx.append(arena, v);
+    std.mem.sort(*variants.Variant, mlx.items, {}, struct {
+        fn f(_: void, a: *variants.Variant, b: *variants.Variant) bool {
+            return moreDownloaded({}, a.*, b.*);
+        }
+    }.f);
+    var scratch: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+    defer scratch.deinit();
+    for (mlx.items[0..@min(max_sized, mlx.items.len)]) |v| {
+        _ = scratch.reset(.retain_capacity);
         status.show("{s}/{s}: sizing {s}", .{ s.owner, s.name, v.repo });
         const slash = std.mem.indexOfScalar(u8, v.repo, '/').?;
         const body = try h.get(arena, try hub.listingPath(arena, v.repo[0..slash], v.repo[slash + 1 ..], "main"), listing_buf);
         var total: u64 = 0;
-        for ((try hub.parseRevision(arena, body)).files) |f| total += f.size;
+        for ((try hub.parseRevision(scratch.allocator(), body)).files) |f| total +|= f.size;
         v.size = total;
-    };
+    }
     return all.items;
 }
 

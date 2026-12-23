@@ -34,7 +34,7 @@ usage: model-hoarder add [--progress meter|quiet] [--parallel N]
 * **REPO:** `OWNER/NAME[@REVISION][:PATTERN,...]`, as `unsloth/Qwen3.8-27B-GGUF:*Q4_K_M*`; at least one.
 * **OWNER, NAME, REVISION:** letters, digits, `.`, `_`, and `-`, not starting with `.` or `-`, without `..`, up to 96 each. REVISION is a branch, tag, or commit, `main` by default; branch names with `/` aren't accepted.
 * **PATTERN:** a glob over a file's path in the repository, up to 32 of them, comma-separated; `*` matches any run of characters, `/` included, and `?` any one. Without patterns, every file is selected. Files outside Git LFS (model card, license, config, tokenizer) are always included.
-* **Limits:** a REPO up to 512 characters; a repository up to 100,000 files; the Hub's listing up to 16 MiB, its files up to 2^50 bytes (about 1.1 PB) in all; a file outside LFS up to 64 MiB.
+* **Limits:** a REPO up to 512 characters; a repository up to 100,000 files; the Hub's listing up to 16 MiB, its files up to 2^50 bytes (about 1.1 PB) in all; a file outside LFS up to 64 MiB, and such files up to 256 MiB in all per repository, each hashed in one reused buffer.[^audit-totals]
 * **`--progress`:** what the script shows while downloading: `meter` (default), curl's meter with speed and time left, one line for a repository's transfers together, below a line naming the repository; `quiet`, curl silent but for errors, and a line per file as it ends, `CODE OWNER/NAME/PATH`, CODE being 200 fetched, 206 resumed, or 416 already complete.[^user-index]
 * **`--parallel N`:** files fetched at once per repository, 1 to 64, 4 by default: each repository's files are one `curl -Z --parallel-max N` line; with 1, each file is its own `curl` line.[^user-parallel]
 * **`--endpoint URL`:** the Hub to ask, `https://HOST[:PORT]` with no path, a host of letters, digits, `.`, and `-`; `http://` only on `127.0.0.1` or `localhost`, as a token sent elsewhere would cross the network in the clear; redirects from https to http are refused;[^audit-endpoint] `https://huggingface.co` by default. A mirror such as `https://hf-mirror.com` works if it serves the same API.
@@ -51,7 +51,7 @@ Both read [models.dev](https://github.com/anomalyco/models.dev)'s lab model file
 * **`--models-dev DIR`:** a models.dev checkout; `vendor/models.dev`, the submodule, by default, relative to the current folder.
 * **`--since DATE`:** `YYYY-MM-DD` or `YYYY-MM`: only models released on or after it, comparing the dates as text, so `--since 2026-07-01` leaves out a model dated just `2026-07`.
 * **Fields:** tabs, newlines, carriage returns, and backslashes in text appear as `\t`, `\n`, `\r`, and `\\`, other control characters as `\xNN`, so every row stays one line.
-* **Limits:** a model file up to 64 KiB, nested at most 32 deep; up to 100,000 model files.
+* **Limits:** a model file up to 64 KiB, nested at most 32 deep, with up to 1,024 keys in a table; up to 100,000 model files, 64 MiB in all; each parsed apart, only its model kept.[^audit-totals]
 * **Exit status:** 1 when a lab or model file can't be read, each named on stderr with why (and its line, for a TOML error), the table written without it; 1, with nothing written, when `DIR/models` doesn't exist.
 * **TOML:** the parser reads the subset models.dev uses: `[table]` and `[[array]]` headers with one-part keys, bare and quoted keys, basic and literal strings, decimal integers and floats, booleans, arrays, and one-line inline tables. Dotted keys, multiline strings, dates, and other number forms are refused as unsupported.[^memory]
 
@@ -74,7 +74,7 @@ Lists each base model's quantized variants on Hugging Face, from its own owner a
 * **`--ram SIZE`:** usable RAM, for `fits`; `12GB` by default, batch 1's machine.[^user-experts]
 * **Limit:** the split is an estimate, taking experts as quantized like the rest. Where the expert formula doesn't match an architecture, the shape is reported unknown rather than guessed, when the experts it computes exceed the total, as for MiniMax-M3.1-Flash, whose `intermediate_size` isn't its expert width. Embedding tables count as resident, though only the rows a token uses are read, which overstates `resident_gb` for models with large ones, as Qwen4-35B-A3B's n-gram tables.[^memory]
 * **Limit:** `ssd` assumes a server that keeps experts on SSD, memory-mapped, as llama.cpp does with GGUF files; mlx-lm loads a whole model into RAM, so for MLX variants only `ram` runs there. See [install.md](install.md).[^memory]
-* **Limits:** one page, 1000 variants, per uploader and base; the list up to 4 MiB.
+* **Limits:** one page, 1000 variants, per uploader and base; the list up to 4 MiB; the 10 most downloaded MLX 4-bit variants of a base sized, others left unsized.[^audit-totals]
 * **Exit status:** 1 when a base can't be read, named on stderr with why, the table written for the rest; 1, with nothing written, for a REPO with `@REVISION` or patterns.
 * **Example:** every candidate released since September, one base a line: `model-hoarder candidates --since 2026-09 | tail -n +2 | cut -f7 | tr , '\n' | grep -v '^-$' | model-hoarder variants --list -`.
 
@@ -88,7 +88,7 @@ Applies one rule, so many models whose variant needs a band of memory, by popula
 * **`--since DATE`, `--before DATE`:** `YYYY-MM-DD` or `YYYY-MM`: only models released on or after `--since` and before `--before`, compared as text, so `--before 2026-07` ends with June.
 * **`--exclude LAB/MODEL`:** a model never picked, as models.dev names it, repeatable up to 256 times.[^user-lists]
 * **`--models-dev DIR`:** as for `candidates`.
-* **`--archive DIR`:** an archive's root, whose manifests, `OWNER/NAME.sha256`, say what's archived, up to 100,000 of up to 64 MiB each; an archived model fills its place but isn't written again; see [selection.md](selection.md#archived-and-taken).[^user-lists]
+* **`--archive DIR`:** an archive's root, whose manifests, `OWNER/NAME.sha256`, say what's archived, up to 100,000 of up to 64 MiB each and 256 MiB in all, of which only the GGUF quantization's paths are kept; an archived model fills its place but isn't written again; see [selection.md](selection.md#archived-and-taken).[^user-lists]
 * **`--budget SIZE`:** the most the new picks may total, as `5TB`; over it, nothing is written, the total on stderr, and the exit status is 1. None by default.
 * **Exit status:** 1, with nothing written, if a lookup fails, a models.dev file can't be read, or the picks go over `--budget`.
 
@@ -111,7 +111,7 @@ Runs a batch file, the record of one batch of the archive, and writes one downlo
 * **About a commit:** a listing at `/revision/COMMIT` or a file at `/resolve/COMMIT/` never changes, so it's kept until deleted.
 * **Everything else:** downloads, variant lists, model info, configs, and listings at a branch expire after `--max-age HOURS`, 24 by default; `--max-age 0` asks afresh, refreshing the cache.
 * **Kept:** only successful answers (HTTP 200), never errors, 429s, or 404s; a damaged or truncated entry is ignored and asked for again.
-* **Limit:** entries are never pruned; an expired one is replaced when next asked for, and they total a few MB for a batch. Delete the folder to start over.[^memory]
+* **Limit:** entries are never pruned; an expired one is replaced when next asked for, and they total a few MB for a batch. Entries don't record their URL, so expiry can't be judged by file; a hostile endpoint could leave up to 256 MiB of small files per repository it lists. Delete the folder to start over.[^memory]
 
 ## Gated repositories
 
@@ -132,4 +132,5 @@ Runs a batch file, the record of one batch of the archive, and writes one downlo
 [^user-units]: The user's choice, December 22, 2026, of units written in values, as `12.5GB` and `5TB`.
 [^audit-timeouts]: The security audit of December 22, 2026, which found a stalled peer could hang a run, as std.http.Client has no timeout; 300 seconds, an agent's choice, room for a 64 MiB small file at about 1.7 Mbit/s.
 [^audit-endpoint]: The security audit of December 22, 2026, which found tokens could go to `http://` endpoints, and a script's endpoint could hide another host after an `@`; one check for both, an agent's fix.
+[^audit-totals]: The security audit of December 22, 2026, which found what a hostile Hub, models.dev change, or archive could make a run hold had no total; the caps, an agent's, each many times what's seen.
 [^memory]: Suggested by an agent, with no source.

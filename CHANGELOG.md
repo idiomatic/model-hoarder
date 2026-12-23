@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Totals are capped, so a hostile Hub, models.dev change, or archive can't exhaust memory: models.dev's files at 64 MiB and 1,024 keys a table, small files at 256 MiB a repository, 10 MLX variants sized a base, and manifests at 256 MiB.
 * A value the index can't hold, as an absurd score, is left blank with a warning, rather than stopping the script.
 * A run waits out the Hub's 429s for at most an hour in all.
 * A cache entry cut short is ignored rather than crashing the run.

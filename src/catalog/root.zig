@@ -46,7 +46,45 @@ pub const Model = struct {
     /// Hugging Face repositories from `[[weights]]`, as `OWNER/NAME`.
     repos: []const []const u8,
     benchmarks: []const Benchmark,
+
+    /// A copy of `m` in `arena`, sharing nothing with the arena its file was
+    /// parsed in, so that one can be freed: what's kept of a file is no
+    /// larger than its fields, whatever its parse cost.
+    pub fn dupe(m: Model, arena: std.mem.Allocator) error{OutOfMemory}!Model {
+        return dupeFields(Model, m, arena);
+    }
 };
+
+/// A copy of `value`'s every field in `arena`; a field of a type it doesn't
+/// know fails the build, so none is left pointing into the old arena.
+fn dupeFields(comptime T: type, value: T, arena: std.mem.Allocator) error{OutOfMemory}!T {
+    var out = value;
+    const info = @typeInfo(T).@"struct";
+    inline for (info.field_names, info.field_types) |name, ft| {
+        const v = @field(value, name);
+        @field(out, name) = switch (ft) {
+            bool, f64 => v,
+            []const u8 => try arena.dupe(u8, v),
+            ?[]const u8 => if (v) |s| try arena.dupe(u8, s) else null,
+            []const []const u8 => blk: {
+                const d = try arena.alloc([]const u8, v.len);
+                for (d, v) |*x, s| x.* = try arena.dupe(u8, s);
+                break :blk d;
+            },
+            []const Benchmark => blk: {
+                const d = try arena.alloc(Benchmark, v.len);
+                for (d, v) |*x, b| x.* = try dupeFields(Benchmark, b, arena);
+                break :blk d;
+            },
+            Score => switch (v) {
+                .number => v,
+                .text => |s| .{ .text = try arena.dupe(u8, s) },
+            },
+            else => @compileError("dupeFields doesn't know " ++ @typeName(ft)),
+        };
+    }
+    return out;
+}
 
 pub const Error = error{ InvalidModel, InvalidWeights } || toml.Error;
 
@@ -388,4 +426,20 @@ test "reads type and outputs, telling general models from specialties" {
     try testing.expectError(error.InvalidModel, readModel(arena, "l", "m", base ++ "[modalities]\noutput = [1]\n", &diag));
     try testing.expectError(error.InvalidModel, readModel(arena, "l", "m", base ++ "modalities = true\n", &diag));
     try testing.expectError(error.InvalidModel, readModel(arena, "l", "m", "type = 1\n" ++ base, &diag));
+}
+
+test "a model copied out of its file's arena outlives it" {
+    var kept_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer kept_state.deinit();
+    var scratch: std.heap.ArenaAllocator = .init(testing.allocator);
+    var diag: toml.Diagnostic = .{};
+    const parsed = try readModel(scratch.allocator(), "alibaba", "qwen3.8-27b", @embedFile("testdata/qwen3.8-27b.toml"), &diag);
+    const m = try parsed.dupe(kept_state.allocator());
+    const benchmarks = parsed.benchmarks.len;
+    scratch.deinit();
+    // The testing allocator would catch a use after free here.
+    try testing.expectEqualStrings("qwen3.8-27b", m.id);
+    try testing.expectEqual(benchmarks, m.benchmarks.len);
+    for (m.benchmarks) |b| try testing.expect(b.name.len > 0);
+    try testing.expectEqualStrings("Qwen/Qwen3.8-27B", m.repos[0]);
 }

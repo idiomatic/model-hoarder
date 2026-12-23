@@ -12,6 +12,9 @@ const testing = std.testing;
 pub const max_bytes = 64 << 10;
 /// The deepest nesting of arrays and inline tables.
 pub const max_depth = 32;
+/// The most keys in one table, so finding duplicates, a scan per key, stays
+/// cheap; models.dev's tables have a few dozen.
+pub const max_keys = 1024;
 
 pub const Value = union(enum) {
     string: []const u8,
@@ -45,6 +48,7 @@ pub const Error = error{
     Unsupported,
     Syntax,
     DuplicateKey,
+    TooManyKeys,
     TooDeep,
     OutOfMemory,
 };
@@ -141,6 +145,7 @@ const Parser = struct {
                 .array => |a| if (a.of_tables) a else return error.DuplicateKey,
                 else => return error.DuplicateKey,
             } else new: {
+                if (root.entries.items.len == max_keys) return error.TooManyKeys;
                 const a = try p.arena.create(Array);
                 a.* = .{ .of_tables = true };
                 try root.entries.append(p.arena, .{ .key = name, .value = .{ .array = a } });
@@ -149,6 +154,7 @@ const Parser = struct {
             try list.items.append(p.arena, .{ .table = table });
         } else {
             if (root.get(name) != null) return error.DuplicateKey;
+            if (root.entries.items.len == max_keys) return error.TooManyKeys;
             try root.entries.append(p.arena, .{ .key = name, .value = .{ .table = table } });
         }
         return table;
@@ -163,6 +169,7 @@ const Parser = struct {
         p.skipSpace();
         const v = try p.value();
         if (table.get(k) != null) return error.DuplicateKey;
+        if (table.entries.items.len == max_keys) return error.TooManyKeys;
         try table.entries.append(p.arena, .{ .key = k, .value = v });
     }
 
@@ -447,6 +454,9 @@ test "refuses what it doesn't parse" {
     try testing.expectError(error.DuplicateKey, parseTest(arena, "[a]\n[a]\n"));
     try testing.expectError(error.DuplicateKey, parseTest(arena, "a = []\n[[a]]\n"));
     try testing.expectError(error.InvalidUtf8, parseTest(arena, "a = \"\xff\"\n"));
+    var many: std.ArrayList(u8) = .empty;
+    for (0..max_keys + 1) |i| try many.print(arena, "k{d} = 1\n", .{i});
+    try testing.expectError(error.TooManyKeys, parseTest(arena, many.items));
     try testing.expectError(error.TooDeep, parseTest(arena, "a = " ++ @as([max_depth + 1]u8, @splat('[')) ++ "\n"));
     try testing.expectError(error.TooLarge, parseTest(arena, &@as([max_bytes + 1]u8, @splat(' '))));
     var diag: Diagnostic = .{};
