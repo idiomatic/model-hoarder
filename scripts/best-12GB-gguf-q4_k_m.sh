@@ -6,18 +6,18 @@
 #   pick --since 2026-01 --before 2026-07 --memory 12GB --best 5
 #   pick --since 2026-01 --before 2026-07 --resident 12GB --best 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
-hub=https://huggingface.co rdme=README.md
+hub=https://huggingface.co rdme=README.md h=.hoard
 want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-mkdir -p .hoard
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # resident up to 12.0 GB, best #1: poolside/laguna-xs-2.1, needs 1.2 GB
-want 'poolside/Laguna-XS-2.1-GGUF' '1a37c0a5fb8c7a18e6106decb6be6327d1b63fa6' 'GGUF Q4_K_M | 20.3 (1.8) | 11745 | 12GB #61 |  | 70.9 |  | '
+want 'poolside/Laguna-XS-2.1-GGUF' '1a37c0a5fb8c7a18e6106decb6be6327d1b63fa6' 'GGUF Q4_K_M | 20.3 (1.8) | 11496 | 12GB #61 |  | 70.9 |  | '
 # resident up to 12.0 GB, best #1: alibaba/qwen3.6-35b-a3b, needs 2.4 GB
-want 'unsloth/Qwen3.6-35B-A3B-MTP-GGUF' '5bc3e238d916f48a861bac2f8a1990a0e9b7e98d' 'GGUF Q4_K_M | 22.7 (1.9) | 3217147 | 12GB #42 | 83.8 | 73.4 |  | '
+want 'unsloth/Qwen3.6-35B-A3B-MTP-GGUF' '5bc3e238d916f48a861bac2f8a1990a0e9b7e98d' 'GGUF Q4_K_M | 22.7 (1.9) | 3190030 | 12GB #42 | 83.8 | 73.4 |  | '
 
 hoard 'poolside/Laguna-XS-2.1-GGUF' '1a37c0a5fb8c7a18e6106decb6be6327d1b63fa6' <<'EOF'
 12c41dfb6d188168d54121b0900c7747f8065385bb007060622ce2b024e5af70  poolside/Laguna-XS-2.1-GGUF/.gitattributes
@@ -32,4 +32,4 @@ hoard 'unsloth/Qwen3.6-35B-A3B-MTP-GGUF' '5bc3e238d916f48a861bac2f8a1990a0e9b7e9
 03b88d9a26d2c06644e8620f0ee0a3fbb98749321344a4e7e40805ffdaf49e6e  unsloth/Qwen3.6-35B-A3B-MTP-GGUF/README.md
 EOF
 
-rm -f .m;exit ${failed-0}
+exit ${failed-0}

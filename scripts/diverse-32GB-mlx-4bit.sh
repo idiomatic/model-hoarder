@@ -6,30 +6,30 @@
 #   pick --since 2026-01 --before 2026-07 --memory 12GB..32GB --popular 3 --one-per-lab
 #   pick --since 2026-01 --before 2026-07 --memory 12GB..32GB --best 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
-hub=https://huggingface.co rdme=README.md
+hub=https://huggingface.co rdme=README.md h=.hoard
 want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-mkdir -p .hoard
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # 12.0 to 32.0 GB, popular #1: alibaba/qwen3.8-27b, needs 16.1 GB
-want 'mlx-community/Qwen3.8-27B-4bit' 'b935172e4bb5dcd0543774a34748fb92422e3027' 'MLX 4-bit | 16.1 | 3292008 |  | 89.2 |  | 73.0 | 30.8'
+want 'mlx-community/Qwen3.8-27B-4bit' 'b935172e4bb5dcd0543774a34748fb92422e3027' 'MLX 4-bit | 16.1 | 3282644 |  | 89.2 |  | 73.0 | 30.8'
 # 12.0 to 32.0 GB, popular #2: meta/muse-glimmer-1.5, needs 19.5 GB
-want 'mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit' '1ede117ae1ba2dc0b9fa8bc840bf5bd809d6b607' 'MLX 4-bit | 19.5 | 1359753 |  |  |  |  | '
+want 'mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit' '1ede117ae1ba2dc0b9fa8bc840bf5bd809d6b607' 'MLX 4-bit | 19.5 | 1575723 |  |  |  |  | '
 # 12.0 to 32.0 GB, popular #3: openbmb/minicpm-v-4.7-35b-a3b, needs 23.5 GB
-want 'mlx-community/MiniCPM-V-4.7-35B-A3B-4bit' '0e3b706c1599ad95294122c67c77ce662de18794' 'MLX 4-bit | 23.5 (2.0) | 680429 |  |  |  |  | '
+want 'mlx-community/MiniCPM-V-4.7-35B-A3B-4bit' '0e3b706c1599ad95294122c67c77ce662de18794' 'MLX 4-bit | 23.5 (2.0) | 693151 |  |  |  |  | '
 # 12.0 to 32.0 GB, best #1: meta/muse-glimmer-30b, needs 19.4 GB
-want 'mlx-community/Muse-Glimmer-30B-4bit' '3e7677d7a40d348a3daba263a2b1c0aa41910710' 'MLX 4-bit | 19.4 | 155849 | 32GB #2 | 83.5 | 76.0 | 51.7 | '
+want 'mlx-community/Muse-Glimmer-30B-4bit' '3e7677d7a40d348a3daba263a2b1c0aa41910710' 'MLX 4-bit | 19.4 | 154940 | 32GB #2 | 83.5 | 76.0 | 51.7 | '
 # 12.0 to 32.0 GB, popular #1: google/gemma-4-31b-it, needs 18.4 GB
-want 'lmstudio-community/gemma-4-31B-it-MLX-4bit' '6dafa401f876e1a1cfe3b846c9d26312c560d282' 'MLX 4-bit | 18.4 | 4747475 |  | 86.6 |  |  | '
+want 'lmstudio-community/gemma-4-31B-it-MLX-4bit' '6dafa401f876e1a1cfe3b846c9d26312c560d282' 'MLX 4-bit | 18.4 | 4666919 |  | 86.6 |  |  | '
 # 12.0 to 32.0 GB, popular #2: alibaba/qwen3.6-35b-a3b, needs 20.4 GB
-want 'lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit' '0c4a20a6437ae5985ddc9eb1a3f122ee6c151c3b' 'MLX 4-bit | 20.4 (1.7) | 3217147 | 32GB #3 | 83.8 | 73.4 |  | '
+want 'lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit' '0c4a20a6437ae5985ddc9eb1a3f122ee6c151c3b' 'MLX 4-bit | 20.4 (1.7) | 3190030 | 32GB #3 | 83.8 | 73.4 |  | '
 # 12.0 to 32.0 GB, popular #7: zhipuai/glm-4.7-flash, needs 16.9 GB
-want 'mlx-community/GLM-4.7-Flash-4bit' '1454cffb1a21737e162f508e5bc70be9def89276' 'MLX 4-bit | 16.9 (2.8) | 602723 | 32GB #5 | 60.5 | 59.2 |  | '
+want 'mlx-community/GLM-4.7-Flash-4bit' '1454cffb1a21737e162f508e5bc70be9def89276' 'MLX 4-bit | 16.9 (2.8) | 588537 | 32GB #5 | 60.5 | 59.2 |  | '
 # 12.0 to 32.0 GB, best #1: alibaba/qwen3.6-27b, needs 16.1 GB
-want 'lmstudio-community/Qwen3.6-27B-MLX-4bit' 'bd83f6fe15b171f1549475db2348389c0f541c21' 'MLX 4-bit | 16.1 | 1221253 | 32GB #1 | 85.9 | 77.2 | 63.4 | '
+want 'lmstudio-community/Qwen3.6-27B-MLX-4bit' 'bd83f6fe15b171f1549475db2348389c0f541c21' 'MLX 4-bit | 16.1 | 1178396 | 32GB #1 | 85.9 | 77.2 | 63.4 | '
 
 hoard 'mlx-community/Qwen3.8-27B-4bit' 'b935172e4bb5dcd0543774a34748fb92422e3027' <<'EOF'
 34448b82c17d60fec9b65b1f093c115ddbaadc04beb1b0140b6bfed2e012a930  mlx-community/Qwen3.8-27B-4bit/.gitattributes
@@ -174,4 +174,4 @@ d89ef49ce9cd37fbf510158e13c1ef063d9286411c1ec9049932dbe0487143b1  lmstudio-commu
 ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003  lmstudio-community/Qwen3.6-27B-MLX-4bit/vocab.json
 EOF
 
-rm -f .m;exit ${failed-0}
+exit ${failed-0}

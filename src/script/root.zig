@@ -258,7 +258,7 @@ pub fn write(w: *Io.Writer, header: Header, entries: []const Entry, progress: Pr
         for (group) |e| try w.print("{s}  {s}/{s}\n", .{ &e.sha256, e.repo, e.file });
         try w.writeAll("EOF\n");
     }
-    try w.writeAll("\nrm -f .m;exit ${failed-0}\n");
+    try w.writeAll("\nexit ${failed-0}\n");
 }
 
 /// The entries of `r`, from `start.*` on, moving `start.*` past them.
@@ -283,22 +283,24 @@ fn writeRow(w: *Io.Writer, r: Repo) Io.Writer.Error!void {
     try w.writeAll("'\n");
 }
 
-/// The prelude, four lines. `hub` is the endpoint. `want OWNER/NAME COMMIT CELLS`
+/// The prelude, four lines. `hub` is the endpoint; `rdme`, the index's
+/// file; `h`, where downloads are staged. `want OWNER/NAME COMMIT CELLS`
 /// appends the repository's row, linked at COMMIT, `wanted`, to `README.md`
-/// unless a line holds COMMIT. `h OWNER/NAME COMMIT`, its manifest on stdin, saved as
-/// `.m`: skips a repository whose manifest in place is the same; else
-/// fetches the files `.m` lists into `.hoard/`, with one `curl -Z` (the
-/// repository and files URL globs, which `-o '#1/#2'` joins into the output
-/// path, its paths `.m`'s after `OWNER/NAME/`), checks them against `.m`,
-/// printing only what isn't OK, and on success replaces the folder and its
-/// manifest, marking its row `verified` once its check passes; a repository that doesn't get
-/// there sets `failed`, the exit status, to 1. With a gated repository in the script, curl reads the downloader's
-/// token for every request.
+/// unless a line holds COMMIT. `hoard OWNER/NAME COMMIT`, its manifest on
+/// stdin, kept in `n`: skips a repository whose manifest in place is the
+/// same; else removes a staged copy whose manifest differs, stages `n` as
+/// `$h/OWNER/NAME.sha256`, fetches the files it lists into `$h/`, with one
+/// `curl -Z` (the repository and files URL globs, which `-o '#1/#2'` joins
+/// into the output path), checks them against it, printing only what isn't
+/// OK, and on success marks the row `verified` and replaces the folder and
+/// its manifest in place; a repository that doesn't get there sets
+/// `failed`, the exit status, to 1. With a gated repository in the script,
+/// curl reads the downloader's token for every request.
 fn writePrelude(w: *Io.Writer, endpoint: []const u8, progress: Progress, parallel: u16, gated: bool) Io.Writer.Error!void {
     try w.print(
-        \\hub={s} rdme=README.md
+        \\hub={s} rdme=README.md h=.hoard
         \\want(){{ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}}
-        \\hoard(){{ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max {d} -C - --create-dirs
+        \\hoard(){{ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${{1%/*}} $h/${{1%/*}};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max {d} -C - --create-dirs
     , .{ endpoint, @max(parallel, 1) });
     switch (progress) {
         .meter => {},
@@ -306,8 +308,8 @@ fn writePrelude(w: *Io.Writer, endpoint: []const u8, progress: Progress, paralle
     }
     if (gated) try w.writeAll(" --variable \"tok@" ++ token_file ++ "\" --expand-header 'Authorization: Bearer {{tok:trim}}'");
     try w.print(
-        \\ -o'#1/#2' "$hub/{{$1}}/resolve/$2/{{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${{1%/*}}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}}
-        \\mkdir -p .hoard
+        \\ -o'#1/#2' "$hub/{{$1}}/resolve/$2/{{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}}
+        \\mkdir -p $h
         \\
     , .{});
 }
@@ -336,10 +338,10 @@ test "writes the script" {
         \\# Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
         \\# failed: x/y: not found
         \\# Gated repositories need curl 8.3 or later, your Hugging Face token in $HOME/.cache/huggingface/token, and their terms accepted on huggingface.co.
-        \\hub=https://huggingface.co rdme=README.md
+        \\hub=https://huggingface.co rdme=README.md h=.hoard
         \\want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-        \\hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs --variable "tok@$HOME/.cache/huggingface/token" --expand-header 'Authorization: Bearer {{tok:trim}}' -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-        \\mkdir -p .hoard
+        \\hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs --variable "tok@$HOME/.cache/huggingface/token" --expand-header 'Authorization: Bearer {{tok:trim}}' -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+        \\mkdir -p $h
         \\
         \\grep -sqF '| Model |' $rdme||echo '
         \\| Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
@@ -352,22 +354,22 @@ test "writes the script" {
         \\8111d5afb0715dbf5a31396d31432cb56370ba23f6650a035ea0fc8a20b4e500  o/n/d/b.gguf
         \\EOF
         \\
-        \\rm -f .m;exit ${failed-0}
+        \\exit ${failed-0}
         \\
     , out.written());
 }
 
-test "the preamble fits 530 characters; quiet prints a line per file; public scripts read no token" {
+test "the preamble fits 625 characters; quiet prints a line per file; public scripts read no token" {
     var out: Io.Writer.Allocating = .init(testing.allocator);
     defer out.deinit();
     try writePrelude(&out.writer, "https://huggingface.co", .meter, 4, false);
-    try testing.expect(out.written().len <= 530);
+    try testing.expect(out.written().len <= 625);
     out.clearRetainingCapacity();
     const repos = [_]Repo{.{ .id = "o/n", .sha = sample_commit, .files = 1, .bytes = 1, .gated = false }};
     const entries = [_]Entry{.{ .repo = "o/n", .commit = sample_commit, .file = "a", .size = 1, .sha256 = sample_sha }};
     try write(&out.writer, .{ .endpoint = "https://h", .version = "0", .date = "d", .repos = &repos }, &entries, .quiet, 1);
     const s = out.written();
-    try testing.expect(std.mem.indexOf(u8, s, "\nhub=https://h rdme=README.md\n") != null);
+    try testing.expect(std.mem.indexOf(u8, s, "\nhub=https://h rdme=README.md h=.hoard\n") != null);
     try testing.expect(std.mem.indexOf(u8, s, "curl -fLZ --parallel-max 1 -C - --create-dirs -sS -w '%{response_code} %{filename_effective}\\n' -o'#1/#2' \"$hub/{$1}") != null);
     try testing.expect(std.mem.indexOf(u8, s, "tok@") == null);
 }

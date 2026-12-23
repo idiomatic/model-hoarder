@@ -637,12 +637,27 @@ test "script: stages, checks, and moves into place, run with the system's sh and
     try testing.expectEqual(@as(usize, 10419), (try tmp.dir.readFileAlloc(io, "archive/" ++ repo ++ "/vocab.json", arena, .limited(1 << 20))).len);
     try testing.expectEqualStrings(script_manifest, try tmp.dir.readFileAlloc(io, manifest, arena, .limited(1 << 20)));
 
-    // An interrupted download resumes (206); a file staged whole but wrong
-    // fails its check, and the run exits 1 with the repository left staged;
-    // deleted by hand, it's fetched by the next run.
+    // A staged copy whose manifest differs, as from another script, is
+    // removed and fetched afresh.
     try tmp.dir.deleteTree(io, "archive/" ++ repo);
     try tmp.dir.deleteFile(io, manifest);
     try tmp.dir.createDirPath(io, "archive/.hoard/" ++ repo);
+    try tmp.dir.writeFile(io, .{ .sub_path = "archive/.hoard/" ++ repo ++ ".sha256", .data = "other\n" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "archive/.hoard/" ++ repo ++ "/stray", .data = "x" });
+    const restaged = try runScript(arena, archive, script);
+    try expectScript(restaged, 0);
+    try testing.expectEqual(@as(usize, 7), std.mem.count(u8, restaged.stdout, "200 " ++ repo ++ "/"));
+    try testing.expect(!exists(tmp.dir, "archive/" ++ repo ++ "/stray"));
+    try testing.expect(!exists(tmp.dir, "archive/.hoard/" ++ repo ++ ".sha256"));
+
+    // An interrupted download, its staged manifest the script's, resumes
+    // (206); a file staged whole but wrong fails its check, and the run
+    // exits 1 with the repository left staged; deleted by hand, it's fetched
+    // by the next run.
+    try tmp.dir.deleteTree(io, "archive/" ++ repo);
+    try tmp.dir.deleteFile(io, manifest);
+    try tmp.dir.createDirPath(io, "archive/.hoard/" ++ repo);
+    try tmp.dir.writeFile(io, .{ .sub_path = "archive/.hoard/" ++ repo ++ ".sha256", .data = script_manifest });
     try tmp.dir.writeFile(io, .{ .sub_path = "archive/.hoard/" ++ repo ++ "/tokenizer.json", .data = "aaaa" });
     var wrong: [807]u8 = @splat('b');
     try tmp.dir.writeFile(io, .{ .sub_path = "archive/.hoard/" ++ repo ++ "/config.json", .data = &wrong });

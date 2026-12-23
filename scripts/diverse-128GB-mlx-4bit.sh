@@ -6,26 +6,26 @@
 #   pick --since 2026-01 --before 2026-07 --memory 32GB..128GB --popular 3 --one-per-lab
 #   pick --since 2026-01 --before 2026-07 --memory 32GB..128GB --best 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
-hub=https://huggingface.co rdme=README.md
+hub=https://huggingface.co rdme=README.md h=.hoard
 want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-mkdir -p .hoard
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # 32.0 to 128.0 GB, popular #1: alibaba/qwen4-35b-a3b, needs 32.2 GB
-want 'lmstudio-community/Qwen4-35B-A3B-MLX-4bit' '6a3a6ed7b4200b658fb10b690d869272e93cb598' 'MLX 4-bit | 32.2 (1.7) | 475674 |  | 88.0 |  |  | '
+want 'lmstudio-community/Qwen4-35B-A3B-MLX-4bit' '6a3a6ed7b4200b658fb10b690d869272e93cb598' 'MLX 4-bit | 32.2 (1.7) | 496288 |  | 88.0 |  |  | '
 # 32.0 to 128.0 GB, popular #3: mistral/mistral-5-nano, needs 58.5 GB
-want 'mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp' '61c1d01de54b593656b7120aadff1bf0b321c20f' 'MLX 4-bit | 58.5 (3.9) | 29753 |  |  |  |  | '
+want 'mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp' '61c1d01de54b593656b7120aadff1bf0b321c20f' 'MLX 4-bit | 58.5 (3.9) | 34632 |  |  |  |  | '
 # 32.0 to 128.0 GB, popular #4: poolside/laguna-s-2.1, needs 64.1 GB
-want 'mlx-community/Laguna-S-2.1-oQ4e' 'd785a9349850807a34ac0ac1c22c66b718e77881' 'MLX 4-bit | 64.1 (4.6) | 18232 |  |  |  |  | '
+want 'mlx-community/Laguna-S-2.1-oQ4e' 'd785a9349850807a34ac0ac1c22c66b718e77881' 'MLX 4-bit | 64.1 (4.6) | 18418 |  |  |  |  | '
 # 32.0 to 128.0 GB, popular #1: nvidia/nemotron-3-super-120b-a12b, needs 68.0 GB
-want 'mlx-community/NVIDIA-Nemotron-3-Super-120B-A12B-4bit' '46d2ec99579734e0da13b6189bb7ea500b7a1e00' 'MLX 4-bit | 68.0 (6.6) | 698113 |  |  |  |  | '
+want 'mlx-community/NVIDIA-Nemotron-3-Super-120B-A12B-4bit' '46d2ec99579734e0da13b6189bb7ea500b7a1e00' 'MLX 4-bit | 68.0 (6.6) | 701032 |  |  |  |  | '
 # 32.0 to 128.0 GB, popular #2: alibaba/qwen3-coder-next, needs 44.9 GB
-want 'lmstudio-community/Qwen3-Coder-Next-MLX-4bit' '03cba26036330b7553d252c1f3fb899f16cc5ea5' 'MLX 4-bit | 44.9 (2.2) | 369594 |  |  |  |  | '
+want 'lmstudio-community/Qwen3-Coder-Next-MLX-4bit' '03cba26036330b7553d252c1f3fb899f16cc5ea5' 'MLX 4-bit | 44.9 (2.2) | 367275 |  |  |  |  | '
 # 32.0 to 128.0 GB, popular #3: stepfun/step-3.5-flash, needs 110.8 GB
-want 'mlx-community/Step-3.5-Flash-4bit' 'caad23b0411c27d08aa3967822e61e5efcdd175c' 'MLX 4-bit | 110.8 | 167977 |  |  | 74.4 |  | '
+want 'mlx-community/Step-3.5-Flash-4bit' 'caad23b0411c27d08aa3967822e61e5efcdd175c' 'MLX 4-bit | 110.8 | 168901 |  |  | 74.4 |  | '
 
 hoard 'lmstudio-community/Qwen4-35B-A3B-MLX-4bit' '6a3a6ed7b4200b658fb10b690d869272e93cb598' <<'EOF'
 e9d6eb513008252039aa4cace12897e3c080d0db345d1fced160e6bcfb1ca8cb  lmstudio-community/Qwen4-35B-A3B-MLX-4bit/.gitattributes
@@ -194,4 +194,4 @@ b564c620eb77fa11d0926011c2202347d6cfc358d79724ee04ae7007e13636f0  mlx-community/
 bfd5861097dd684cda88fc8c24f29ba4f0289a04741e3305e278db8c3e62a94b  mlx-community/Step-3.5-Flash-4bit/tokenizer_config.json
 EOF
 
-rm -f .m;exit ${failed-0}
+exit ${failed-0}

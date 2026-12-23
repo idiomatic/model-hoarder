@@ -6,26 +6,26 @@
 #   pick --since 2026-01 --before 2026-07 --memory 32GB..128GB --popular 3 --one-per-lab
 #   pick --since 2026-01 --before 2026-07 --memory 32GB..128GB --best 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
-hub=https://huggingface.co rdme=README.md
+hub=https://huggingface.co rdme=README.md h=.hoard
 want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-mkdir -p .hoard
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # 32.0 to 128.0 GB, popular #1: openbmb/minicpm-v-4.7-35b-a3b, needs 39.9 GB
-want 'mlx-community/MiniCPM-V-4.7-35B-A3B-8bit' 'f7d166710f377cff3981ecab850ba83d2aef07b7' 'MLX 8-bit | 39.9 (3.4) | 680429 |  |  |  |  | '
+want 'mlx-community/MiniCPM-V-4.7-35B-A3B-8bit' 'f7d166710f377cff3981ecab850ba83d2aef07b7' 'MLX 8-bit | 39.9 (3.4) | 693151 |  |  |  |  | '
 # 32.0 to 128.0 GB, popular #2: alibaba/qwen4-35b-a3b, needs 59.9 GB
-want 'lmstudio-community/Qwen4-35B-A3B-MLX-8bit' '4666839744f5945f6ba5c1b45656bf44ff62413a' 'MLX 8-bit | 59.9 (3.2) | 475674 |  | 88.0 |  |  | '
+want 'lmstudio-community/Qwen4-35B-A3B-MLX-8bit' '4666839744f5945f6ba5c1b45656bf44ff62413a' 'MLX 8-bit | 59.9 (3.2) | 496288 |  | 88.0 |  |  | '
 # 32.0 to 128.0 GB, popular #3: deepreinforce/ornith-1.5-35b-a3b, needs 38.6 GB
-want 'mlx-community/Ornith-1.5-35B-A3B-oQ8-mtp' '9954d463a1f42eae398219c4049c82b1c2aa122e' 'MLX 8-bit | 38.6 (3.2) | 313951 |  |  |  |  | '
+want 'mlx-community/Ornith-1.5-35B-A3B-oQ8-mtp' '9954d463a1f42eae398219c4049c82b1c2aa122e' 'MLX 8-bit | 38.6 (3.2) | 313553 |  |  |  |  | '
 # 32.0 to 128.0 GB, popular #1: google/gemma-4-31b-it, needs 33.8 GB
-want 'lmstudio-community/gemma-4-31B-it-MLX-8bit' '9b06d48739ea5f39e5b66880a6e90405a2cb1751' 'MLX 8-bit | 33.8 | 4747475 |  | 86.6 |  |  | '
+want 'lmstudio-community/gemma-4-31B-it-MLX-8bit' '9b06d48739ea5f39e5b66880a6e90405a2cb1751' 'MLX 8-bit | 33.8 | 4666919 |  | 86.6 |  |  | '
 # 32.0 to 128.0 GB, popular #2: alibaba/qwen3.6-35b-a3b, needs 37.7 GB
-want 'lmstudio-community/Qwen3.6-35B-A3B-MLX-8bit' 'ea4ab1544e989b4fa38711453e0296cd7b03ac43' 'MLX 8-bit | 37.7 (3.1) | 3217147 |  | 83.8 | 73.4 |  | '
+want 'lmstudio-community/Qwen3.6-35B-A3B-MLX-8bit' 'ea4ab1544e989b4fa38711453e0296cd7b03ac43' 'MLX 8-bit | 37.7 (3.1) | 3190030 |  | 83.8 | 73.4 |  | '
 # 32.0 to 128.0 GB, popular #4: nvidia/nemotron-3-nano-omni-30b-a3b-reasoning, needs 35.8 GB
-want 'mlx-community/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-8bit' '8a32c7a51910059f86062fc947261de07cc9be98' 'MLX 8-bit | 35.8 (3.3) | 98231 |  |  |  |  | '
+want 'mlx-community/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-8bit' '8a32c7a51910059f86062fc947261de07cc9be98' 'MLX 8-bit | 35.8 (3.3) | 96542 |  |  |  |  | '
 
 hoard 'mlx-community/MiniCPM-V-4.7-35B-A3B-8bit' 'f7d166710f377cff3981ecab850ba83d2aef07b7' <<'EOF'
 34448b82c17d60fec9b65b1f093c115ddbaadc04beb1b0140b6bfed2e012a930  mlx-community/MiniCPM-V-4.7-35B-A3B-8bit/.gitattributes
@@ -170,4 +170,4 @@ d0432ad8b1c2984a2e2dca82e1933e3fd5628df6e95c51fba4c3ee9950dce299  mlx-community/
 1293fc27661bc2989b8c3b42db6ffbdfad87e35144b9b686eab2538b4c56c60e  mlx-community/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-8bit/tokenizer_config.json
 EOF
 
-rm -f .m;exit ${failed-0}
+exit ${failed-0}

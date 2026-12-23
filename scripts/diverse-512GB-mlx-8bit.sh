@@ -6,28 +6,28 @@
 #   pick --since 2026-01 --before 2026-07 --memory 128GB..512GB --popular 3 --one-per-lab
 #   pick --since 2026-01 --before 2026-07 --memory 128GB..512GB --best 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
-hub=https://huggingface.co rdme=README.md
+hub=https://huggingface.co rdme=README.md h=.hoard
 want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-mkdir -p .hoard
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # 128.0 to 512.0 GB, popular #1: zhipuai/glm-5.3-flash, needs 342.2 GB
-want 'mlx-community/GLM-5.3-Flash-oQ8-mtp' '7af3c19cb0ebed50f05920acf373f196c1f78c39' 'MLX 8-bit | 342.2 (27.0) | 2869599 | 512GB #4 | 90.2 |  | 84.3 | 55.3'
+want 'mlx-community/GLM-5.3-Flash-oQ8-mtp' '7af3c19cb0ebed50f05920acf373f196c1f78c39' 'MLX 8-bit | 342.2 (27.0) | 2761530 | 512GB #4 | 90.2 |  | 84.3 | 55.3'
 # 128.0 to 512.0 GB, popular #3: alibaba/qwen3.8-flash-next, needs 194.9 GB
-want 'mlx-community/Qwen3.8-Flash-Next-oQ8e-mtp' '2a9de025436ea977720e4e3d6f369b185838e791' 'MLX 8-bit | 194.9 (66.7) | 217820 | 512GB #6 | 91.7 |  |  | 35.9'
+want 'mlx-community/Qwen3.8-Flash-Next-oQ8e-mtp' '2a9de025436ea977720e4e3d6f369b185838e791' 'MLX 8-bit | 194.9 (66.7) | 207559 | 512GB #6 | 91.7 |  |  | 35.9'
 # 128.0 to 512.0 GB, popular #1: nvidia/nemotron-3-super-120b-a12b, needs 128.3 GB
-want 'mlx-community/NVIDIA-Nemotron-3-Super-120B-A12B-8bit' 'c505de746dab3eda1f557f01fb94b1a2e91ba0e5' 'MLX 8-bit | 128.3 (12.5) | 698113 |  |  |  |  | '
+want 'mlx-community/NVIDIA-Nemotron-3-Super-120B-A12B-8bit' 'c505de746dab3eda1f557f01fb94b1a2e91ba0e5' 'MLX 8-bit | 128.3 (12.5) | 701032 |  |  |  |  | '
 # 128.0 to 512.0 GB, popular #2: deepseek/deepseek-v4-flash, needs 302.3 GB
-want 'mlx-community/deepseek-ai-DeepSeek-V4-Flash-8bit' '72807dce705791c8dcc4cb8f966dcb6f2207b558' 'MLX 8-bit | 302.3 (21.2) | 525932 | 512GB #11 | 88.1 | 79.0 |  | 45.1'
+want 'mlx-community/deepseek-ai-DeepSeek-V4-Flash-8bit' '72807dce705791c8dcc4cb8f966dcb6f2207b558' 'MLX 8-bit | 302.3 (21.2) | 511097 | 512GB #11 | 88.1 | 79.0 |  | 45.1'
 # 128.0 to 512.0 GB, popular #4: stepfun/step-3.5-flash, needs 209.3 GB
-want 'mlx-community/Step-3.5-Flash-8bit' '0db40758dfe577e0ce383c3562226c2fbeac1d8e' 'MLX 8-bit | 209.3 | 167977 |  |  | 74.4 |  | '
+want 'mlx-community/Step-3.5-Flash-8bit' '0db40758dfe577e0ce383c3562226c2fbeac1d8e' 'MLX 8-bit | 209.3 | 168901 |  |  | 74.4 |  | '
 # 128.0 to 512.0 GB, best #2: stepfun/step-3.7-flash, needs 209.3 GB
-want 'mlx-community/Step-3.7-Flash-8bit' 'a4efa6b0152babde095a10208a7ddc7f44d91346' 'MLX 8-bit | 209.3 | 17270 | 512GB #12 |  | 76.5 | 59.6 | 47.2'
+want 'mlx-community/Step-3.7-Flash-8bit' 'a4efa6b0152babde095a10208a7ddc7f44d91346' 'MLX 8-bit | 209.3 | 17477 | 512GB #12 |  | 76.5 | 59.6 | 47.2'
 # 128.0 to 512.0 GB, best #3: minimax/MiniMax-M2.7, needs 243.0 GB
-want 'mlx-community/MiniMax-M2.7-8bit' 'a4236145d7deca7e49f098b1ff9de0ee066d58ed' 'MLX 8-bit | 243.0 (11.7) | 88340 | 512GB #15 |  | 79.9 | 51.1 | '
+want 'mlx-community/MiniMax-M2.7-8bit' 'a4236145d7deca7e49f098b1ff9de0ee066d58ed' 'MLX 8-bit | 243.0 (11.7) | 84474 | 512GB #15 |  | 79.9 | 51.1 | '
 
 hoard 'mlx-community/GLM-5.3-Flash-oQ8-mtp' '7af3c19cb0ebed50f05920acf373f196c1f78c39' <<'EOF'
 34448b82c17d60fec9b65b1f093c115ddbaadc04beb1b0140b6bfed2e012a930  mlx-community/GLM-5.3-Flash-oQ8-mtp/.gitattributes
@@ -450,4 +450,4 @@ c2b133dbb9af98abda6e83e7c061e8a6149c548a29e78bcf4f871cff8dbfb470  mlx-community/
 59f4265624f5a3973ca260b60f2cbf7e9ea909af6fbf05ef9a96c8cd41ed3c00  mlx-community/MiniMax-M2.7-8bit/tokenizer_config.json
 EOF
 
-rm -f .m;exit ${failed-0}
+exit ${failed-0}

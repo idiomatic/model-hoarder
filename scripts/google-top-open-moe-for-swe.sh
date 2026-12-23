@@ -7,10 +7,10 @@
 #   add unsloth/MiniMax-M3.1-Flash-GGUF@b17b7f5459c0b8f127ea12ee774409b282521d6a:UD-Q4_K_XL/*,mmproj-BF16.gguf
 #   add unsloth/Qwen3.5-397B-A17B-GGUF@da33c16fa4440f831149fcf53b98a22bc07785e5:Q4_K_M/*,mmproj-BF16.gguf
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
-hub=https://huggingface.co rdme=README.md
+hub=https://huggingface.co rdme=README.md h=.hoard
 want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-mkdir -p .hoard
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
@@ -272,4 +272,4 @@ e8fb6d966535b12cd42deba495219724f16584f201d3946987eff0279a2d7389  unsloth/Qwen3.
 b3624272d7b9b49ffe6c6d0c592980bed6b026ce59cde11708bb230395c2a227  unsloth/Qwen3.5-397B-A17B-GGUF/mmproj-BF16.gguf
 EOF
 
-rm -f .m;exit ${failed-0}
+exit ${failed-0}

@@ -4,26 +4,26 @@
 #   pick --since 2026-07 --memory 128GB..512GB --best 3 --one-per-lab
 #   pick --since 2026-01 --before 2026-07 --memory 128GB..512GB --best 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
-hub=https://huggingface.co rdme=README.md
+hub=https://huggingface.co rdme=README.md h=.hoard
 want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-mkdir -p .hoard
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # 128.0 to 512.0 GB, best #1: tencent/hy3, needs 182.2 GB
-want 'bartowski/Hy3-GGUF' '3ee5a3c4d76226edd9cdaec017969d24b589b64e' 'GGUF Q4_K_M | 182.2 (14.9) | 13578 | 512GB #13 | 90.4 | 78.0 | 71.7 | 53.2'
+want 'bartowski/Hy3-GGUF' '3ee5a3c4d76226edd9cdaec017969d24b589b64e' 'GGUF Q4_K_M | 182.2 (14.9) | 13591 | 512GB #13 | 90.4 | 78.0 | 71.7 | 53.2'
 # 128.0 to 512.0 GB, best #2: reflection/beam-1.0-501b-a23b, needs 314.5 GB
-want 'bartowski/Beam-1.0-501B-A23B-GGUF' '5e3b7140cfaf0e9b55893931cbe51dfac0859ffb' 'GGUF Q4_K_M | 314.5 (14.4) | 21641 | 512GB #17 | 90.6 | 81.6 | 80.1 | 51.1'
+want 'bartowski/Beam-1.0-501B-A23B-GGUF' '5e3b7140cfaf0e9b55893931cbe51dfac0859ffb' 'GGUF Q4_K_M | 314.5 (14.4) | 21572 | 512GB #17 | 90.6 | 81.6 | 80.1 | 51.1'
 # 128.0 to 512.0 GB, best #3: thinkingmachines/inkling-small, needs 162.5 GB
-want 'unsloth/Inkling-Small-GGUF' '1a19ef82883cb7b9c581b93c30ea252dabbf658d' 'GGUF Q4_K_M | 162.5 | 183942 | 512GB #23 | 88.5 |  |  | '
+want 'unsloth/Inkling-Small-GGUF' '1a19ef82883cb7b9c581b93c30ea252dabbf658d' 'GGUF Q4_K_M | 162.5 | 167073 | 512GB #23 | 88.5 |  |  | '
 # 128.0 to 512.0 GB, best #1: deepreinforce/ornith-1.0-397b, needs 241.8 GB
-want 'bartowski/deepreinforce-ai_Ornith-1.0-397B-GGUF' 'c666f6f8393ac85c1c70ba7936710bf81a3e4c71' 'GGUF Q4_K_M | 241.8 (10.9) | 422169 | 512GB #1 |  | 82.4 |  | '
+want 'bartowski/deepreinforce-ai_Ornith-1.0-397B-GGUF' 'c666f6f8393ac85c1c70ba7936710bf81a3e4c71' 'GGUF Q4_K_M | 241.8 (10.9) | 436374 | 512GB #1 |  | 82.4 |  | '
 # 128.0 to 512.0 GB, best #2: zhipuai/glm-5.2, needs 465.8 GB
-want 'unsloth/GLM-5.2-GGUF' 'abc55e72527792c6e77069c99b4cb7de16fa9f23' 'GGUF Q4_K_M | 465.8 (31.7) | 668687 | 512GB #11 | 91.2 |  | 82.7 | 54.7'
+want 'unsloth/GLM-5.2-GGUF' 'abc55e72527792c6e77069c99b4cb7de16fa9f23' 'GGUF Q4_K_M | 465.8 (31.7) | 693201 | 512GB #11 | 91.2 |  | 82.7 | 54.7'
 # 128.0 to 512.0 GB, best #3: minimax/MiniMax-M3, needs 264.9 GB
-want 'unsloth/MiniMax-M3-GGUF' 'abdce34b5ab2e7dd9260130415c01a1f25561210' 'GGUF Q4_K_M | 264.9 (16.6) | 264195 | 512GB #16 | 90.9 | 80.5 | 66.0 | '
+want 'unsloth/MiniMax-M3-GGUF' 'abdce34b5ab2e7dd9260130415c01a1f25561210' 'GGUF Q4_K_M | 264.9 (16.6) | 214435 | 512GB #16 | 90.9 | 80.5 | 66.0 | '
 
 hoard 'bartowski/Hy3-GGUF' '3ee5a3c4d76226edd9cdaec017969d24b589b64e' <<'EOF'
 573e51ce4602728e09b87c8018b4ccd2fe4ea32554eea8d7fbebf37a23d55386  bartowski/Hy3-GGUF/.gitattributes
@@ -142,4 +142,4 @@ a82fc7c3cee19dbe040ee9135d5b1b2d54d79441b6acfc1e956512af452d6b83  unsloth/MiniMa
 b4e372acd5acbf57ad26891a088226ec90b5650a908925f01ae82848d45ca9c3  unsloth/MiniMax-M3-GGUF/UD-Q4_K_M/MiniMax-M3-UD-Q4_K_M-00007-of-00007.gguf
 EOF
 
-rm -f .m;exit ${failed-0}
+exit ${failed-0}

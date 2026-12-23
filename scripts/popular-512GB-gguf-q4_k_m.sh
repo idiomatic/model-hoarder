@@ -4,26 +4,26 @@
 #   pick --since 2026-07 --memory 128GB..512GB --popular 3 --one-per-lab
 #   pick --since 2026-01 --before 2026-07 --memory 128GB..512GB --popular 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
-hub=https://huggingface.co rdme=README.md
+hub=https://huggingface.co rdme=README.md h=.hoard
 want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-mkdir -p .hoard
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # 128.0 to 512.0 GB, popular #1: thinkingmachines/inkling-2-small, needs 369.0 GB
-want 'bartowski/Inkling-2-Small-GGUF' 'f61326c9d9450371b19c2f12c31de1c39dd4e479' 'GGUF Q4_K_M | 369.0 (11.9) | 232091 |  |  |  |  | '
+want 'bartowski/Inkling-2-Small-GGUF' 'f61326c9d9450371b19c2f12c31de1c39dd4e479' 'GGUF Q4_K_M | 369.0 (11.9) | 226187 |  |  |  |  | '
 # 128.0 to 512.0 GB, popular #3: tencent/hy4-flash, needs 141.9 GB
-want 'bartowski/Hy4-flash-GGUF' '3a28d75e940837c2f9b9bb8d50e0da77fad87455' 'GGUF Q4_K_M | 141.9 | 29549 |  |  |  |  | 55.2'
+want 'bartowski/Hy4-flash-GGUF' '3a28d75e940837c2f9b9bb8d50e0da77fad87455' 'GGUF Q4_K_M | 141.9 | 29200 |  |  |  |  | 55.2'
 # 128.0 to 512.0 GB, popular #4: reflection/beam-1.0-501b-a23b, needs 314.5 GB
-want 'bartowski/Beam-1.0-501B-A23B-GGUF' '5e3b7140cfaf0e9b55893931cbe51dfac0859ffb' 'GGUF Q4_K_M | 314.5 (14.4) | 21641 | 512GB #17 | 90.6 | 81.6 | 80.1 | 51.1'
+want 'bartowski/Beam-1.0-501B-A23B-GGUF' '5e3b7140cfaf0e9b55893931cbe51dfac0859ffb' 'GGUF Q4_K_M | 314.5 (14.4) | 21572 | 512GB #17 | 90.6 | 81.6 | 80.1 | 51.1'
 # 128.0 to 512.0 GB, popular #1: zhipuai/glm-5.2, needs 465.8 GB
-want 'unsloth/GLM-5.2-GGUF' 'abc55e72527792c6e77069c99b4cb7de16fa9f23' 'GGUF Q4_K_M | 465.8 (31.7) | 668687 | 512GB #11 | 91.2 |  | 82.7 | 54.7'
+want 'unsloth/GLM-5.2-GGUF' 'abc55e72527792c6e77069c99b4cb7de16fa9f23' 'GGUF Q4_K_M | 465.8 (31.7) | 693201 | 512GB #11 | 91.2 |  | 82.7 | 54.7'
 # 128.0 to 512.0 GB, popular #2: deepreinforce/ornith-1.0-397b, needs 241.8 GB
-want 'bartowski/deepreinforce-ai_Ornith-1.0-397B-GGUF' 'c666f6f8393ac85c1c70ba7936710bf81a3e4c71' 'GGUF Q4_K_M | 241.8 (10.9) | 422169 | 512GB #1 |  | 82.4 |  | '
+want 'bartowski/deepreinforce-ai_Ornith-1.0-397B-GGUF' 'c666f6f8393ac85c1c70ba7936710bf81a3e4c71' 'GGUF Q4_K_M | 241.8 (10.9) | 436374 | 512GB #1 |  | 82.4 |  | '
 # 128.0 to 512.0 GB, popular #3: nvidia/nemotron-3-ultra-550b-a55b, needs 359.2 GB
-want 'unsloth/NVIDIA-Nemotron-3-Ultra-550B-A55B-GGUF' '2fb7d5b3f4eae7aedb18b4839b6a6300111e46f6' 'GGUF Q4_K_M | 359.2 (35.2) | 275759 | 512GB #24 | 85.4 | 70.7 | 56.4 | 37.4'
+want 'unsloth/NVIDIA-Nemotron-3-Ultra-550B-A55B-GGUF' '2fb7d5b3f4eae7aedb18b4839b6a6300111e46f6' 'GGUF Q4_K_M | 359.2 (35.2) | 271816 | 512GB #24 | 85.4 | 70.7 | 56.4 | 37.4'
 
 hoard 'bartowski/Inkling-2-Small-GGUF' 'f61326c9d9450371b19c2f12c31de1c39dd4e479' <<'EOF'
 e4425423f8bf012f30dc575b8d99a2775eef845f977f4990843593c5df0fa600  bartowski/Inkling-2-Small-GGUF/.gitattributes
@@ -238,4 +238,4 @@ d0b6ac173d3505ca29c560c962ac740880bd55c2282e01076849a2b48a2077b3  unsloth/NVIDIA
 8386addd997a31d5162d502537273cc2de19db8f907f0e17040a259573d4785a  unsloth/NVIDIA-Nemotron-3-Ultra-550B-A55B-GGUF/config.json
 EOF
 
-rm -f .m;exit ${failed-0}
+exit ${failed-0}

@@ -4,20 +4,20 @@
 #   pick --since 2026-07 --memory 12GB..32GB --best 3 --one-per-lab --exclude nvidia/nemotron-3.5-lightning
 #   pick --since 2026-01 --before 2026-07 --memory 12GB..32GB --best 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
-hub=https://huggingface.co rdme=README.md
+hub=https://huggingface.co rdme=README.md h=.hoard
 want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-mkdir -p .hoard
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # 12.0 to 32.0 GB, best #1: meta/muse-glimmer-30b, needs 16.8 GB
-want 'meta-models/Muse-Glimmer-30B-GGUF' 'b44f1072cf75e918a1b82a3a17b45c4389b076e7' 'GGUF Q4_K_M | 16.8 | 155849 | 32GB #2 | 83.5 | 76.0 | 51.7 | '
+want 'meta-models/Muse-Glimmer-30B-GGUF' 'b44f1072cf75e918a1b82a3a17b45c4389b076e7' 'GGUF Q4_K_M | 16.8 | 154940 | 32GB #2 | 83.5 | 76.0 | 51.7 | '
 # 12.0 to 32.0 GB, best #1: alibaba/qwen3.6-27b, needs 16.8 GB
-want 'unsloth/Qwen3.6-27B-GGUF' '82d411acf4a06cfb8d9b073a5211bf410bfc29bf' 'GGUF Q4_K_M | 16.8 | 1221253 | 32GB #1 | 85.9 | 77.2 | 63.4 | '
+want 'unsloth/Qwen3.6-27B-GGUF' '82d411acf4a06cfb8d9b073a5211bf410bfc29bf' 'GGUF Q4_K_M | 16.8 | 1178396 | 32GB #1 | 85.9 | 77.2 | 63.4 | '
 # 12.0 to 32.0 GB, best #3: zhipuai/glm-4.7-flash, needs 18.3 GB
-want 'unsloth/GLM-4.7-Flash-GGUF' '0d32489ecb9db6d2a4fc93bd27ef01519f95474d' 'GGUF Q4_K_M | 18.3 (3.0) | 602723 | 32GB #5 | 60.5 | 59.2 |  | '
+want 'unsloth/GLM-4.7-Flash-GGUF' '0d32489ecb9db6d2a4fc93bd27ef01519f95474d' 'GGUF Q4_K_M | 18.3 (3.0) | 588537 | 32GB #5 | 60.5 | 59.2 |  | '
 
 hoard 'meta-models/Muse-Glimmer-30B-GGUF' 'b44f1072cf75e918a1b82a3a17b45c4389b076e7' <<'EOF'
 e08cf896faa882fdfbf869edf3ac5e9cfaa850c0ff3b79cf4a29e394bbe2572a  meta-models/Muse-Glimmer-30B-GGUF/.gitattributes
@@ -39,4 +39,4 @@ hoard 'unsloth/GLM-4.7-Flash-GGUF' '0d32489ecb9db6d2a4fc93bd27ef01519f95474d' <<
 c3ca90d7a4c4969a151d58f48d3672d1a2f0b95d90a5856a125c169918730aec  unsloth/GLM-4.7-Flash-GGUF/README.md
 EOF
 
-rm -f .m;exit ${failed-0}
+exit ${failed-0}

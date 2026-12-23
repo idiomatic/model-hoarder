@@ -4,26 +4,26 @@
 #   pick --since 2026-07 --memory 128GB..512GB --popular 3 --one-per-lab
 #   pick --since 2026-01 --before 2026-07 --memory 128GB..512GB --popular 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
-hub=https://huggingface.co rdme=README.md
+hub=https://huggingface.co rdme=README.md h=.hoard
 want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-mkdir -p .hoard
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # 128.0 to 512.0 GB, popular #1: zhipuai/glm-5.3-flash, needs 204.0 GB
-want 'mlx-community/GLM-5.3-Flash-4bit' 'fa04cbc3622b16aa7475404060b05e506d81bd4e' 'MLX 4-bit | 204.0 (16.1) | 2869599 | 512GB #9 | 90.2 |  | 84.3 | 55.3'
+want 'mlx-community/GLM-5.3-Flash-4bit' 'fa04cbc3622b16aa7475404060b05e506d81bd4e' 'MLX 4-bit | 204.0 (16.1) | 2761530 | 512GB #9 | 90.2 |  | 84.3 | 55.3'
 # 128.0 to 512.0 GB, popular #3: thinkingmachines/inkling-2-small, needs 341.5 GB
-want 'mlx-community/Inkling-2-Small-oQ4e' '973d9f96afd4dea8c5c2fe16caf01faaf1d8df24' 'MLX 4-bit | 341.5 (11.0) | 232091 |  |  |  |  | '
+want 'mlx-community/Inkling-2-Small-oQ4e' '973d9f96afd4dea8c5c2fe16caf01faaf1d8df24' 'MLX 4-bit | 341.5 (11.0) | 226187 |  |  |  |  | '
 # 128.0 to 512.0 GB, popular #4: minimax/MiniMax-M3.1-Flash, needs 248.8 GB
-want 'mlx-community/MiniMax-M3.1-Flash-oQ4e-mtp' 'b377c2da4660d8c8be8348907fe4d5fe10af207d' 'MLX 4-bit | 248.8 | 63302 |  |  |  |  | 43.4'
+want 'mlx-community/MiniMax-M3.1-Flash-oQ4e-mtp' 'b377c2da4660d8c8be8348907fe4d5fe10af207d' 'MLX 4-bit | 248.8 | 64184 |  |  |  |  | 43.4'
 # 128.0 to 512.0 GB, popular #1: zhipuai/glm-5.2, needs 418.3 GB
-want 'mlx-community/GLM-5.2-4bit' '6832ff4c65e23ed5737d244de196d5a6024fe55b' 'MLX 4-bit | 418.3 (28.4) | 668687 | 512GB #11 | 91.2 |  | 82.7 | 54.7'
+want 'mlx-community/GLM-5.2-4bit' '6832ff4c65e23ed5737d244de196d5a6024fe55b' 'MLX 4-bit | 418.3 (28.4) | 693201 | 512GB #11 | 91.2 |  | 82.7 | 54.7'
 # 128.0 to 512.0 GB, popular #2: deepseek/deepseek-v4-flash, needs 160.2 GB
-want 'mlx-community/deepseek-ai-DeepSeek-V4-Flash-4bit' 'd2cb53706cb4f714249997be6542a438b7418465' 'MLX 4-bit | 160.2 (11.2) | 525932 | 512GB #15 | 88.1 | 79.0 |  | 45.1'
+want 'mlx-community/deepseek-ai-DeepSeek-V4-Flash-4bit' 'd2cb53706cb4f714249997be6542a438b7418465' 'MLX 4-bit | 160.2 (11.2) | 511097 | 512GB #15 | 88.1 | 79.0 |  | 45.1'
 # 128.0 to 512.0 GB, popular #4: nvidia/nemotron-3-ultra-550b-a55b, needs 347.0 GB
-want 'mlx-community/Nemotron-3-Ultra-550B-A55B-4bit' 'bccbfd2bfe770c4ac0016d22e75d68592fdef003' 'MLX 4-bit | 347.0 (34.0) | 275759 | 512GB #24 | 85.4 | 70.7 | 56.4 | 37.4'
+want 'mlx-community/Nemotron-3-Ultra-550B-A55B-4bit' 'bccbfd2bfe770c4ac0016d22e75d68592fdef003' 'MLX 4-bit | 347.0 (34.0) | 271816 | 512GB #24 | 85.4 | 70.7 | 56.4 | 37.4'
 
 hoard 'mlx-community/GLM-5.3-Flash-4bit' 'fa04cbc3622b16aa7475404060b05e506d81bd4e' <<'EOF'
 fe81d528e7ee055bbcf6a310afe0f2808423a4a16d45225f29c285926abef08d  mlx-community/GLM-5.3-Flash-4bit/.gitattributes
@@ -507,4 +507,4 @@ e9435fefd6d838fd9fcbbc44b97a8e3ff322be7f6dfb7e4fd2468586574bb52b  mlx-community/
 10f93eabcb9b1602fbb991d6308e787ce1df28ee9cd7a1c6d1e8c3f338b957bc  mlx-community/Nemotron-3-Ultra-550B-A55B-4bit/tokenizer_config.json
 EOF
 
-rm -f .m;exit ${failed-0}
+exit ${failed-0}

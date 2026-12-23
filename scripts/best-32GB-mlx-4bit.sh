@@ -4,20 +4,20 @@
 #   pick --since 2026-07 --memory 12GB..32GB --best 3 --one-per-lab --exclude nvidia/nemotron-3.5-lightning
 #   pick --since 2026-01 --before 2026-07 --memory 12GB..32GB --best 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
-hub=https://huggingface.co rdme=README.md
+hub=https://huggingface.co rdme=README.md h=.hoard
 want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-mkdir -p .hoard
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # 12.0 to 32.0 GB, best #1: meta/muse-glimmer-30b, needs 19.4 GB
-want 'mlx-community/Muse-Glimmer-30B-4bit' '3e7677d7a40d348a3daba263a2b1c0aa41910710' 'MLX 4-bit | 19.4 | 155849 | 32GB #2 | 83.5 | 76.0 | 51.7 | '
+want 'mlx-community/Muse-Glimmer-30B-4bit' '3e7677d7a40d348a3daba263a2b1c0aa41910710' 'MLX 4-bit | 19.4 | 154940 | 32GB #2 | 83.5 | 76.0 | 51.7 | '
 # 12.0 to 32.0 GB, best #1: alibaba/qwen3.6-27b, needs 16.1 GB
-want 'lmstudio-community/Qwen3.6-27B-MLX-4bit' 'bd83f6fe15b171f1549475db2348389c0f541c21' 'MLX 4-bit | 16.1 | 1221253 | 32GB #1 | 85.9 | 77.2 | 63.4 | '
+want 'lmstudio-community/Qwen3.6-27B-MLX-4bit' 'bd83f6fe15b171f1549475db2348389c0f541c21' 'MLX 4-bit | 16.1 | 1178396 | 32GB #1 | 85.9 | 77.2 | 63.4 | '
 # 12.0 to 32.0 GB, best #3: zhipuai/glm-4.7-flash, needs 16.9 GB
-want 'mlx-community/GLM-4.7-Flash-4bit' '1454cffb1a21737e162f508e5bc70be9def89276' 'MLX 4-bit | 16.9 (2.8) | 602723 | 32GB #5 | 60.5 | 59.2 |  | '
+want 'mlx-community/GLM-4.7-Flash-4bit' '1454cffb1a21737e162f508e5bc70be9def89276' 'MLX 4-bit | 16.9 (2.8) | 588537 | 32GB #5 | 60.5 | 59.2 |  | '
 
 hoard 'mlx-community/Muse-Glimmer-30B-4bit' '3e7677d7a40d348a3daba263a2b1c0aa41910710' <<'EOF'
 34448b82c17d60fec9b65b1f093c115ddbaadc04beb1b0140b6bfed2e012a930  mlx-community/Muse-Glimmer-30B-4bit/.gitattributes
@@ -69,4 +69,4 @@ ad47af68eb0dfcc868258957578831a793a15858b88e2f8325d644fc77f4fb1c  mlx-community/
 c8ee8927ebec39b93edf7333e7ded950299c643a569a601bb7bac9dc94d1f648  mlx-community/GLM-4.7-Flash-4bit/tokenizer_config.json
 EOF
 
-rm -f .m;exit ${failed-0}
+exit ${failed-0}

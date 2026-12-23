@@ -4,26 +4,26 @@
 #   pick --since 2026-07 --memory 32GB..128GB --popular 3 --one-per-lab
 #   pick --since 2026-01 --before 2026-07 --memory 32GB..128GB --popular 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
-hub=https://huggingface.co rdme=README.md
+hub=https://huggingface.co rdme=README.md h=.hoard
 want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-mkdir -p .hoard
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # 32.0 to 128.0 GB, popular #1: openbmb/minicpm-v-4.7-35b-a3b, needs 36.9 GB
-want 'openbmb/MiniCPM-V-4.7-35B-A3B-gguf' 'adc779c0f3c4936016d7124395ccf260ec696567' 'GGUF Q8_0 | 36.9 (3.1) | 680429 |  |  |  |  | '
+want 'openbmb/MiniCPM-V-4.7-35B-A3B-gguf' 'adc779c0f3c4936016d7124395ccf260ec696567' 'GGUF Q8_0 | 36.9 (3.1) | 693151 |  |  |  |  | '
 # 32.0 to 128.0 GB, popular #2: alibaba/qwen4-35b-a3b, needs 60.0 GB
-want 'unsloth/Qwen4-35B-A3B-GGUF' '3260a77d6f04ad2a5b227b1915b6a1d148140fad' 'GGUF Q8_0 | 60.0 (3.2) | 475674 |  | 88.0 |  |  | '
+want 'unsloth/Qwen4-35B-A3B-GGUF' '3260a77d6f04ad2a5b227b1915b6a1d148140fad' 'GGUF Q8_0 | 60.0 (3.2) | 496288 |  | 88.0 |  |  | '
 # 32.0 to 128.0 GB, popular #3: deepreinforce/ornith-1.5-35b-a3b, needs 37.8 GB
-want 'bartowski/Ornith-1.5-35B-A3B-GGUF' '64b0493d34a5ca4c1b4ad67bb99b41d74b4f07d6' 'GGUF Q8_0 | 37.8 (3.2) | 313951 |  |  |  |  | '
+want 'bartowski/Ornith-1.5-35B-A3B-GGUF' '64b0493d34a5ca4c1b4ad67bb99b41d74b4f07d6' 'GGUF Q8_0 | 37.8 (3.2) | 313553 |  |  |  |  | '
 # 32.0 to 128.0 GB, popular #1: google/gemma-4-31b-it, needs 32.6 GB
-want 'unsloth/gemma-4-31B-it-GGUF' 'c1ac76e99d5513b141e8adde7288b85c3f9c32ec' 'GGUF Q8_0 | 32.6 | 4747475 |  | 86.6 |  |  | '
+want 'unsloth/gemma-4-31B-it-GGUF' 'c1ac76e99d5513b141e8adde7288b85c3f9c32ec' 'GGUF Q8_0 | 32.6 | 4666919 |  | 86.6 |  |  | '
 # 32.0 to 128.0 GB, popular #2: alibaba/qwen3.6-35b-a3b, needs 37.8 GB
-want 'unsloth/Qwen3.6-35B-A3B-MTP-GGUF' '5bc3e238d916f48a861bac2f8a1990a0e9b7e98d' 'GGUF Q8_0 | 37.8 (3.2) | 3217147 |  | 83.8 | 73.4 |  | '
+want 'unsloth/Qwen3.6-35B-A3B-MTP-GGUF' '5bc3e238d916f48a861bac2f8a1990a0e9b7e98d' 'GGUF Q8_0 | 37.8 (3.2) | 3190030 |  | 83.8 | 73.4 |  | '
 # 32.0 to 128.0 GB, popular #5: nvidia/nemotron-3-nano-omni-30b-a3b-reasoning, needs 33.6 GB
-want 'unsloth/NVIDIA-Nemotron-3-Nano-Omni-30B-A3B-Reasoning-GGUF' '571758804835f56154718683f5c0e388b7d0fef9' 'GGUF Q8_0 | 33.6 (3.1) | 98231 |  |  |  |  | '
+want 'unsloth/NVIDIA-Nemotron-3-Nano-Omni-30B-A3B-Reasoning-GGUF' '571758804835f56154718683f5c0e388b7d0fef9' 'GGUF Q8_0 | 33.6 (3.1) | 96542 |  |  |  |  | '
 
 hoard 'openbmb/MiniCPM-V-4.7-35B-A3B-gguf' 'adc779c0f3c4936016d7124395ccf260ec696567' <<'EOF'
 7ab46c1ca11d0f48f3d3ff230563d47405e0c98dbe6cedf90587512f0999b2f7  openbmb/MiniCPM-V-4.7-35B-A3B-gguf/.gitattributes
@@ -73,4 +73,4 @@ f56367045c588180ce6d54a0e23bde6c16cc6c4dc66dcadd1491f217cc176df9  unsloth/NVIDIA
 2f0344d9150c2b672cd4c86256ca5281da9adc5aaab8484ef092b5cc96f816ac  unsloth/NVIDIA-Nemotron-3-Nano-Omni-30B-A3B-Reasoning-GGUF/README.md
 EOF
 
-rm -f .m;exit ${failed-0}
+exit ${failed-0}

@@ -8,30 +8,30 @@
 #   pick --since 2026-01 --before 2026-07 --resident 12GB --popular 3 --one-per-lab
 #   pick --since 2026-01 --before 2026-07 --resident 12GB --best 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
-hub=https://huggingface.co rdme=README.md
+hub=https://huggingface.co rdme=README.md h=.hoard
 want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-mkdir -p .hoard
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # up to 12.0 GB, popular #1 of its lab: openbmb/minicpm5-2b, needs 2.7 GB
-want 'mlx-community/MiniCPM5-2B-8bit' '2d20e8e672ce892d50f7265bfd3fc9b59b718f2a' 'MLX 8-bit | 2.7 | 1316516 |  |  |  |  | '
+want 'mlx-community/MiniCPM5-2B-8bit' '2d20e8e672ce892d50f7265bfd3fc9b59b718f2a' 'MLX 8-bit | 2.7 | 1330205 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: liquid/lfm3-1.7b, needs 1.9 GB
-want 'LiquidAI/LFM3-1.7B-MLX-8bit' 'a796259df26f811fd81532417a069dff105a47bd' 'MLX 8-bit | 1.9 | 134285 |  |  |  |  | '
+want 'LiquidAI/LFM3-1.7B-MLX-8bit' 'a796259df26f811fd81532417a069dff105a47bd' 'MLX 8-bit | 1.9 | 147877 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: ibm/granite-4.2-8b, needs 9.3 GB
-want 'lmstudio-community/granite-4.2-8b-MLX-8bit' '0754a2fa1ed5996497f0d738f0776fefbe65fa81' 'MLX 8-bit | 9.3 | 73268 |  |  |  |  | '
+want 'lmstudio-community/granite-4.2-8b-MLX-8bit' '0754a2fa1ed5996497f0d738f0776fefbe65fa81' 'MLX 8-bit | 9.3 | 73416 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: alibaba/qwen3.5-4b, needs 5.2 GB
-want 'lmstudio-community/Qwen3.5-4B-MLX-8bit' '59098e5fc57e3b33fd18fd3eb6deffa42b320f25' 'MLX 8-bit | 5.2 | 3496219 |  |  |  |  | '
+want 'lmstudio-community/Qwen3.5-4B-MLX-8bit' '59098e5fc57e3b33fd18fd3eb6deffa42b320f25' 'MLX 8-bit | 5.2 | 3500491 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: google/gemma-4-E4B-it, needs 9.0 GB
-want 'lmstudio-community/gemma-4-E4B-it-MLX-8bit' '45c20664205a7d600425ea23efed8ba8b8543fc3' 'MLX 8-bit | 9.0 | 3235541 |  |  |  |  | '
+want 'lmstudio-community/gemma-4-E4B-it-MLX-8bit' '45c20664205a7d600425ea23efed8ba8b8543fc3' 'MLX 8-bit | 9.0 | 3231366 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: openbmb/minicpm5-1b, needs 1.2 GB
-want 'mlx-community/MiniCPM5-1B-8bit' '3d164befdfbe496a9e280704c42bcb34ebde9443' 'MLX 8-bit | 1.2 | 256413 |  |  |  |  | '
+want 'mlx-community/MiniCPM5-1B-8bit' '3d164befdfbe496a9e280704c42bcb34ebde9443' 'MLX 8-bit | 1.2 | 258059 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: tencent/hy-mt2-1.8b, needs 1.9 GB
-want 'mlx-community/Hy-MT2-1.8B-Abliterated-8bit' '6c42ca3daccb0914a6035f379e18e3f4eda3c575' 'MLX 8-bit | 1.9 | 19636 |  |  |  |  | '
+want 'mlx-community/Hy-MT2-1.8B-Abliterated-8bit' '6c42ca3daccb0914a6035f379e18e3f4eda3c575' 'MLX 8-bit | 1.9 | 19295 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: cohere/tiny-aya-global, needs 3.6 GB
-want 'mlx-community/tiny-aya-global-8bit-mlx' '5d5dc68b477abd7d583563a515bed98604d45d52' 'MLX 8-bit | 3.6 | 22767 |  |  |  |  | '
+want 'mlx-community/tiny-aya-global-8bit-mlx' '5d5dc68b477abd7d583563a515bed98604d45d52' 'MLX 8-bit | 3.6 | 23108 |  |  |  |  | '
 
 hoard 'mlx-community/MiniCPM5-2B-8bit' '2d20e8e672ce892d50f7265bfd3fc9b59b718f2a' <<'EOF'
 11ad7efa24975ee4b0c3c3a38ed18737f0658a5f75a0a96787b576a78a023361  mlx-community/MiniCPM5-2B-8bit/.gitattributes
@@ -140,4 +140,4 @@ fb0751a138b743f62f0e1dd184fae9e7dbd179be1d07ee51873e4331d6ccdbcc  mlx-community/
 69b0aad60bfa7a68f2e5ffd95e4f18da9214dc0a7b9d1653edf68739a823c5ad  mlx-community/tiny-aya-global-8bit-mlx/tokenizer_config.json
 EOF
 
-rm -f .m;exit ${failed-0}
+exit ${failed-0}

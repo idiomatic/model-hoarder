@@ -6,30 +6,30 @@
 #   pick --since 2026-01 --before 2026-07 --memory 128GB..512GB --popular 3 --one-per-lab
 #   pick --since 2026-01 --before 2026-07 --memory 128GB..512GB --best 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
-hub=https://huggingface.co rdme=README.md
+hub=https://huggingface.co rdme=README.md h=.hoard
 want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-mkdir -p .hoard
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # 128.0 to 512.0 GB, popular #1: zhipuai/glm-5.3-flash, needs 341.0 GB
-want 'unsloth/GLM-5.3-Flash-GGUF' 'a38483c8cd5df544f53d70fb281afe97369d5ab6' 'GGUF Q8_0 | 341.0 (26.9) | 2869599 | 512GB #4 | 90.2 |  | 84.3 | 55.3'
+want 'unsloth/GLM-5.3-Flash-GGUF' 'a38483c8cd5df544f53d70fb281afe97369d5ab6' 'GGUF Q8_0 | 341.0 (26.9) | 2761530 | 512GB #4 | 90.2 |  | 84.3 | 55.3'
 # 128.0 to 512.0 GB, popular #3: deepreinforce/ornith-1.5-122b, needs 132.6 GB
-want 'unsloth/Ornith-1.5-122B-GGUF' '745bd742473a6cdddb1c6f78fb9a3b3a9293bd41' 'GGUF Q8_0 | 132.6 (13.5) | 433021 |  |  |  |  | '
+want 'unsloth/Ornith-1.5-122B-GGUF' '745bd742473a6cdddb1c6f78fb9a3b3a9293bd41' 'GGUF Q8_0 | 132.6 (13.5) | 448157 |  |  |  |  | '
 # 128.0 to 512.0 GB, popular #4: alibaba/qwen3.8-flash-next, needs 188.2 GB
-want 'unsloth/Qwen3.8-Flash-Next-GGUF' 'f5d175de2cf7f720d45d6064019a81fcf056e986' 'GGUF Q8_0 | 188.2 (64.4) | 217820 | 512GB #6 | 91.7 |  |  | 35.9'
+want 'unsloth/Qwen3.8-Flash-Next-GGUF' 'f5d175de2cf7f720d45d6064019a81fcf056e986' 'GGUF Q8_0 | 188.2 (64.4) | 207559 | 512GB #6 | 91.7 |  |  | 35.9'
 # 128.0 to 512.0 GB, best #1: tencent/hy4-flash, needs 232.8 GB
-want 'bartowski/Hy4-flash-GGUF' '3a28d75e940837c2f9b9bb8d50e0da77fad87455' 'GGUF Q8_0 | 232.8 | 29549 | 512GB #3 |  |  |  | 55.2'
+want 'bartowski/Hy4-flash-GGUF' '3a28d75e940837c2f9b9bb8d50e0da77fad87455' 'GGUF Q8_0 | 232.8 | 29200 | 512GB #3 |  |  |  | 55.2'
 # 128.0 to 512.0 GB, popular #1: nvidia/nemotron-3-super-120b-a12b, needs 128.5 GB
-want 'unsloth/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF' '036038fb30334a2d56a146c6f0d4871ab5edccbb' 'GGUF Q8_0 | 128.5 (12.5) | 698113 |  |  |  |  | '
+want 'unsloth/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF' '036038fb30334a2d56a146c6f0d4871ab5edccbb' 'GGUF Q8_0 | 128.5 (12.5) | 701032 |  |  |  |  | '
 # 128.0 to 512.0 GB, popular #2: deepreinforce/ornith-1.0-397b, needs 421.6 GB
-want 'bartowski/deepreinforce-ai_Ornith-1.0-397B-GGUF' 'c666f6f8393ac85c1c70ba7936710bf81a3e4c71' 'GGUF Q8_0 | 421.6 (18.9) | 422169 | 512GB #1 |  | 82.4 |  | '
+want 'bartowski/deepreinforce-ai_Ornith-1.0-397B-GGUF' 'c666f6f8393ac85c1c70ba7936710bf81a3e4c71' 'GGUF Q8_0 | 421.6 (18.9) | 436374 | 512GB #1 |  | 82.4 |  | '
 # 128.0 to 512.0 GB, popular #3: minimax/MiniMax-M3, needs 453.6 GB
-want 'unsloth/MiniMax-M3-GGUF' 'abdce34b5ab2e7dd9260130415c01a1f25561210' 'GGUF Q8_0 | 453.6 (28.5) | 264195 | 512GB #9 | 90.9 | 80.5 | 66.0 | '
+want 'unsloth/MiniMax-M3-GGUF' 'abdce34b5ab2e7dd9260130415c01a1f25561210' 'GGUF Q8_0 | 453.6 (28.5) | 214435 | 512GB #9 | 90.9 | 80.5 | 66.0 | '
 # 128.0 to 512.0 GB, best #3: stepfun/step-3.7-flash, needs 209.4 GB
-want 'stepfun-ai/Step-3.7-Flash-GGUF' '0b69336d2fd2adfdef9c66e425f7778196c31482' 'GGUF Q8_0 | 209.4 | 17270 | 512GB #12 |  | 76.5 | 59.6 | 47.2'
+want 'stepfun-ai/Step-3.7-Flash-GGUF' '0b69336d2fd2adfdef9c66e425f7778196c31482' 'GGUF Q8_0 | 209.4 | 17477 | 512GB #12 |  | 76.5 | 59.6 | 47.2'
 
 hoard 'unsloth/GLM-5.3-Flash-GGUF' 'a38483c8cd5df544f53d70fb281afe97369d5ab6' <<'EOF'
 160e942a8bb16d36c1cd8e2178566fe335d7c7985c6c2d0fe72238b91da7c328  unsloth/GLM-5.3-Flash-GGUF/.gitattributes
@@ -175,4 +175,4 @@ aeaae2a031515155e87b81ae00dc6698bc7c6162590f05989bace811f61192cc  stepfun-ai/Ste
 01f5b50071f41399c236947eed69145f24e4517be20915e373b6950301b5aa33  stepfun-ai/Step-3.7-Flash-GGUF/README.md
 EOF
 
-rm -f .m;exit ${failed-0}
+exit ${failed-0}

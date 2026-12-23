@@ -6,44 +6,44 @@
 #   pick --since 2026-01 --before 2026-07 --memory 12GB --popular 10
 #   pick --since 2026-01 --before 2026-07 --resident 12GB --popular 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
-hub=https://huggingface.co rdme=README.md
+hub=https://huggingface.co rdme=README.md h=.hoard
 want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-mkdir -p .hoard
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # up to 12.0 GB, popular #1: openbmb/minicpm5-2b, needs 1.4 GB
-want 'mlx-community/MiniCPM5-2B-mlx-4Bit' '86ad5182c5a8532a4681ab972011d34c3b89477a' 'MLX 4-bit | 1.4 | 1316516 |  |  |  |  | '
+want 'mlx-community/MiniCPM5-2B-mlx-4Bit' '86ad5182c5a8532a4681ab972011d34c3b89477a' 'MLX 4-bit | 1.4 | 1330205 |  |  |  |  | '
 # up to 12.0 GB, popular #2: openbmb/minicpm-v-4.7-1b, needs 2.7 GB
-want 'mlx-community/MiniCPM-V-4.7-1B-4bit' '13caa569f70e4b68b0ad7dd9574f15a241b34a7d' 'MLX 4-bit | 2.7 | 536577 |  |  |  |  | '
+want 'mlx-community/MiniCPM-V-4.7-1B-4bit' '13caa569f70e4b68b0ad7dd9574f15a241b34a7d' 'MLX 4-bit | 2.7 | 543536 |  |  |  |  | '
 # up to 12.0 GB, popular #3: liquid/lfm3-1.7b, needs 1.0 GB
-want 'LiquidAI/LFM3-1.7B-MLX-4bit' '91f34088d6946482cbcae11b85d4657093618c34' 'MLX 4-bit | 1.0 | 134285 |  |  |  |  | '
+want 'LiquidAI/LFM3-1.7B-MLX-4bit' '356383899812cb71b07f5a0620e0835d316aa3f4' 'MLX 4-bit | 1.0 | 147877 |  |  |  |  | '
 # up to 12.0 GB, popular #4: ibm/granite-4.2-8b, needs 5.0 GB
-want 'lmstudio-community/granite-4.2-8b-MLX-4bit' '1cfd523c66d94e2697af82cd968368d050166af4' 'MLX 4-bit | 5.0 | 73268 |  |  |  |  | '
+want 'lmstudio-community/granite-4.2-8b-MLX-4bit' '1cfd523c66d94e2697af82cd968368d050166af4' 'MLX 4-bit | 5.0 | 73416 |  |  |  |  | '
 # up to 12.0 GB, popular #5: nvidia/nemotron-3.5-bolt-e4b, needs 7.5 GB
-want 'mlx-community/NVIDIA-Nemotron-3.5-Bolt-E4B-OptiQ-4bit' '5d2ed99764cfb19274979b3208b2b3b5255d8d30' 'MLX 4-bit | 7.5 | 25145 |  |  |  |  | '
+want 'mlx-community/NVIDIA-Nemotron-3.5-Bolt-E4B-OptiQ-4bit' '5d2ed99764cfb19274979b3208b2b3b5255d8d30' 'MLX 4-bit | 7.5 | 25385 |  |  |  |  | '
 # up to 12.0 GB, popular #1: alibaba/qwen3.5-4b, needs 3.1 GB
-want 'mlx-community/Qwen3.5-4B-MLX-4bit' '32f3e8ecf65426fc3306969496342d504bfa13f3' 'MLX 4-bit | 3.1 | 3496219 |  |  |  |  | '
+want 'mlx-community/Qwen3.5-4B-MLX-4bit' '32f3e8ecf65426fc3306969496342d504bfa13f3' 'MLX 4-bit | 3.1 | 3500491 |  |  |  |  | '
 # up to 12.0 GB, popular #2: google/gemma-4-E4B-it, needs 6.9 GB
-want 'lmstudio-community/gemma-4-E4B-it-MLX-4bit' 'ce713a0013bb7090305edfb8e3773a07ccae35c1' 'MLX 4-bit | 6.9 | 3235541 |  |  |  |  | '
+want 'lmstudio-community/gemma-4-E4B-it-MLX-4bit' 'ce713a0013bb7090305edfb8e3773a07ccae35c1' 'MLX 4-bit | 6.9 | 3231366 |  |  |  |  | '
 # up to 12.0 GB, popular #3: alibaba/qwen3.5-9b, needs 6.0 GB
-want 'lmstudio-community/Qwen3.5-9B-MLX-4bit' 'b455506b0f574c74616dbcd56879bde38fafcff3' 'MLX 4-bit | 6.0 | 3135737 |  | 79.0 |  |  | '
+want 'lmstudio-community/Qwen3.5-9B-MLX-4bit' 'b455506b0f574c74616dbcd56879bde38fafcff3' 'MLX 4-bit | 6.0 | 3119097 |  | 79.0 |  |  | '
 # up to 12.0 GB, popular #4: google/gemma-4-E2B-it, needs 4.4 GB
-want 'lmstudio-community/gemma-4-E2B-it-MLX-4bit' '31512dab743c73974a99795270031a6f85072d94' 'MLX 4-bit | 4.4 | 2371207 |  |  |  |  | '
+want 'lmstudio-community/gemma-4-E2B-it-MLX-4bit' '31512dab743c73974a99795270031a6f85072d94' 'MLX 4-bit | 4.4 | 2340587 |  |  |  |  | '
 # up to 12.0 GB, popular #5: alibaba/qwen3.5-2b, needs 1.7 GB
-want 'mlx-community/Qwen3.5-2B-MLX-4bit' '93760be4f1f69842a46bc13dbdc0f19e291392a3' 'MLX 4-bit | 1.7 | 2179646 |  |  |  |  | '
+want 'mlx-community/Qwen3.5-2B-MLX-4bit' '93760be4f1f69842a46bc13dbdc0f19e291392a3' 'MLX 4-bit | 1.7 | 2199321 |  |  |  |  | '
 # up to 12.0 GB, popular #6: alibaba/qwen3.5-0.8b, needs 0.7 GB
-want 'lmstudio-community/Qwen3.5-0.8B-MLX-4bit' 'c9892b0295bceb223ffd3229aebd5a7ac73bb849' 'MLX 4-bit | 0.7 | 1713807 |  |  |  |  | '
+want 'lmstudio-community/Qwen3.5-0.8B-MLX-4bit' 'c9892b0295bceb223ffd3229aebd5a7ac73bb849' 'MLX 4-bit | 0.7 | 1701175 |  |  |  |  | '
 # up to 12.0 GB, popular #7: google/gemma-4-12b-it, needs 6.8 GB
-want 'lmstudio-community/gemma-4-12B-it-MLX-4bit' 'f45bda5639cf187cd5f127a5484813f5f1e3a6ad' 'MLX 4-bit | 6.8 | 1448237 |  |  |  |  | '
+want 'lmstudio-community/gemma-4-12B-it-MLX-4bit' 'f45bda5639cf187cd5f127a5484813f5f1e3a6ad' 'MLX 4-bit | 6.8 | 1416364 |  |  |  |  | '
 # up to 12.0 GB, popular #8: openbmb/minicpm5-1b, needs 0.9 GB
-want 'mlx-community/MiniCPM5-1B-OptiQ-4bit' '935dd26f1ce9f3596d7ecd04014a704592b70dcc' 'MLX 4-bit | 0.9 | 256413 |  |  |  |  | '
+want 'mlx-community/MiniCPM5-1B-OptiQ-4bit' '935dd26f1ce9f3596d7ecd04014a704592b70dcc' 'MLX 4-bit | 0.9 | 258059 |  |  |  |  | '
 # up to 12.0 GB, popular #9: alibaba/qwen3.5-9b-base, needs 6.0 GB
-want 'mlx-community/Qwen3.5-9B-4bit' '8b2b98c00a6b4d291155e4890773ca8f769aee53' 'MLX 4-bit | 6.0 | 213252 |  |  |  |  | '
+want 'mlx-community/Qwen3.5-9B-4bit' '8b2b98c00a6b4d291155e4890773ca8f769aee53' 'MLX 4-bit | 6.0 | 215397 |  |  |  |  | '
 # up to 12.0 GB, popular #10: cohere/tiny-aya-fire, needs 1.9 GB
-want 'mlx-community/tiny-aya-fire-4bit' '54a217cc287e02b52447270be4c7dbddfb1d9a72' 'MLX 4-bit | 1.9 | 263 |  |  |  |  | '
+want 'mlx-community/tiny-aya-fire-4bit' '54a217cc287e02b52447270be4c7dbddfb1d9a72' 'MLX 4-bit | 1.9 | 261 |  |  |  |  | '
 
 hoard 'mlx-community/MiniCPM5-2B-mlx-4Bit' '86ad5182c5a8532a4681ab972011d34c3b89477a' <<'EOF'
 11ad7efa24975ee4b0c3c3a38ed18737f0658a5f75a0a96787b576a78a023361  mlx-community/MiniCPM5-2B-mlx-4Bit/.gitattributes
@@ -73,11 +73,11 @@ be74f538ac586f2daac1ede56d421e915d196fba24171bc8fcd05256e42108bc  mlx-community/
 cef275f5ad2d8418f75c0a76061deecbd554d3792bde1a4c26f73f072d7028c6  mlx-community/MiniCPM-V-4.7-1B-4bit/validation.json
 EOF
 
-hoard 'LiquidAI/LFM3-1.7B-MLX-4bit' '91f34088d6946482cbcae11b85d4657093618c34' <<'EOF'
+hoard 'LiquidAI/LFM3-1.7B-MLX-4bit' '356383899812cb71b07f5a0620e0835d316aa3f4' <<'EOF'
 34448b82c17d60fec9b65b1f093c115ddbaadc04beb1b0140b6bfed2e012a930  LiquidAI/LFM3-1.7B-MLX-4bit/.gitattributes
 4d28ca14dedc0b3d0fcc2b3339f0e79931faa33874f3d24f522183a8fc70068c  LiquidAI/LFM3-1.7B-MLX-4bit/LICENSE
 95463484e692759e73dcc7383ec41115d23f710480471a79f0ca0b210497a6a3  LiquidAI/LFM3-1.7B-MLX-4bit/README.md
-306497f109439afcfa248f4ef5800601de24942e2981d632ae63fc5c070ceb12  LiquidAI/LFM3-1.7B-MLX-4bit/chat_template.jinja
+31b100ed996c59f5534900acd5ad3372b0176e57e8ed59d16c35bee4d6286219  LiquidAI/LFM3-1.7B-MLX-4bit/chat_template.jinja
 7df2ea819f9a31b770192a0a9dc1b7953a7dd8c41b816cc3905bbec99ef332bd  LiquidAI/LFM3-1.7B-MLX-4bit/config.json
 176cced35657aedfea7d7002221360582d1c05fcaca882c21508bc3a73b282e5  LiquidAI/LFM3-1.7B-MLX-4bit/configuration_lfm3.py
 0095ba7158e938b1e2d3082d412f00d8be85e42cbbd7608b63866f7a081cf270  LiquidAI/LFM3-1.7B-MLX-4bit/generation_config.json
@@ -263,4 +263,4 @@ hoard 'mlx-community/tiny-aya-fire-4bit' '54a217cc287e02b52447270be4c7dbddfb1d9a
 75f4022f6fd4956563ea594e37f9d2097cf84e56d422be1b972d545213bb11ee  mlx-community/tiny-aya-fire-4bit/tokenizer_config.json
 EOF
 
-rm -f .m;exit ${failed-0}
+exit ${failed-0}

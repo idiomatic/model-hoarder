@@ -4,24 +4,24 @@
 #   pick --since 2026-07 --memory 128GB..512GB --best 3 --one-per-lab
 #   pick --since 2026-01 --before 2026-07 --memory 128GB..512GB --best 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
-hub=https://huggingface.co rdme=README.md
+hub=https://huggingface.co rdme=README.md h=.hoard
 want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-mkdir -p .hoard
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # 128.0 to 512.0 GB, best #1: tencent/hy4-preview, needs 433.4 GB
-want 'mlx-community/Hy4-preview-4bit' '6c83660fe83ef0626bfbb70d7281cfb77d3f4245' 'MLX 4-bit | 433.4 (27.6) | 7126 | 512GB #7 | 92.3 |  | 85.4 | 57.3'
+want 'mlx-community/Hy4-preview-4bit' '6c83660fe83ef0626bfbb70d7281cfb77d3f4245' 'MLX 4-bit | 433.4 (27.6) | 7055 | 512GB #7 | 92.3 |  | 85.4 | 57.3'
 # 128.0 to 512.0 GB, best #2: zhipuai/glm-5.3-flash, needs 204.0 GB
-want 'mlx-community/GLM-5.3-Flash-4bit' 'fa04cbc3622b16aa7475404060b05e506d81bd4e' 'MLX 4-bit | 204.0 (16.1) | 2869599 | 512GB #9 | 90.2 |  | 84.3 | 55.3'
+want 'mlx-community/GLM-5.3-Flash-4bit' 'fa04cbc3622b16aa7475404060b05e506d81bd4e' 'MLX 4-bit | 204.0 (16.1) | 2761530 | 512GB #9 | 90.2 |  | 84.3 | 55.3'
 # 128.0 to 512.0 GB, best #1: zhipuai/glm-5.2, needs 418.3 GB
-want 'mlx-community/GLM-5.2-4bit' '6832ff4c65e23ed5737d244de196d5a6024fe55b' 'MLX 4-bit | 418.3 (28.4) | 668687 | 512GB #11 | 91.2 |  | 82.7 | 54.7'
+want 'mlx-community/GLM-5.2-4bit' '6832ff4c65e23ed5737d244de196d5a6024fe55b' 'MLX 4-bit | 418.3 (28.4) | 693201 | 512GB #11 | 91.2 |  | 82.7 | 54.7'
 # 128.0 to 512.0 GB, best #2: deepseek/deepseek-v4-flash, needs 160.2 GB
-want 'mlx-community/deepseek-ai-DeepSeek-V4-Flash-4bit' 'd2cb53706cb4f714249997be6542a438b7418465' 'MLX 4-bit | 160.2 (11.2) | 525932 | 512GB #15 | 88.1 | 79.0 |  | 45.1'
+want 'mlx-community/deepseek-ai-DeepSeek-V4-Flash-4bit' 'd2cb53706cb4f714249997be6542a438b7418465' 'MLX 4-bit | 160.2 (11.2) | 511097 | 512GB #15 | 88.1 | 79.0 |  | 45.1'
 # 128.0 to 512.0 GB, best #3: minimax/MiniMax-M3, needs 241.5 GB
-want 'mlx-community/MiniMax-M3-4bit' '29909f4575501289881466f3b3bd910fdc95bc7c' 'MLX 4-bit | 241.5 (15.2) | 264195 | 512GB #16 | 90.9 | 80.5 | 66.0 | '
+want 'mlx-community/MiniMax-M3-4bit' '29909f4575501289881466f3b3bd910fdc95bc7c' 'MLX 4-bit | 241.5 (15.2) | 214435 | 512GB #16 | 90.9 | 80.5 | 66.0 | '
 
 hoard 'mlx-community/Hy4-preview-4bit' '6c83660fe83ef0626bfbb70d7281cfb77d3f4245' <<'EOF'
 11ad7efa24975ee4b0c3c3a38ed18737f0658a5f75a0a96787b576a78a023361  mlx-community/Hy4-preview-4bit/.gitattributes
@@ -438,4 +438,4 @@ ced0f8d85d73f8722fecb26033d2d91ecf4a4e5112c91ce1b1522ca7edd0943d  mlx-community/
 b44c066b5dc34c800c4e3ecbd85f3e95ce3bfdbf8a5fe30223e005175103578a  mlx-community/MiniMax-M3-4bit/vocab.json
 EOF
 
-rm -f .m;exit ${failed-0}
+exit ${failed-0}

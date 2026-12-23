@@ -6,26 +6,26 @@
 #   pick --since 2026-01 --before 2026-07 --memory 12GB..32GB --popular 3 --one-per-lab
 #   pick --since 2026-01 --before 2026-07 --memory 12GB..32GB --best 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
-hub=https://huggingface.co rdme=README.md
+hub=https://huggingface.co rdme=README.md h=.hoard
 want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-mkdir -p .hoard
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # 12.0 to 32.0 GB, popular #1: alibaba/qwen3.8-27b, needs 29.0 GB
-want 'unsloth/Qwen3.8-27B-GGUF' '4af51b3542f775b0a8e4b310bfb3f17e01c306c9' 'GGUF Q8_0 | 29.0 | 3292008 |  | 89.2 |  | 73.0 | 30.8'
+want 'unsloth/Qwen3.8-27B-GGUF' '4af51b3542f775b0a8e4b310bfb3f17e01c306c9' 'GGUF Q8_0 | 29.0 | 3282644 |  | 89.2 |  | 73.0 | 30.8'
 # 12.0 to 32.0 GB, popular #2: meta/muse-glimmer-1.5, needs 29.6 GB
-want 'unsloth/Muse-Glimmer-1.5-30B-GGUF' '3fd47b689ebdc2e160b537717cae869a85e1811a' 'GGUF Q8_0 | 29.6 | 1359753 |  |  |  |  | '
+want 'unsloth/Muse-Glimmer-1.5-30B-GGUF' '3fd47b689ebdc2e160b537717cae869a85e1811a' 'GGUF Q8_0 | 29.6 | 1575723 |  |  |  |  | '
 # 12.0 to 32.0 GB, popular #3: thinkingmachines/inkling-2-mini, needs 27.8 GB
-want 'lmstudio-community/Inkling-2-Mini-GGUF' '23c938b028945d4b0fa9f71fb603b5cd1a683e71' 'GGUF Q8_0 | 27.8 (3.6) | 565418 |  | 86.9 |  |  | '
+want 'lmstudio-community/Inkling-2-Mini-GGUF' '23c938b028945d4b0fa9f71fb603b5cd1a683e71' 'GGUF Q8_0 | 27.8 (3.6) | 552678 |  | 86.9 |  |  | '
 # 12.0 to 32.0 GB, popular #1: google/gemma-4-26b-a4b-it, needs 26.9 GB
-want 'unsloth/gemma-4-26B-A4B-it-GGUF' 'c099eb48e663fd284577b04978a94ffccb261841' 'GGUF Q8_0 | 26.9 (4.2) | 2814776 |  | 73.2 |  |  | '
+want 'unsloth/gemma-4-26B-A4B-it-GGUF' 'c099eb48e663fd284577b04978a94ffccb261841' 'GGUF Q8_0 | 26.9 (4.2) | 2780246 |  | 73.2 |  |  | '
 # 12.0 to 32.0 GB, popular #3: alibaba/qwen3.5-27b, needs 28.6 GB
-want 'unsloth/Qwen3.5-27B-GGUF' '3221f178a6b842d04f1fb42f1c413534adcc0a6a' 'GGUF Q8_0 | 28.6 | 1408851 |  |  | 72.4 |  | '
+want 'unsloth/Qwen3.5-27B-GGUF' '3221f178a6b842d04f1fb42f1c413534adcc0a6a' 'GGUF Q8_0 | 28.6 | 1410358 |  |  | 72.4 |  | '
 # 12.0 to 32.0 GB, popular #5: zhipuai/glm-4.7-flash, needs 31.8 GB
-want 'unsloth/GLM-4.7-Flash-GGUF' '0d32489ecb9db6d2a4fc93bd27ef01519f95474d' 'GGUF Q8_0 | 31.8 (5.3) | 602723 |  | 60.5 | 59.2 |  | '
+want 'unsloth/GLM-4.7-Flash-GGUF' '0d32489ecb9db6d2a4fc93bd27ef01519f95474d' 'GGUF Q8_0 | 31.8 (5.3) | 588537 |  | 60.5 | 59.2 |  | '
 
 hoard 'unsloth/Qwen3.8-27B-GGUF' '4af51b3542f775b0a8e4b310bfb3f17e01c306c9' <<'EOF'
 2211c7be3d9f3881300aa11adde846b4d87e5765609acc86043f37c03ec33454  unsloth/Qwen3.8-27B-GGUF/.gitattributes
@@ -66,4 +66,4 @@ hoard 'unsloth/GLM-4.7-Flash-GGUF' '0d32489ecb9db6d2a4fc93bd27ef01519f95474d' <<
 c3ca90d7a4c4969a151d58f48d3672d1a2f0b95d90a5856a125c169918730aec  unsloth/GLM-4.7-Flash-GGUF/README.md
 EOF
 
-rm -f .m;exit ${failed-0}
+exit ${failed-0}

@@ -4,24 +4,24 @@
 #   pick --since 2026-07 --memory 12GB..32GB --popular 3 --one-per-lab
 #   pick --since 2026-01 --before 2026-07 --memory 12GB..32GB --popular 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
-hub=https://huggingface.co rdme=README.md
+hub=https://huggingface.co rdme=README.md h=.hoard
 want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-mkdir -p .hoard
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # 12.0 to 32.0 GB, popular #1: alibaba/qwen3.8-27b, needs 29.5 GB
-want 'lmstudio-community/Qwen3.8-27B-MLX-8bit' '241ebb5f1d60b122fd653da658836a55feb9e2b0' 'MLX 8-bit | 29.5 | 3292008 |  | 89.2 |  | 73.0 | 30.8'
+want 'lmstudio-community/Qwen3.8-27B-MLX-8bit' '241ebb5f1d60b122fd653da658836a55feb9e2b0' 'MLX 8-bit | 29.5 | 3282644 |  | 89.2 |  | 73.0 | 30.8'
 # 12.0 to 32.0 GB, popular #2: liquid/lfm2.5-24b-a2b, needs 25.5 GB
-want 'LiquidAI/LFM2.5-24B-A2B-MLX-8bit' '67ab417dd02d0c9545802a726df668620eae049d' 'MLX 8-bit | 25.5 (2.1) | 17182 |  |  |  |  | '
+want 'LiquidAI/LFM2.5-24B-A2B-MLX-8bit' '67ab417dd02d0c9545802a726df668620eae049d' 'MLX 8-bit | 25.5 (2.1) | 17099 |  |  |  |  | '
 # 12.0 to 32.0 GB, popular #1: google/gemma-4-26b-a4b-it, needs 28.0 GB
-want 'lmstudio-community/gemma-4-26B-A4B-it-MLX-8bit' '8be9e26804e8153e504a86d4b2fafc4b38aa20fb' 'MLX 8-bit | 28.0 (4.3) | 2814776 |  | 73.2 |  |  | '
+want 'lmstudio-community/gemma-4-26B-A4B-it-MLX-8bit' '8be9e26804e8153e504a86d4b2fafc4b38aa20fb' 'MLX 8-bit | 28.0 (4.3) | 2780246 |  | 73.2 |  |  | '
 # 12.0 to 32.0 GB, popular #3: alibaba/qwen3.6-27b, needs 29.5 GB
-want 'lmstudio-community/Qwen3.6-27B-MLX-8bit' '75c2bb5358faad8cea31345d1112d79544a3d311' 'MLX 8-bit | 29.5 | 1221253 |  | 85.9 | 77.2 | 63.4 | '
+want 'lmstudio-community/Qwen3.6-27B-MLX-8bit' '75c2bb5358faad8cea31345d1112d79544a3d311' 'MLX 8-bit | 29.5 | 1178396 |  | 85.9 | 77.2 | 63.4 | '
 # 12.0 to 32.0 GB, popular #4: zhipuai/glm-4.7-flash, needs 31.8 GB
-want 'lmstudio-community/GLM-4.7-Flash-MLX-8bit' '0eca07a0c2944693945f21a18cf663722e3186b9' 'MLX 8-bit | 31.8 (5.3) | 602723 |  | 60.5 | 59.2 |  | '
+want 'lmstudio-community/GLM-4.7-Flash-MLX-8bit' '0eca07a0c2944693945f21a18cf663722e3186b9' 'MLX 8-bit | 31.8 (5.3) | 588537 |  | 60.5 | 59.2 |  | '
 
 hoard 'lmstudio-community/Qwen3.8-27B-MLX-8bit' '241ebb5f1d60b122fd653da658836a55feb9e2b0' <<'EOF'
 34448b82c17d60fec9b65b1f093c115ddbaadc04beb1b0140b6bfed2e012a930  lmstudio-community/Qwen3.8-27B-MLX-8bit/.gitattributes
@@ -119,4 +119,4 @@ c0983f660f1861cc40fc5ff1f90197eac76e549a34a1e70ab399e4a45443c248  lmstudio-commu
 1615d3f4757afb20da7c657c446030006178f3b2ae8c4f7e96ee8358d2abb8e0  lmstudio-community/GLM-4.7-Flash-MLX-8bit/tokenizer_config.json
 EOF
 
-rm -f .m;exit ${failed-0}
+exit ${failed-0}

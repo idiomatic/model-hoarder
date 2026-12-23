@@ -8,36 +8,36 @@
 #   pick --since 2026-01 --before 2026-07 --resident 12GB --popular 3 --one-per-lab
 #   pick --since 2026-01 --before 2026-07 --resident 12GB --best 3 --one-per-lab
 # Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
-hub=https://huggingface.co rdme=README.md
+hub=https://huggingface.co rdme=README.md h=.hoard
 want(){ grep -sqF "$2" $rdme||echo "| [$1]($hub/$1/tree/$2) | $3 | wanted |">>$rdme;}
-hoard(){ cat>.m;cmp -s .m $1.sha256&&return;echo $1;(cd .hoard&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" ../.m|paste -sd, -)}"&&! sha256sum -c ../.m 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mkdir -p ${1%/*}&&mv .hoard/$1 $1&&mv .m $1.sha256||failed=1;}
-mkdir -p .hoard
+hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -fLZ --parallel-max 4 -C - --create-dirs -o'#1/#2' "$hub/{$1}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "/$2/s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+mkdir -p $h
 
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # up to 12.0 GB, popular #1 of its lab: openbmb/minicpm5-2b, needs 2.7 GB
-want 'bartowski/MiniCPM5-2B-GGUF' '31fee0334c4ed9f1e079afe586ba30cb83e0f883' 'GGUF Q8_0 | 2.7 | 1316516 |  |  |  |  | '
+want 'bartowski/MiniCPM5-2B-GGUF' '31fee0334c4ed9f1e079afe586ba30cb83e0f883' 'GGUF Q8_0 | 2.7 | 1330205 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: mistral/mistral-5-nano, needs 3.5 GB
-want 'unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF' '230bd63684ec5070de38c6feecec8ce2767de429' 'GGUF Q8_0 | 3.5 (3.9) | 29753 |  |  |  |  | '
+want 'unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF' '230bd63684ec5070de38c6feecec8ce2767de429' 'GGUF Q8_0 | 3.5 (3.9) | 34632 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: liquid/lfm3-1.7b, needs 1.8 GB
-want 'LiquidAI/LFM3-1.7B-GGUF' 'cd0c74c575b5c416f3011b5b4c298077f26ca8c2' 'GGUF Q8_0 | 1.8 | 134285 |  |  |  |  | '
+want 'LiquidAI/LFM3-1.7B-GGUF' 'cd0c74c575b5c416f3011b5b4c298077f26ca8c2' 'GGUF Q8_0 | 1.8 | 147877 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: tencent/hy-mt3-1.8b, needs 1.9 GB
-want 'tencent/Hy-MT3-1.8B-GGUF' '02969629feae5b30a9c084179517a5de188f8862' 'GGUF Q8_0 | 1.9 | 8498 |  |  |  |  | '
+want 'tencent/Hy-MT3-1.8B-GGUF' '02969629feae5b30a9c084179517a5de188f8862' 'GGUF Q8_0 | 1.9 | 8937 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: ibm/granite-4.2-8b, needs 9.3 GB
-want 'ibm-granite/granite-4.2-8b-GGUF' '40810e10af3567962da08f06a982d795f4238bd5' 'GGUF Q8_0 | 9.3 | 73268 |  |  |  |  | '
+want 'ibm-granite/granite-4.2-8b-GGUF' '40810e10af3567962da08f06a982d795f4238bd5' 'GGUF Q8_0 | 9.3 | 73416 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: inclusionai/ling-3.0-tiny, needs 8.4 GB
-want 'bartowski/Ling-3.0-tiny-GGUF' 'ea072726af0d2e8ba325b2f90fc0efa762105a91' 'GGUF Q8_0 | 8.4 (1.5) | 12413 |  |  |  |  | '
+want 'bartowski/Ling-3.0-tiny-GGUF' 'ea072726af0d2e8ba325b2f90fc0efa762105a91' 'GGUF Q8_0 | 8.4 (1.5) | 12394 |  |  |  |  | '
 # resident up to 12.0 GB, popular #1: recursive/flint, needs 2.1 GB
-want 'unsloth/flint-GGUF' '20468edfc38ab43d6914cc88b08cbecb05d0fc62' 'GGUF Q8_0 | 42.3 (3.0) | 46959 |  | 74.0 |  |  | '
+want 'unsloth/flint-GGUF' '20468edfc38ab43d6914cc88b08cbecb05d0fc62' 'GGUF Q8_0 | 42.3 (3.0) | 44715 |  | 74.0 |  |  | '
 # up to 12.0 GB, popular #1 of its lab: alibaba/qwen3.5-4b, needs 4.5 GB
-want 'unsloth/Qwen3.5-4B-GGUF' 'e87f176479d0855a907a41277aca2f8ee7a09523' 'GGUF Q8_0 | 4.5 | 3496219 |  |  |  |  | '
+want 'unsloth/Qwen3.5-4B-GGUF' 'e87f176479d0855a907a41277aca2f8ee7a09523' 'GGUF Q8_0 | 4.5 | 3500491 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: google/gemma-4-E4B-it, needs 8.2 GB
-want 'unsloth/gemma-4-E4B-it-GGUF' 'bfc15c382204943c3a8fff0c750b94ae2364d7a3' 'GGUF Q8_0 | 8.2 | 3235541 |  |  |  |  | '
+want 'unsloth/gemma-4-E4B-it-GGUF' 'bfc15c382204943c3a8fff0c750b94ae2364d7a3' 'GGUF Q8_0 | 8.2 | 3231366 |  |  |  |  | '
 # up to 12.0 GB, popular #1 of its lab: deepreinforce/ornith-1.0-9b, needs 9.5 GB
-want 'lmstudio-community/Ornith-1.0-9B-GGUF' 'a08035c0ca9285763a4daa9db5bef8fa47695ac4' 'GGUF Q8_0 | 9.5 | 833260 |  |  | 69.4 |  | '
+want 'lmstudio-community/Ornith-1.0-9B-GGUF' 'a08035c0ca9285763a4daa9db5bef8fa47695ac4' 'GGUF Q8_0 | 9.5 | 859921 |  |  | 69.4 |  | '
 # up to 12.0 GB, popular #1 of its lab: tencent/hy-mt2-1.8b, needs 1.9 GB
-want 'tencent/Hy-MT2-1.8B-GGUF' '6c541cd9ceb0f6ae60efb2c29fb597a498203db1' 'GGUF Q8_0 | 1.9 | 19636 |  |  |  |  | '
+want 'tencent/Hy-MT2-1.8B-GGUF' '6c541cd9ceb0f6ae60efb2c29fb597a498203db1' 'GGUF Q8_0 | 1.9 | 19295 |  |  |  |  | '
 
 hoard 'bartowski/MiniCPM5-2B-GGUF' '31fee0334c4ed9f1e079afe586ba30cb83e0f883' <<'EOF'
 472dbd6ec9e1a4ab560fcd11883acf5f2887684d14a1bc1ccc262276ae783d52  bartowski/MiniCPM5-2B-GGUF/.gitattributes
@@ -211,4 +211,4 @@ b3fa0a34984979c7bb9022ff9c260e0ea0207d7388515c46db601a97237165d6  tencent/Hy-MT2
 59dc37a2f5dc93c04ccc64e6550edc2d10ccb5b2e25b4789e657cc2b5a4084fa  tencent/Hy-MT2-1.8B-GGUF/train/tools/convert_ckpt_to_outer.py
 EOF
 
-rm -f .m;exit ${failed-0}
+exit ${failed-0}
