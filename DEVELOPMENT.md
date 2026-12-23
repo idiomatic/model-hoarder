@@ -83,12 +83,24 @@ From the security audit of December 22, 2026, at `bccfaed`, by trust boundary; n
 * **Sound:** the token's origin check, file checks, and character set; redirects capped and not followed by std; no decompression; bodies in fixed buffers; cache keys the SHA-256 of the full URL; every script value allow-listed (no shell, awk, glob, or Markdown injection); curl drops the token on cross-host redirects (8.14.1); the TOML parser's bounds; CI pinned by commit, Zig by SHA-256, tokens read-only but the release job's.
 * **Not covered:** std's TLS, proxy, and HTTP framing; Windows token permissions; BusyBox and GNU tools and Linux for S-L7; real terminals for S-L8; long fuzzing.
 
+### Security, second audit
+
+From the security audit of December 23, 2026, at `8031cf4`, covering `bccfaed..8031cf4`: the script's redesign, the removal of `--archive`, and the first audit's fixes. Stale claims in [SECURITY.md](SECURITY.md) were fixed with it; these remain. Kept out of anything pushed until the user decides.
+
+* **S2-M1, a differing manifest deletes the folder:** [src/script/root.zig:309](src/script/root.zig)'s `hoard` replaces a repository whose manifest in place differs from its own with `rm -rf`, after fetching its own selection. Scripts selecting different files of one repository (today `unsloth/Qwen3.8-Flash-Next-GGUF`, `unsloth/MiniMax-M3.1-Flash-GGUF`, and `unsloth/Qwen3.5-122B-A10B-GGUF`) alternate it, refetching 100–250 GB each time; a script received from another archivist replaces a copy the user holds. Fix: skip when the manifest in place holds every line of the script's, else keep the folder's files, fetch the rest, and write the union, a new line replacing an old one for the same path.
+* **S2-L1, concurrent runs:** two scripts run at once in one folder share `.m` and `.hoard/`, not only the index, so one could check or move with the other's manifest; Podman's `--name` prevents it. Fix: extend the documented limit, or name `.m` per repository.
+* **S2-L2, many small requests:** [src/main.zig:927](src/main.zig) hashes every small file a listing names, each its own request with a 300-second deadline; the 256 MiB total counts bytes, so a hostile endpoint naming 100,000 one-byte files prolongs a run without end. Fix: cap the small files hashed per repository, as at a few hundred, or give a repository a deadline.
+* **S2-L3, fixed names in the archive's root:** `.m` and `README.md~` are overwritten if the user has files so named. Fix: accept as a `Limit:` in [docs/download-script.md](docs/download-script.md).
+* **S2-I, smaller points:** a deadline can't interrupt a step that ignores cancellation, perhaps DNS or a TLS handshake ([src/main.zig:847](src/main.zig)), untested; without concurrency in `Io`, every request fails as unreachable, safe but unclear; an `http` loopback endpoint may redirect to `http` elsewhere, the token still withheld ([src/main.zig:899](src/main.zig)); `localhost` is trusted by name, so a resolver mapping it elsewhere gets the token over `http` ([src/script/root.zig:172](src/script/root.zig)).
+* **Sound:** every value from the Hub or models.dev reaching the script passes the generator's validators; the script's unquoted `$1`, `echo`, and here-documents are safe for those values; the token stays in its file, read by curl; `--archive`'s removal left no code or limit behind; prior findings S-L2, S-L8, and S-L9 are unchanged, S-I partly fixed, as [SECURITY.md](SECURITY.md) now lists the totals.
+* **Not covered:** `std`'s HTTP, TLS, proxy, and cancellation; DNS; fuzzing; BusyBox beyond the runs recorded in [docs/download-script.md](docs/download-script.md).
+
 ## Routine
 
 | Task | Last | Commit |
 |---|---|---|
 | Code review | 2026-12-22 | `48a84bb` |
-| Security audit | 2026-12-22 | `bccfaed` |
+| Security audit | 2026-12-23 | `8031cf4` |
 | Documentation audit | Never | |
 
 [^user]: The user's description when creating the project.
