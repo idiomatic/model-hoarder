@@ -1543,8 +1543,7 @@ fn pickJob(r: *Run, options: PickOptions) !?[]Wanted {
         total += p.choice.size;
         var note: Io.Writer.Allocating = .init(arena);
         const w = &note.writer;
-        try w.print("{f}, {s} #{d}{s}: {s}, needs {f}; {d} downloads", .{ Band{ .rule = rule }, @tagName(rule.by), p.rank, if (rule.labs == .top_labs) " of its lab" else "", id, script.gb(p.choice.memory), c.popularity });
-        if (p.score) |s| try w.print("; score {d:.2} among its size", .{s});
+        try w.print("{f}, {s} #{d}{s}: {s}, needs {f}", .{ Band{ .rule = rule }, @tagName(rule.by), p.rank, if (rule.labs == .top_labs) " of its lab" else "", id, script.gb(p.choice.memory) });
         var facts = try factsOf(arena, p.choice, c, rule, pick.scoreRank(peer_scores, p.candidate));
         try keepFit(r.stderr, id, &facts);
         try out.append(arena, .{

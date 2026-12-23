@@ -22,7 +22,7 @@ Each gets a fuzz target run by `zig build test` (briefly) and `zig build test --
 
 ## Other defenses
 
-* **Script:** every path and URL is checked against an allow-list before it's written, and writing fails if one doesn't pass; files with other names are left out with a warning. Run, it refuses a folder holding any symbolic link before writing anything; one planted mid-run isn't caught, so the archive must be writable only by the account running it ([download-script.md](docs/download-script.md#running-it)).
+* **Script:** every path and URL is checked against an allow-list before it's written, and writing fails if one doesn't pass; files with other names are left out with a warning. Run, it follows symbolic links, so it must run in a folder no one else can write to, as [docs/download-script.md](docs/download-script.md#running-it) says.
 * **Token:** read from a file that mustn't be readable by group or others; sent only over https, or http on loopback, never after a redirect from https to http, and only to the endpoint's own origin, never on a redirect elsewhere, as `std.http.Client` would ([ziglang/zig#37829](https://codeberg.org/ziglang/zig/issues/37829)). Never written into the script: `hoard` has curl read the downloader's own token file for a gated repository.
 * **Cache:** the Hub's answers, some fetched with the token, kept in the user's private cache folder (0700, entries 0600); an entry is checked for its header and exact length, and its body goes to the same parsers as a fresh answer, so a tampered entry is no worse than a tampered Hub.
 * **Corrections:** trusted, as part of this repository, but read with the same fuzzed TOML parser and limited to five fields.

@@ -6,7 +6,7 @@ How to serve archived models with local inference servers, offline, straight fro
 
 ## The archive
 
-* **Layout:** each model is a directory `<archive>/<owner>/<repo>/`, mirroring Hugging Face, holding only the files the selection chose; `<archive>` is wherever the script ran. Unfinished downloads wait in `<archive>/.partial/`, so a server never sees them; see [download-script.md](download-script.md#running-it).[^memory]
+* **Layout:** each model is a directory `<archive>/<owner>/<repo>/`, mirroring Hugging Face, holding only the files the selection chose; `<archive>` is wherever the script ran. Unfinished downloads wait in `<archive>/.hoard/`, so a server never sees them; see [download-script.md](download-script.md#running-it).[^memory]
 * **Checking:** before serving, or after copying the archive, run `sha256sum -c */*.sha256` in its root; see [download-script.md](download-script.md#running-it).[^user-script]
 * **Offline:** mlx-lm, vLLM, and SGLang, built on Hugging Face's libraries, may contact the Hub even for a local path; `HF_HUB_OFFLINE=1` stops them.[^memory]
 * **In place:** every server below loads the archive's files where they are, or through a symbolic link, except Ollama, whose `ollama create` copies the weights into its own store.[^memory]

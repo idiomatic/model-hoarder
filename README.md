@@ -12,17 +12,29 @@ Decides which open-weight LLMs to archive while they're still available, weighin
 
 Ready-made download scripts are in [scripts/](scripts/): run one with `sh`, no build needed. It downloads each model at its pinned commit, checks every file against its SHA-256, moves each model into place once it checks, and keeps an index in the archive's `README.md`. The rules behind them are in [batches/](batches/README.md), a file per ranking and size.
 
-| Script | What | Repositories | Size (GB) |
-|---|---|--:|--:|
-| [batch0.sh](scripts/batch0.sh) | Four models picked by hand | 4 | 197.3 |
-| [batch1.sh](scripts/batch1.sh) | Released since July 2026, for up to 12, 32, and 128 GB of memory: the most popular, the best scoring, and the big labs' | 15 | 307.3 |
-| [batch2.sh](scripts/batch2.sh) | Released since July 2026 up to 512 GB, and January to June 2026's up to 512 GB | 24 | 2712.2 |
+| Script | Repositories | Size (GB) |
+|---|--:|--:|
+| [popular-12GB.sh](scripts/popular-12GB.sh) | 19 | 138.1 |
+| [best-12GB.sh](scripts/best-12GB.sh) | 2 | 42.9 |
+| [diverse-12GB.sh](scripts/diverse-12GB.sh) | 13 | 130.2 |
+| [popular-32GB.sh](scripts/popular-32GB.sh) | 6 | 114.9 |
+| [best-32GB.sh](scripts/best-32GB.sh) | 3 | 52.4 |
+| [diverse-32GB.sh](scripts/diverse-32GB.sh) | 8 | 150.4 |
+| [popular-128GB.sh](scripts/popular-128GB.sh) | 6 | 378.5 |
+| [best-128GB.sh](scripts/best-128GB.sh) | 0 | 0.0 |
+| [diverse-128GB.sh](scripts/diverse-128GB.sh) | 6 | 378.5 |
+| [popular-512GB.sh](scripts/popular-512GB.sh) | 6 | 1719.8 |
+| [best-512GB.sh](scripts/best-512GB.sh) | 5 | 1457.4 |
+| [diverse-512GB.sh](scripts/diverse-512GB.sh) | 8 | 2394.7 |
+| [hand-picked.sh](scripts/hand-picked.sh) | 4 | 197.3 |
+
+A model may be in several scripts; the archive holds it once. `batch0.sh` to `batch2.sh`, in the same folder, are the scripts the archive was first written with.
 
 Copy a script into the archive's root and run it there; rerun it to resume:
 
 ```sh
-cp scripts/batch1.sh /path/to/archive/
-cd /path/to/archive && sh batch1.sh
+cp scripts/popular-12GB.sh /path/to/archive/
+cd /path/to/archive && sh popular-12GB.sh
 ```
 
 Gated models need a Hugging Face token in `~/.cache/huggingface/token`. Running in a container is in [docs/download-script.md](docs/download-script.md#running-it); serving the models, in [docs/install.md](docs/install.md).

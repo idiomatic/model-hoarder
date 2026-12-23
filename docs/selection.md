@@ -52,7 +52,7 @@ How `pick` chooses models, and so how a batch's lines do. Option syntax is in [c
 ## Output
 
 * **Script:** the download script, as [download-script.md](download-script.md) describes, the command in its header.
-* **Note:** each repository's comment in the script, `# BAND, popular|best #N[ of its lab]: LAB/MODEL, needs X GB; N downloads; score 0.NN among its size`.
+* **Note:** each repository's comment in the script, `# BAND, popular|best #N[ of its lab]: LAB/MODEL, needs X GB`; downloads and score are in its index row.[^user-tiny-comment]
 * **Index row:** the variant, the size with the GB used per token, downloads, the score among its size, and each [benchmark](benchmarks.md)'s best entry on models.dev.
 
 ## Prior art
@@ -74,4 +74,5 @@ How `pick` chooses models, and so how a batch's lines do. Option syntax is in [c
 [^user-rank]: The user's redesign of the Score column, December 22, 2026: a rank, as `32GB #1`, headed Rank, with no marker for resident bands.
 [^user-independent]: The user's choice, December 23, 2026, of independent lines, a batch's complexity coming from layering batches and running scripts partly, as repeats cost little; settling the overlap left open on December 22, 2026.
 [^user-no-archive]: The user's direction, December 23, 2026, that `pick` and `batch` have no concern over what's already downloaded, removing `--archive`; what's in place is the script's to skip.
+[^user-tiny-comment]: The user's request, December 23, 2026, to cut what the comment above a repository repeats from its row.
 [^memory]: Suggested by an agent, with no source.
