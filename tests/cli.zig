@@ -402,7 +402,7 @@ test "variants: asks the owner and each uploader, sizes MLX 4-bit, and keeps onl
     try testing.expect(std.mem.indexOf(u8, rev.stderr, "variants takes OWNER/NAME") != null);
 }
 
-test "pick and batch: take what fits, write a script, and skip what's archived" {
+test "pick and batch: take what fits, and write a script" {
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -438,19 +438,6 @@ test "pick and batch: take what fits, write a script, and skip what's archived" 
         try testing.expect(std.mem.indexOf(u8, not.stderr, "0 taken") != null);
     }
 
-    // An archive holding it, by its manifest, leaves nothing to write; one
-    // holding another variant of it, an 8-bit one, doesn't.
-    try tmp.dir.createDirPath(io, "archive/mlx-community");
-    const archive = try std.fs.path.join(arena, &.{ root, "archive" });
-    try tmp.dir.writeFile(io, .{ .sub_path = "archive/mlx-community/base-8bit.sha256", .data = "" });
-    const other = try run(arena, "/nonexistent", try std.mem.concat(arena, []const u8, &.{ pick, &.{ "--archive", archive } }));
-    try testing.expect(std.mem.indexOf(u8, other.stdout, "\nhoard 'mlx-community/base-4bit' ") != null);
-    try tmp.dir.writeFile(io, .{ .sub_path = "archive/mlx-community/base-4bit.sha256", .data = "" });
-    const held = try run(arena, "/nonexistent", try std.mem.concat(arena, []const u8, &.{ pick, &.{ "--archive", archive } }));
-    try testing.expectEqual(@as(?u8, 0), exitCode(held.term));
-    try testing.expect(std.mem.indexOf(u8, held.stderr, "1 taken, 1 of them already, 0.0 GB new") != null);
-    try testing.expect(std.mem.indexOf(u8, held.stdout, ": 0 repositories, 0 files, 0.0 GB\n") != null);
-
     // Excluded, or outside the window, it's only a score peer.
     for ([_][]const []const u8{ &.{ "--exclude", "lab/base" }, &.{ "--before", "2026-09" } }) |extra| {
         const not = try run(arena, "/nonexistent", try std.mem.concat(arena, []const u8, &.{ pick, extra }));
@@ -472,7 +459,7 @@ test "pick and batch: take what fits, write a script, and skip what's archived" 
     try testing.expect(std.mem.indexOf(u8, b.stdout, "\n# made by: model-hoarder batch ") != null);
     try testing.expect(std.mem.indexOf(u8, b.stdout, "\n#   add " ++ repo ++ ":nothing\n") != null);
     // A line setting what belongs to the batch command is refused.
-    try tmp.dir.writeFile(io, .{ .sub_path = "b.txt", .data = "pick --memory 12.5GB --popular 1 --archive x\n" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "b.txt", .data = "pick --memory 12.5GB --popular 1 --budget 1TB\n" });
     const bad = try run(arena, "/nonexistent", &.{ exe, "batch", b_path });
     try testing.expectEqual(@as(?u8, 1), exitCode(bad.term));
     try testing.expect(std.mem.indexOf(u8, bad.stderr, "b.txt, line 1: --progress, --parallel,") != null);

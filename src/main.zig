@@ -23,9 +23,9 @@ const usage =
     \\                          (--popular N | --best N)
     \\                          [--one-per-lab | --top-labs L]
     \\                          [--since DATE] [--before DATE] [--exclude LAB/MODEL]...
-    \\                          [--models-dev DIR] [--archive DIR] [--budget SIZE]
+    \\                          [--models-dev DIR] [--budget SIZE]
     \\                          [SCRIPT-OPTION...]
-    \\       model-hoarder batch FILE [--archive DIR] [--budget SIZE] [SCRIPT-OPTION...]
+    \\       model-hoarder batch FILE [--budget SIZE] [SCRIPT-OPTION...]
     \\       model-hoarder candidates [--models-dev DIR] [--since DATE]
     \\       model-hoarder benchmarks [--models-dev DIR] [--since DATE]
     \\       model-hoarder variants [--list FILE] [--uploaders LIST] [--ram SIZE]
@@ -104,8 +104,8 @@ const Verb = enum { add, candidates, benchmarks, variants, pick, batch };
 
 const PickFlag = enum { @"--memory", @"--resident", @"--popular", @"--best", @"--one-per-lab", @"--top-labs", @"--since", @"--before", @"--exclude", @"--models-dev" };
 
-/// Options `pick`, `add`, and `batch` share; `--archive` and `--budget` aren't `add`'s.
-const SharedFlag = enum { @"--progress", @"--parallel", @"--endpoint", @"--token-file", @"--max-age", @"--archive", @"--budget" };
+/// Options `pick`, `add`, and `batch` share; `--budget` isn't `add`'s.
+const SharedFlag = enum { @"--progress", @"--parallel", @"--endpoint", @"--token-file", @"--max-age", @"--budget" };
 
 /// A rule's count, 1 to `pick.max_count`.
 fn count(value: []const u8) ParseError!usize {
@@ -131,7 +131,6 @@ fn parseShared(shared: *Shared, flag: SharedFlag, value: []const u8) ParseError!
         },
         .@"--token-file" => shared.token_file = value,
         .@"--max-age" => shared.max_age = try maxAge(value),
-        .@"--archive" => shared.archive = value,
         .@"--budget" => shared.budget = try parseSize(value, error.InvalidBudget),
     }
 }
@@ -227,7 +226,7 @@ fn parseAdd(arena: std.mem.Allocator, args: []const []const u8, shared: *Shared,
             continue;
         }
         const flag = std.meta.stringToEnum(SharedFlag, arg) orelse return error.UnknownOption;
-        if (flag == .@"--archive" or flag == .@"--budget") return error.UnknownOption;
+        if (flag == .@"--budget") return error.UnknownOption;
         if (seen.contains(flag)) return error.RepeatedOption;
         seen.insert(flag);
         i += 1;
@@ -485,7 +484,7 @@ fn usageMessage(err: ParseError) []const u8 {
         error.InvalidBand => "pick takes one band, --memory or --resident, as 12GB or 32GB..128GB",
         error.InvalidRanking => "pick takes one ranking, --popular N or --best N",
         error.InvalidLabs => "pick takes --one-per-lab or --top-labs L, not both",
-        error.BatchOption => "--progress, --parallel, --endpoint, --token-file, --max-age, --archive, and --budget go on the batch command, not its lines",
+        error.BatchOption => "--progress, --parallel, --endpoint, --token-file, --max-age, and --budget go on the batch command, not its lines",
         error.TooManyWords => "more than 256 words on a line",
         error.NoBatch => "batch takes a FILE",
         error.NotInBatch => "a batch line is a pick or add command",
@@ -692,7 +691,6 @@ fn failureMessage(err: anyerror) []const u8 {
         error.WriteFailed => "can't write the script to standard output",
         error.ModelsDevNotFound => "no models folder there; run git submodule update --init, or give --models-dev DIR",
         error.TooManyModelFiles => "more than 100,000 model files",
-        error.ArchiveTooLarge => "the archive holds over 100,000 manifests, or over 256 MiB of them",
         error.ModelsDevTooLarge => "models.dev's files total more than 64 MiB",
         error.StreamTooLong, error.TooLarge => "larger than 64 KiB",
         error.InvalidUtf8 => "not UTF-8",
@@ -1131,7 +1129,7 @@ const Evaluator = struct {
         }
 
         // A GGUF Q4_K_M, for llama.cpp, which reads experts from storage as
-        // needed; any GGUF repository may hold it, as its archived files show.
+        // needed; any GGUF repository may hold it, as an earlier line's files show.
         const sh = (if (st) |x| x.shape else null) orelse return out;
         if (sh != .moe) return out;
         var ggufs: std.ArrayList(variants.Variant) = .empty;
@@ -1308,10 +1306,8 @@ const Shared = struct {
     progress: script.Progress = .meter,
     /// Transfers at once, per repository; 1 for a `curl` line per file.
     parallel: u16 = 4,
-    /// The most the new picks may total, in bytes; none by default.
+    /// The most the picks may total, in bytes; none by default.
     budget: ?u64 = null,
-    /// An archive's root, whose manifests say what's archived.
-    archive: ?[]const u8 = null,
 };
 
 /// The Hub and buffers a run shares.
@@ -1325,15 +1321,13 @@ const Run = struct {
     listing_buf: []u8,
     /// Where small files are hashed, `max_small_file` bytes.
     small_buf: []u8,
-    /// Repositories picked by an earlier job, as `OWNER/NAME`.
-    picked: std.ArrayList([]const u8) = .empty,
     /// The candidates `pick` lines share.
     pool: ?Pool = null,
-    /// Repositories archived, or wanted by an earlier job.
-    archived: std.ArrayList(Held) = .empty,
+    /// Repositories earlier jobs want.
+    taken: std.ArrayList(Taken) = .empty,
 };
 
-/// Runs `jobs` in order, each counting earlier jobs' picks as archived, and
+/// Runs `jobs` in order, each counting earlier jobs' picks as taken, and
 /// writes one script of what they want to stdout; `commands`, the jobs as
 /// given, go in its header. Nothing is written if a job fails.
 fn runJobs(io: Io, gpa: std.mem.Allocator, arena: std.mem.Allocator, environ: *const std.process.Environ.Map, shared: Shared, jobs: []const Job, commands: []const []const u8, stderr: *Io.Writer) !bool {
@@ -1366,7 +1360,6 @@ fn runJobs(io: Io, gpa: std.mem.Allocator, arena: std.mem.Allocator, environ: *c
     defer gpa.free(r.list_buf);
     defer gpa.free(r.listing_buf);
     defer gpa.free(r.small_buf);
-    if (shared.archive) |dir| try readArchive(&r, dir);
 
     var wanted: std.ArrayList(Wanted) = .empty;
     for (jobs) |job| {
@@ -1374,7 +1367,7 @@ fn runJobs(io: Io, gpa: std.mem.Allocator, arena: std.mem.Allocator, environ: *c
             .pick => |options| try pickJob(&r, options) orelse return false,
             .add => |args| try addJob(&r, args) orelse return false,
         };
-        for (got) |w| try r.archived.append(arena, .{
+        for (got) |w| try r.taken.append(arena, .{
             .repo = try std.fmt.allocPrint(arena, "{s}/{s}", .{ w.spec.owner, w.spec.name }),
             .files = if (w.spec.patterns.len > 0) w.spec.patterns else null,
         });
@@ -1391,94 +1384,26 @@ fn runJobs(io: Io, gpa: std.mem.Allocator, arena: std.mem.Allocator, environ: *c
     return writeScriptOf(&r, shared, wanted.items, commands);
 }
 
-/// The repositories under `dir` with a manifest, `OWNER/NAME.sha256`.
-fn readArchive(r: *Run, path: []const u8) !void {
-    var root = Io.Dir.cwd().openDir(r.io, path, .{ .iterate = true }) catch |err| {
-        try r.stderr.print("model-hoarder: can't read the archive {f}\n", .{Escaped{ .text = path }});
-        return err;
-    };
-    defer root.close(r.io);
-    // Each manifest is read here; only what `isHeld` needs is kept.
-    var scratch: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
-    defer scratch.deinit();
-    var bytes: usize = 0;
-    var owners = root.iterate();
-    while (try owners.next(r.io)) |owner| {
-        if (owner.kind != .directory or !spec.isName(owner.name)) continue;
-        var dir = root.openDir(r.io, owner.name, .{ .iterate = true }) catch continue;
-        defer dir.close(r.io);
-        var it = dir.iterate();
-        while (try it.next(r.io)) |e| {
-            if (e.kind != .file or !std.mem.endsWith(u8, e.name, manifest_suffix)) continue;
-            const name = e.name[0 .. e.name.len - manifest_suffix.len];
-            if (!spec.isName(name)) continue;
-            if (r.archived.items.len == max_archived) return error.ArchiveTooLarge;
-            const repo = try std.fmt.allocPrint(r.arena, "{s}/{s}", .{ owner.name, name });
-            _ = scratch.reset(.retain_capacity);
-            const text = dir.readFileAlloc(r.io, e.name, scratch.allocator(), .limited(max_manifest_bytes)) catch |err| {
-                try r.stderr.print("model-hoarder: can't read the manifest {s}{s}: {s}\n", .{ repo, manifest_suffix, failureMessage(err) });
-                return err;
-            };
-            bytes += text.len;
-            if (bytes > max_manifests_bytes) return error.ArchiveTooLarge;
-            var quant: std.ArrayList([]const u8) = .empty;
-            for (try manifestFiles(scratch.allocator(), text, repo)) |f| if (isQuantFile(f)) try quant.append(r.arena, try r.arena.dupe(u8, f));
-            try r.archived.append(r.arena, .{ .repo = repo, .files = quant.items });
-        }
-    }
-}
-
-const manifest_suffix = ".sha256";
-
-/// The most repositories an archive may hold.
-const max_archived = 100_000;
-/// The longest manifest read.
-const max_manifest_bytes = 64 << 20;
-/// The most bytes of manifests read in all.
-const max_manifests_bytes = 256 << 20;
-
-/// A repository archived, or wanted by an earlier job.
-const Held = struct {
+/// A repository an earlier job wants.
+const Taken = struct {
     /// `OWNER/NAME`.
     repo: []const u8,
-    /// Its files of the GGUF quantization taken, as its manifest lists them,
-    /// or the patterns an earlier job wanted; null for all of it.
+    /// Its patterns, as a GGUF quantization's files; null for all of it.
     files: ?[]const []const u8,
 };
 
-/// The files a manifest lists, `SHA256  OWNER/NAME/PATH` a line, as paths in
-/// the repository; lines not of that form are skipped.
-fn manifestFiles(arena: std.mem.Allocator, text: []const u8, repo: []const u8) ![]const []const u8 {
-    var out: std.ArrayList([]const u8) = .empty;
-    var lines = std.mem.tokenizeScalar(u8, text, '\n');
-    while (lines.next()) |line| {
-        const sep = std.mem.indexOf(u8, line, "  ") orelse continue;
-        const path = line[sep + 2 ..];
-        if (path.len <= repo.len + 1 or !std.mem.startsWith(u8, path, repo) or path[repo.len] != '/') continue;
-        try out.append(arena, path[repo.len + 1 ..]);
-    }
-    return out.items;
-}
-
-/// Whether `repo` is held with a `kind` variant: any of an MLX repository,
-/// or, of a GGUF one, a file of its quantization, as one repository holds
-/// many.
-/// Whether `choice`'s variant, in `chosen`, its repository, or in any of its
-/// equivalents, is archived or picked by an earlier line; another variant of
-/// the same model doesn't count, so lines are independent but for repeats.
+/// Whether an earlier job wants `choice`'s variant, in `chosen`, its
+/// repository, or any of its equivalents, the same variant from another
+/// uploader; another variant of the same model doesn't count, so lines are
+/// independent but for repeats. A GGUF repository holds many quantizations,
+/// so it counts only with a file of the one chosen.
 fn isTaken(r: *const Run, choice: pick.Choice, chosen: []const u8) bool {
-    for (choice.equivalents) |e| if (isPicked(r, e) or isHeld(r, e, choice.kind)) return true;
-    return isPicked(r, chosen) or isHeld(r, chosen, choice.kind);
+    for (choice.equivalents) |e| if (wants(r, e, choice.kind)) return true;
+    return wants(r, chosen, choice.kind);
 }
 
-/// Whether an earlier line picked `repo`.
-fn isPicked(r: *const Run, repo: []const u8) bool {
-    for (r.picked.items) |p| if (std.ascii.eqlIgnoreCase(p, repo)) return true;
-    return false;
-}
-
-fn isHeld(r: *const Run, repo: []const u8, kind: pick.Kind) bool {
-    for (r.archived.items) |a| {
+fn wants(r: *const Run, repo: []const u8, kind: pick.Kind) bool {
+    for (r.taken.items) |a| {
         if (!std.ascii.eqlIgnoreCase(a.repo, repo)) continue;
         const files = a.files orelse return true;
         switch (kind) {
@@ -1583,8 +1508,8 @@ fn poolFor(r: *Run, models_dev: []const u8) !?*Pool {
     return &r.pool.?;
 }
 
-/// Applies a `pick` line's rule; the models it takes whose variant isn't
-/// archived or picked by an earlier line are wanted, with their facts and
+/// Applies a `pick` line's rule; the models it takes whose variant no
+/// earlier line took are wanted, with their facts and
 /// why. Null after reporting a failed lookup.
 fn pickJob(r: *Run, options: PickOptions) !?[]Wanted {
     const arena = r.arena;
@@ -1601,9 +1526,9 @@ fn pickJob(r: *Run, options: PickOptions) !?[]Wanted {
         return null;
     }
 
-    // Picks whose variant is archived or picked by an earlier line, in any
-    // repository, fill the rule's places but aren't wanted again; another
-    // variant of the same model is.
+    // Picks whose variant an earlier line took, in any repository, fill the
+    // rule's places but aren't wanted again; another variant of the same
+    // model is.
     var out: std.ArrayList(Wanted) = .empty;
     var total: u64 = 0;
     var held: usize = 0;
@@ -1615,7 +1540,6 @@ fn pickJob(r: *Run, options: PickOptions) !?[]Wanted {
             held += 1;
             continue;
         }
-        try r.picked.append(arena, chosen);
         total += p.choice.size;
         var note: Io.Writer.Allocating = .init(arena);
         const w = &note.writer;
@@ -1924,7 +1848,8 @@ test "parses arguments" {
     try t.expectEqualStrings("dots", culprit.?);
     try t.expectError(error.RepeatedOption, parse(arena, &.{ "model-hoarder", "add", "--parallel", "2", "--parallel", "3", "a/b" }, &culprit));
     try t.expectError(error.UnknownOption, parse(arena, &.{ "model-hoarder", "add", "--list", "x" }, &culprit));
-    try t.expectError(error.UnknownOption, parse(arena, &.{ "model-hoarder", "add", "--archive", "x", "a/b" }, &culprit));
+    try t.expectError(error.UnknownOption, parse(arena, &.{ "model-hoarder", "add", "--budget", "1TB", "a/b" }, &culprit));
+    try t.expectError(error.UnknownOption, parse(arena, &.{ "model-hoarder", "pick", "--archive", "x" }, &culprit));
     try t.expectError(error.InvalidEndpoint, parse(arena, &.{ "model-hoarder", "add", "--endpoint", "https://h/x", "a/b" }, &culprit));
     try t.expectError(error.InvalidExclude, parse(arena, &.{ "model-hoarder", "pick", "--exclude", "nolab" }, &culprit));
     for ([_][]const u8{ "0", "x", "101", "" }) |bad| try t.expectError(error.InvalidRules, parse(arena, &.{ "model-hoarder", "pick", "--memory", "12.5GB", "--popular", bad }, &culprit));
@@ -1948,13 +1873,12 @@ test "parses arguments" {
     try t.expectEqual(@as(usize, 2), o.own.len);
     try t.expectEqualStrings("c/d:*.gguf", o.own[1]);
 
-    const p = (try parse(arena, &.{ "model-hoarder", "pick", "--resident", "12.5GB..32GB", "--best", "5", "--top-labs", "20", "--exclude", "a/b", "--archive", "dir", "--exclude", "c/d", "--budget", "1.5TB" }, &culprit)).pick;
+    const p = (try parse(arena, &.{ "model-hoarder", "pick", "--resident", "12.5GB..32GB", "--best", "5", "--top-labs", "20", "--exclude", "a/b", "--exclude", "c/d", "--budget", "1.5TB" }, &culprit)).pick;
     try t.expectEqual(pick.Rule{ .lo = 12_500_000_000, .hi = 32_000_000_000, .hold = .resident, .by = .best, .count = 5, .labs = .{ .top_labs = 20 } }, p.own.rule);
     try t.expectEqual(@as(usize, 2), p.own.exclude.len);
-    try t.expectEqualStrings("dir", p.shared.archive.?);
     try t.expectEqual(@as(?u64, 1_500_000_000_000), p.shared.budget);
     // A batch's lines leave the shared options to the batch command.
-    try t.expectError(error.BatchOption, parseJob(arena, &.{ "pick", "--memory", "12.5GB", "--popular", "3", "--archive", "dir" }, &culprit));
+    try t.expectError(error.BatchOption, parseJob(arena, &.{ "pick", "--memory", "12.5GB", "--popular", "3", "--budget", "1TB" }, &culprit));
     try t.expectError(error.BatchOption, parseJob(arena, &.{ "add", "--progress", "quiet", "a/b" }, &culprit));
     try t.expectError(error.NotInBatch, parseJob(arena, &.{ "set", "--memory", "12.5GB" }, &culprit));
     try t.expectEqual(@as(usize, 1), (try parseJob(arena, &.{ "add", "a/b@main" }, &culprit)).add.len);
@@ -1987,42 +1911,21 @@ test "a GGUF's quantization is its largest group of files" {
     try t.expectEqual(@as(?@TypeOf(one.?), null), try quantFiles(arena, &.{f("M-Q8_0.gguf", 1)}));
 }
 
-test "an archived GGUF repository holds a quantization only if its manifest has it" {
-    const t = std.testing;
-    var arena_state: std.heap.ArenaAllocator = .init(t.allocator);
-    defer arena_state.deinit();
-    const arena = arena_state.allocator();
-    const hash = "8111d5afb0715dbf5a31396d31432cb56370ba23f6650a035ea0fc8a20b4e500";
-    const q8 = try manifestFiles(arena, hash ++ "  u/m-GGUF/M-Q8_0.gguf\n" ++ hash ++ "  u/m-GGUF/README.md\nnot a line\n", "u/m-GGUF");
-    try t.expectEqual(@as(usize, 2), q8.len);
-    try t.expectEqualStrings("M-Q8_0.gguf", q8[0]);
-    const q4 = try manifestFiles(arena, hash ++ "  u/q-GGUF/d/M-Q4_K_M.gguf\n", "u/q-GGUF");
-    var r: Run = undefined;
-    r.archived = .empty;
-    try r.archived.append(arena, .{ .repo = "u/m-GGUF", .files = q8 });
-    try r.archived.append(arena, .{ .repo = "u/q-GGUF", .files = q4 });
-    try r.archived.append(arena, .{ .repo = "u/whole", .files = null });
-    try r.archived.append(arena, .{ .repo = "mlx/m-4bit", .files = &.{} });
-    try t.expect(!isHeld(&r, "u/m-GGUF", .gguf_q4_k_m));
-    try t.expect(isHeld(&r, "U/Q-gguf", .gguf_q4_k_m));
-    try t.expect(isHeld(&r, "u/whole", .gguf_q4_k_m));
-    try t.expect(isHeld(&r, "mlx/m-4bit", .mlx_4bit));
-    try t.expect(!isHeld(&r, "mlx/other", .mlx_4bit));
-}
-
-test "a variant an earlier line picked is taken; another variant of the model isn't" {
+test "a variant an earlier line took is taken; another variant of the model isn't" {
     const t = std.testing;
     var r: Run = undefined;
-    r.archived = .empty;
-    r.picked = .empty;
-    try r.picked.append(t.allocator, "u/m-GGUF");
-    defer r.picked.deinit(t.allocator);
+    r.taken = .empty;
+    defer r.taken.deinit(t.allocator);
+    try r.taken.append(t.allocator, .{ .repo = "u/m-GGUF", .files = &.{"M-Q4_K_M.gguf"} });
+    try r.taken.append(t.allocator, .{ .repo = "u/q8-GGUF", .files = &.{"M-Q8_0.gguf"} });
     const gguf: pick.Choice = .{ .spec = .{ .owner = "u", .name = "m-GGUF" }, .kind = .gguf_q4_k_m, .size = 1, .memory = 1 };
     const mlx: pick.Choice = .{ .spec = .{ .owner = "mlx", .name = "m-4bit" }, .kind = .mlx_4bit, .size = 1, .memory = 1, .equivalents = &.{"lms/m-MLX-4bit"} };
-    try t.expect(isTaken(&r, gguf, "u/m-GGUF"));
+    try t.expect(isTaken(&r, gguf, "U/M-gguf"));
     try t.expect(!isTaken(&r, mlx, "mlx/m-4bit"));
-    // The same variant from another uploader is.
-    try r.picked.append(t.allocator, "LMS/m-mlx-4bit");
+    // A GGUF repository counts only with the quantization chosen.
+    try t.expect(!isTaken(&r, gguf, "u/q8-GGUF"));
+    // The same variant from another uploader is taken.
+    try r.taken.append(t.allocator, .{ .repo = "LMS/m-mlx-4bit", .files = null });
     try t.expect(isTaken(&r, mlx, "mlx/m-4bit"));
 }
 
@@ -2054,20 +1957,6 @@ test "resident takes only models too big to hold whole, in either format" {
     // Unless an MLX variant fits whole.
     found[0].?.mlx = .{ .spec = .{ .owner = "mlx", .name = "m-4bit" }, .size = 11 * gb, .memory = 11 * gb };
     try t.expectEqual(@as(?pick.Choice, null), try e.fit(0));
-}
-
-fn fuzzManifest(_: void, smith: *std.testing.Smith) anyerror!void {
-    var buf: [4096]u8 = undefined;
-    const len = smith.slice(&buf);
-    var arena_state: std.heap.ArenaAllocator = .init(std.testing.allocator);
-    defer arena_state.deinit();
-    const files = try manifestFiles(arena_state.allocator(), buf[0..len], "o/n");
-    // Every file is a non-empty path within one line.
-    for (files) |f| try std.testing.expect(f.len > 0 and std.mem.indexOfScalar(u8, f, '\n') == null);
-}
-
-test "fuzz: arbitrary manifests" {
-    try std.testing.fuzz({}, fuzzManifest, .{ .corpus = &.{ "h  o/n/a.gguf\nh  o/n/\nh  o/nx/b\n", "  o/n/", "h o/n/a" } });
 }
 
 test "sizes as options write them" {

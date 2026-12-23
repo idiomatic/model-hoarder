@@ -36,7 +36,7 @@ pub const Choice = struct {
     /// not in routed experts, plus the experts each token uses.
     active: ?u64 = null,
     /// Every repository holding the same variant, `OWNER/NAME`, as from
-    /// other uploaders, so one archived counts for all.
+    /// other uploaders, so one taken counts for all.
     equivalents: []const []const u8 = &.{},
 };
 

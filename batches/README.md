@@ -4,7 +4,7 @@ The archive's rules, a file per ranking and size, `RANKING-SZ.txt`, as `best-32G
 
 ## Running one
 
-* **Command:** `model-hoarder batch batches/RANKING-SZ.txt --archive ARCHIVE --budget SIZE > scripts/RANKING-SZ.sh`, in this repository's root, ARCHIVE the archive's root, so what it holds isn't picked again; with nothing new, the script is empty.
+* **Command:** `model-hoarder batch batches/RANKING-SZ.txt --budget SIZE > scripts/RANKING-SZ.sh`, in this repository's root. The script lists the group's every pick, whatever's downloaded; run, it skips what's in place.
 * **Script:** the group's record, pinning each repository's commit and each file's SHA-256, which the spec can't reproduce once the Hub moves on. Commit it with its spec's change, then copy it into the archive's root, under the same name, and run it there, as [docs/download-script.md](../docs/download-script.md#running-it) says; the two copies stay identical.[^user-scripts]
 * **Changing:** once a group's script is written, change only the spec's comments; add rules as new lines or groups.
 

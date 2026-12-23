@@ -12,9 +12,9 @@ usage: model-hoarder add [--progress meter|quiet] [--parallel N]
                           (--popular N | --best N)
                           [--one-per-lab | --top-labs L]
                           [--since DATE] [--before DATE] [--exclude LAB/MODEL]...
-                          [--models-dev DIR] [--archive DIR] [--budget SIZE]
+                          [--models-dev DIR] [--budget SIZE]
                           [SCRIPT-OPTION...]
-       model-hoarder batch FILE [--archive DIR] [--budget SIZE] [SCRIPT-OPTION...]
+       model-hoarder batch FILE [--budget SIZE] [SCRIPT-OPTION...]
        model-hoarder candidates [--models-dev DIR] [--since DATE]
        model-hoarder benchmarks [--models-dev DIR] [--since DATE]
        model-hoarder variants [--list FILE] [--uploaders LIST] [--ram SIZE]
@@ -89,18 +89,17 @@ Applies one rule, so many models whose variant needs a band of memory, by popula
 * **`--since DATE`, `--before DATE`:** `YYYY-MM-DD` or `YYYY-MM`: only models released on or after `--since` and before `--before`, compared as text, so `--before 2026-07` ends with June.
 * **`--exclude LAB/MODEL`:** a model never picked, as models.dev names it, up to 256 times.[^user-lists]
 * **`--models-dev DIR`:** as for `candidates`.
-* **`--archive DIR`:** an archive's root, whose manifests, `OWNER/NAME.sha256`, say what's archived: up to 100,000, of up to 64 MiB each and 256 MiB in all; see [selection.md](selection.md#archived-and-taken).[^user-lists]
-* **`--budget SIZE`:** the most the new picks may total, as `5TB`; none by default. Over it, nothing is written, and the total goes to stderr.
+* **`--budget SIZE`:** the most the picks may total, as `5TB`; none by default. Over it, nothing is written, and the total goes to stderr.
 * **Exit status:** 1, with nothing written, if a lookup fails, a models.dev file can't be read, or the picks exceed `--budget`.
 
 ## batch
 
-Runs a batch file, the record of one batch of the archive, writing one download script to stdout for all its lines.[^user-lists]
+Runs a batch file, the record of one group of the archive, writing one download script to stdout for all its lines.[^user-lists]
 
 * **File:** a `pick` or `add` command a line, without `model-hoarder`, each self-contained, every value written out rather than left to defaults, which may change, with comments saying what was chosen and why; words separated by spaces, unquoted; blank lines and lines starting with `#` skipped; up to 64 KiB, and 256 words a line, a longer line refused. Batches are in [batches/](../batches/README.md).[^user-pick]
-* **Independent:** each line takes what it would alone, and the script holds each repository once; see [selection.md](selection.md#archived-and-taken).[^user-independent]
-* **Options:** `--archive`, `--budget`, and SCRIPT-OPTIONs go on the `batch` command, applying to every line; a line giving one is refused.
-* **Example:** `model-hoarder batch batches/popular-512GB.txt --archive /path/to/archive --budget 5TB > scripts/popular-512GB.sh`; against an archive that already holds the batch, it writes an empty script.
+* **Independent:** each line takes what it would alone, and the script holds each repository once; see [selection.md](selection.md#taken).[^user-independent]
+* **Options:** `--budget` and SCRIPT-OPTIONs go on the `batch` command, applying to every line; a line giving one is refused.
+* **Example:** `model-hoarder batch batches/popular-512GB.txt --budget 5TB > scripts/popular-512GB.sh`. It plans from its lines alone, whatever's downloaded; the script skips what's in place.[^user-no-archive]
 * **Exit status:** 1, with nothing written, if a line is malformed, a lookup fails, a models.dev file can't be read, or the picks exceed `--budget`.
 
 ## Cache
@@ -127,6 +126,7 @@ Runs a batch file, the record of one batch of the archive, writing one download 
 [^user-cache]: The user's suggestion, December 2026, to cache the requests each plan run repeats; the design is an agent's, approved.
 [^user-parallel]: The user's suggestion, December 2026, of `curl -Z`; one line per repository through URL globs, 4 at once by default, is an agent's, approved.
 [^user-index]: The user's design, December 2026, over several rounds: an index of the archive in its `README.md`, kept by the script with `ixadd` and `ixcheck` lines and `awk`; an inline `sha256sum` check per repository, with a `shasum` fallback defined once; type, quantization, active size, and score columns; an `echo` line naming each repository before its download, its only progress line. The facts line, the benchmark columns, and the details are an agent's, approved.
+[^user-no-archive]: The user's direction, December 23, 2026, that `pick` and `batch` have no concern over what's already downloaded, removing `--archive`; what's in place is the script's to skip.
 [^user-lists]: The user's request, December 22, 2026, to simplify or eliminate list files, and choice of batch files of command lines; reading the archive's manifests, notes in the script, and `--exclude` are an agent's proposal, approved.
 [^user-pick]: The user's redefinition, December 22, 2026: a batch as self-contained lines, each a rule of a band, a ranking, a count, and labs, as `--memory 32 --popular 10`; `pick` and the option names are an agent's, approved.
 [^user-units]: The user's choice, December 22, 2026, of units written in values, as `12.5GB` and `5TB`.

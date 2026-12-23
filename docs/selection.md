@@ -42,12 +42,12 @@ How `pick` chooses models, and so how a batch's lines do. Option syntax is in [c
 * **Ranks:** a rule walks its ranking, counting a model once its variant is found in the band, so `popular #N` and `best #N` are ranks within the band. A base with too many or too few parameters for the band, at 0.35 to 0.7 bytes each, is skipped without a lookup; a lookup, about a dozen requests, happens once a run per model, and a ranking looks up at most 200 models over all its labs, earlier lookups included.
 * **Failed lookups:** if a request in a lookup fails, or a models.dev file can't be read, the model is named on stderr and nothing is written (exit 1), rather than a script silently missing it. A repository missing or gated to the token isn't a failure: its base is of unknown size, or its GGUF repository skipped. A repository whose downloads can't be read counts as none, with a warning.
 
-## Archived and taken
+## Taken
 
-* **Archived:** with `--archive DIR`, repositories with a manifest there, `OWNER/NAME.sha256`, are archived. A pick is archived if its chosen variant is, in its repository or another uploader's, so a change in the most downloaded uploader doesn't take it again; another variant, such as an 8-bit one, doesn't count. A GGUF repository counts only if its manifest lists a `.gguf` file with `Q4_K_M` in its name.[^user-lists]
-* **Taken:** in a batch, a variant an earlier line took counts as taken for later lines, as an archived one does; another variant of the same model doesn't, so each line takes what it would alone, and the script holds each repository once.[^user-independent]
-* **Places:** an archived or taken model fills its place in the rule's count and its lab's but isn't written again or counted toward the budget, so a rerun writes only what's changed, and rules don't skip past held models to weaker ones.[^user-lists]
-* **Budget:** `--budget SIZE` caps what a run adds, as `5TB`; over it, nothing is written.
+* **No archive:** rules plan from models.dev and the Hub alone, never from what's downloaded; the script skips what's in place.[^user-no-archive]
+* **Taken:** in a batch, a variant an earlier line took counts as taken for later lines, from any uploader, so a change in the most downloaded uploader doesn't take it twice; a GGUF repository counts only with a file of `Q4_K_M` in its name. Another variant of the same model doesn't count, so each line takes what it would alone, and the script holds each repository once.[^user-independent]
+* **Places:** a taken model fills its place in the rule's count and its lab's but isn't written again or counted toward the budget, so rules don't skip past it to weaker ones.[^user-lists]
+* **Budget:** `--budget SIZE` caps a run's picks, as `5TB`; over it, nothing is written.
 
 ## Output
 
@@ -73,4 +73,5 @@ How `pick` chooses models, and so how a batch's lines do. Option syntax is in [c
 [^user-notes]: The user's notes, `notes.md`, folded into the docs in December 2026.
 [^user-rank]: The user's redesign of the Score column, December 22, 2026: a rank, as `32GB #1`, headed Rank, with no marker for resident bands.
 [^user-independent]: The user's choice, December 23, 2026, of independent lines, a batch's complexity coming from layering batches and running scripts partly, as repeats cost little; settling the overlap left open on December 22, 2026.
+[^user-no-archive]: The user's direction, December 23, 2026, that `pick` and `batch` have no concern over what's already downloaded, removing `--archive`; what's in place is the script's to skip.
 [^memory]: Suggested by an agent, with no source.

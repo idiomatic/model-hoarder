@@ -46,7 +46,7 @@ sh archive.sh
 ## Documentation
 
 * **[docs/cli.md](docs/cli.md):** the command line: options, limits, exit status, and tokens.
-* **[docs/selection.md](docs/selection.md):** how `pick` chooses models: candidates, variants, bands, ranking, labs, and what's archived.
+* **[docs/selection.md](docs/selection.md):** how `pick` chooses models: candidates, variants, bands, ranking, and labs.
 * **[batches/](batches/README.md):** the archive's rules, a file of `pick` and `add` lines per group; **[scripts/](scripts/):** the scripts written from them.
 * **[docs/download-script.md](docs/download-script.md):** the download script: running it, in a container too, its format, and the archive's index.
 * **[docs/sources.md](docs/sources.md):** models.dev, corrections, Hugging Face, and the popularity and score sources, used or not.
