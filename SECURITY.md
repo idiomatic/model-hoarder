@@ -22,7 +22,7 @@ Each gets a fuzz target run by `zig build test` (briefly) and `zig build test --
 
 ## Other defenses
 
-* **Script:** every path and URL is checked by an allow-list before it's written, and writing fails if one isn't; files with other names are left out with a warning.
+* **Script:** every path and URL is checked by an allow-list before it's written, and writing fails if one isn't; files with other names are left out with a warning. Run, it refuses a folder holding any symbolic link, before writing anything; one planted mid-run isn't caught, so the archive must be writable only by the account running it.
 * **Token:** read from a file that mustn't be readable by group or others; sent only to the endpoint's own origin, never on a redirect elsewhere, since `std.http.Client` would (https://codeberg.org/ziglang/zig/issues/37829); never written into the script, whose gated lines have curl read the downloader's own token file.
 * **Cache:** the Hub's answers kept in the user's private cache folder (0700, entries 0600), as some came with the token; an entry is checked for its header and exact length, and its body goes to the same parsers as a fresh answer, so a tampered entry is no worse than a tampered Hub.
 * **Corrections:** `corrections/` is part of this repository, so trusted, but read with the same fuzzed TOML parser and limited to five fields.

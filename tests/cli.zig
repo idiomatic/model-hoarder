@@ -622,4 +622,13 @@ test "add: one curl -Z line per repository, run with the system's curl" {
     // Prose before and after the table is the user's, and stays.
     try testing.expect(std.mem.startsWith(u8, readme, prose ++ "\n\nThe table below is kept by"));
     try testing.expect(std.mem.endsWith(u8, readme, "\n\n[^ix-size]: On disk; for a mixture-of-experts model, the GB used per token follows in parentheses.\n[^ix-downloads]: Recent downloads of the model from its own Hugging Face repositories, not counting quantizations.\n[^ix-rank]: Its rank by score among models of its size: the band of memory it was picked for, by its upper bound, and its place there among the models with scores from the benchmarks models.dev lists.\n[^ix-benchmark]: GPQA Diamond, SWE-bench Verified, Terminal-Bench 2.1, and Humanity’s Last Exam (HLE), as models.dev reports them, in percent.\n[^ix-status]: Planned until a script has downloaded its files and checked them, then verified or failed, with the date.\n\nMore notes.\n"));
+
+    // A symbolic link planted in the archive stops the script before it writes anything.
+    try tmp.dir.writeFile(io, .{ .sub_path = "victim", .data = "mine" });
+    _ = try std.process.run(arena, io, .{ .argv = &.{ "ln", "-s", "../victim", "README.md.tmp" }, .cwd = .{ .path = archive } });
+    const linked = try std.process.run(arena, io, .{ .argv = &.{ "sh", script_path }, .cwd = .{ .path = archive } });
+    try testing.expectEqual(@as(?u8, 1), exitCode(linked.term));
+    try testing.expect(std.mem.indexOf(u8, linked.stderr, "Not run: this folder holds symbolic links") != null);
+    try testing.expectEqualStrings("mine", try tmp.dir.readFileAlloc(io, "victim", arena, .limited(64)));
+    try testing.expectEqualStrings(readme, try tmp.dir.readFileAlloc(io, "archive/README.md", arena, .limited(1 << 20)));
 }

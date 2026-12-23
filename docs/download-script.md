@@ -6,6 +6,8 @@ What `model-hoarder add`, `pick`, and `batch` write: a shell script that downloa
 
 * **Where:** run it in the archive's root, typically piped into `sh` on whatever host holds the drive, so storage is the downloader's choice.[^user-output]
 * **Paths:** relative to the current directory, mirroring Hugging Face as `<owner>/<repo>/<file>`; the owner is often the quantizer, such as mlx-community, not the lab.[^memory]
+* **Symbolic links:** before writing anything, the script exits with status 1, saying why, if the folder holds a symbolic link anywhere (`find . -type l`): one planted there would redirect the index's edits, a manifest, or a download, as `curl -C -` appends to whatever a link names.[^audit-symlinks]
+* **Limit:** a link planted while the script runs isn't caught, so the archive must be writable only by the account that runs it; the documented container also confines writes to the mounted folder.[^audit-symlinks]
 * **Requirements:** `sh`, `curl`, `grep`, `awk`, `date`, `mv`, and `sha256sum` or `shasum`; gated repositories need curl 8.3 or later. Alpine lacks `curl` until `apk add curl`, and without it each download line fails with `curl: not found`.[^user-script]
 * **Separable:** each kind of line runs alone: `grep '^curl' SCRIPT | sh` only downloads; `grep '^mkdir' SCRIPT | sh` only writes the manifests; `grep -e '^command' -e '^sha256sum' SCRIPT | sh` only checks, with the `shasum` fallback; `grep '^ix' SCRIPT | sh` only adds the script's repositories to the index, keeping their status.[^user-index]
 * **Ownership:** files and folders get the downloading account's owner and umask, so run the script as the account that owns the archive, or another account may be unable to read what it wrote.[^user-podman]
@@ -97,4 +99,5 @@ The script keeps a table of the archive's repositories in `README.md` in the arc
 [^user-index-width]: The user's suggestion, December 22, 2026, of footnotes on table headings, and report that the table was a column too wide on GitHub; merging Type and Quant into Variant, and shortening the benchmark headers, are an agent's.
 [^user-rank]: The user's redesign of the Score column, December 22, 2026: a rank, as `32GB #1`, headed Rank, with no marker for resident bands.
 [^user-notice]: The user's request, December 22, 2026, for a notice that the scripts are machine-generated; its wording, the convention Go and other generators use, an agent's.
+[^audit-symlinks]: The security audit of December 22, 2026, which planted links that copied a private file into the index, overwrote files outside the archive, and appended downloads to them; the check, an agent's fix.
 [^memory]: Suggested by an agent, with no source.

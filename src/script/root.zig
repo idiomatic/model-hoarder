@@ -193,8 +193,15 @@ const prelude = blk: {
     ++ table_key ++
         \\") == 1 { t = 1; print; next } t == 1 { t = 2; print; next } t == 2 && !/^\|/ { t = 0 } t == 2 && index($0, k) == 1 { n = split($0, a, "|"); a[n - 1] = s; o = ""; for (i = 1; i < n; i++) o = o a[i] "|"; $0 = o } { print }' README.md > README.md.tmp && mv README.md.tmp README.md; }
         \\
-    ;
+    ++ symlink_guard ++ "\n";
 };
+
+/// Refuses to run in a folder holding a symbolic link, before writing
+/// anything: one planted in the archive would redirect the index's edits,
+/// a manifest, or a download (`curl -C -` appends to what a link names).
+const symlink_guard =
+    \\if [ -n "$(find . -type l | head -n 1)" ]; then echo 'Not run: this folder holds symbolic links, which could redirect what the script writes; remove them, or run it elsewhere.' >&2; exit 1; fi
+;
 
 /// Whether `path` is safe as a relative path on the downloader's disk and
 /// inside single quotes in a shell, a curl URL glob, and a `sha256sum -c`
