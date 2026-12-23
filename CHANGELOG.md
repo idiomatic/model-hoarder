@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* A run waits out the Hub's 429s for at most an hour in all.
 * A cache entry cut short is ignored rather than crashing the run.
 * `--endpoint` takes `https://`, or `http://` only on 127.0.0.1 or localhost, and a host without `@`; redirects from https to http are refused; a script's note on gated repositories names its endpoint's host.
 * Each request to the Hub has 300 seconds, so a stalled peer can't hang a run.

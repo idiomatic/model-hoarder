@@ -23,7 +23,7 @@ usage: model-hoarder add [--progress meter|quiet] [--parallel N]
        model-hoarder --help | --version
 ```
 
-* **Rate limits:** the Hub allows 1000 API requests per 5 minutes with a token, fewer without, then answers HTTP 429 with `retry-after`; every command that asks it waits that long (at most 300 seconds, shown on the status line) and retries, up to 10 times per request.[^memory]
+* **Rate limits:** the Hub allows 1000 API requests per 5 minutes with a token, fewer without, then answers HTTP 429 with `retry-after`; every command that asks it waits that long (at most 300 seconds, shown on the status line) and retries, up to 10 times per request, and at most 3600 seconds in all a run, after which the request fails as rate-limited, so a peer answering only 429 can't stretch a run without end.[^memory]
 * **Timeouts:** each request has 300 seconds, from connecting to reading its last byte, after which it's abandoned and the Hub counts as unreachable for it, so a peer that stalls or answers without end can't hold a run; a wait for a 429 isn't counted.[^audit-timeouts]
 * **Exit status:** 0 on success; 1 when something failed, each failure on stderr, with the output still written for the rest, except as noted below; 2 for a usage error, with the synopsis on stderr.
 * **Sizes:** a number and its unit, `GB` or `TB` (10⁹ or 10¹² bytes), above 0 and at most a million of the unit, as `12GB`, `0.5GB`, or `5TB`; a size without its unit is refused, so a value says what it means wherever it appears, a batch file included.[^user-units]

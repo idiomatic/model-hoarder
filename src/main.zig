@@ -754,6 +754,8 @@ const Hub = struct {
     cache: ?cache.Cache = null,
     /// The longest one request may take, its answer read in full.
     timeout: Io.Duration = .fromSeconds(default_timeout_seconds),
+    /// Seconds spent waiting out 429s so far this run, shared by its requests.
+    waited: *u64,
 
     /// The most redirects followed for one request.
     const max_redirects = 5;
@@ -761,6 +763,10 @@ const Hub = struct {
     /// the Hub's window is 5 minutes.
     const max_waits = 10;
     const max_wait_seconds = 300;
+    /// The most a run waits out 429s in all: twelve of the Hub's windows,
+    /// room for a large batch, while a peer answering only 429 can't
+    /// stretch a run without end.
+    const max_total_wait_seconds = 3600;
     const default_timeout_seconds = 300;
 
     /// GETs `path` into `buf`, returning the body. Redirects are followed
@@ -784,9 +790,10 @@ const Hub = struct {
                     return ex.body;
                 },
                 .too_many_requests => {
-                    if (waits == max_waits) return error.RateLimited;
-                    waits += 1;
                     const seconds = std.math.clamp(ex.retry_after orelse 60, 1, max_wait_seconds);
+                    if (waits == max_waits or h.waited.* + seconds > max_total_wait_seconds) return error.RateLimited;
+                    waits += 1;
+                    h.waited.* += seconds;
                     if (h.notice) |n| n.show("rate-limited by the Hub; waiting {d} s", .{seconds});
                     h.io.sleep(.fromMilliseconds(@intCast(seconds * 1000)), .awake) catch return error.RateLimited;
                 },
@@ -952,7 +959,9 @@ fn listVariants(io: Io, gpa: std.mem.Allocator, arena: std.mem.Allocator, enviro
     var client: std.http.Client = .{ .allocator = gpa, .io = io };
     defer client.deinit();
     try client.initDefaultProxies(arena, environ);
+    var waited: u64 = 0;
     var h: Hub = .{
+        .waited = &waited,
         .io = io,
         .client = &client,
         .endpoint = options.endpoint,
@@ -1307,11 +1316,13 @@ fn runJobs(io: Io, gpa: std.mem.Allocator, arena: std.mem.Allocator, environ: *c
     defer client.deinit();
     try client.initDefaultProxies(arena, environ);
     const status: Status = .{ .w = stderr, .tty = Io.File.stderr().isTty(io) catch false };
+    var waited: u64 = 0;
     var r: Run = .{
         .io = io,
         .arena = arena,
         .stderr = stderr,
         .h = .{
+            .waited = &waited,
             .io = io,
             .client = &client,
             .endpoint = shared.endpoint,
@@ -1984,6 +1995,7 @@ test "a request past its deadline is abandoned" {
     const arena = arena_state.allocator();
     var client: std.http.Client = .{ .allocator = t.allocator, .io = io };
     defer client.deinit();
+    var waited: u64 = 0;
     const h: Hub = .{
         .io = io,
         .client = &client,
@@ -1991,6 +2003,7 @@ test "a request past its deadline is abandoned" {
         .authorization = null,
         .user_agent = "test",
         .timeout = .fromMilliseconds(200),
+        .waited = &waited,
     };
     var buf: [64]u8 = undefined;
     try t.expectError(error.TimedOut, h.get(arena, "/stalls", &buf));
@@ -2002,4 +2015,47 @@ test "redirects never leave https" {
     try t.expect(Hub.mayRedirect(https, try std.Uri.parse("https://cdn.example/b")));
     try t.expect(!Hub.mayRedirect(https, try std.Uri.parse("http://cdn.example/b")));
     try t.expect(Hub.mayRedirect(try std.Uri.parse("http://127.0.0.1:1/a"), try std.Uri.parse("http://127.0.0.1:2/b")));
+}
+
+test "a run's waits for 429s have a budget" {
+    const t = std.testing;
+    const io = t.io;
+    const address: Io.net.IpAddress = .{ .ip4 = .loopback(0) };
+    var server = try address.listen(io, .{ .reuse_address = true });
+    defer server.deinit(io);
+    // A peer that answers 429, asking for a second's wait.
+    const Peer = struct {
+        fn serve(s: *Io.net.Server, sio: Io) Io.Cancelable!void {
+            const stream = s.accept(sio) catch return;
+            defer stream.close(sio);
+            var recv: [4096]u8 = undefined;
+            var send: [4096]u8 = undefined;
+            var reader = stream.reader(sio, &recv);
+            var writer = stream.writer(sio, &send);
+            var http: std.http.Server = .init(&reader.interface, &writer.interface);
+            var req = http.receiveHead() catch return;
+            req.respond("", .{ .status = .too_many_requests, .extra_headers = &.{.{ .name = "retry-after", .value = "1" }} }) catch return;
+        }
+    };
+    var group: Io.Group = .init;
+    defer group.cancel(io);
+    try group.concurrent(io, Peer.serve, .{ &server, io });
+    var arena_state: std.heap.ArenaAllocator = .init(t.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var client: std.http.Client = .{ .allocator = t.allocator, .io = io };
+    defer client.deinit();
+    // The run's budget is spent, so the 429 ends the request at once.
+    var waited: u64 = Hub.max_total_wait_seconds;
+    const h: Hub = .{
+        .io = io,
+        .client = &client,
+        .endpoint = try std.fmt.allocPrint(arena, "http://127.0.0.1:{d}", .{server.socket.address.getPort()}),
+        .authorization = null,
+        .user_agent = "test",
+        .waited = &waited,
+    };
+    var buf: [64]u8 = undefined;
+    try t.expectError(error.RateLimited, h.get(arena, "/busy", &buf));
+    try t.expectEqual(Hub.max_total_wait_seconds, waited);
 }
