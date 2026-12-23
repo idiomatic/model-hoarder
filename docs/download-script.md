@@ -4,7 +4,7 @@ What `model-hoarder add`, `pick`, and `batch` write: a shell script that downloa
 
 ## Running it
 
-* **Where:** in the archive's root, as `sh SCRIPT`, on whatever host holds the drive.[^user-output]
+* **Where:** in the archive's root, on whatever host holds the drive, as `sh SCRIPT`, or `sh scripts/SCRIPT` with the scripts kept in a `scripts/` folder there: every path a script writes is relative to where it runs, not where it's kept.[^user-output]
 * **Self-contained:** a script needs only the tools below, so it can be shared and run without model-hoarder.[^user-header]
 * **Requirements:** `sh`, `curl`, `grep`, `sed`, `paste`, `cmp`, `cat`, `mkdir`, `mv`, `rm`, and `sha256sum` (macOS 15 or later, or Linux); gated repositories need curl 8.3 or later. Alpine lacks `curl` until `apk add curl`; without it, each download fails with `curl: not found`.[^user-script][^user-tiny]
 * **Paths:** relative to the current directory, mirroring Hugging Face as `<owner>/<repo>/<file>`; the owner is often the quantizer, such as mlx-community, not the lab.[^memory]
@@ -21,7 +21,7 @@ What `model-hoarder add`, `pick`, and `batch` write: a shell script that downloa
 On a host without curl, or to download as the archive's owner, run it under rootful Podman in [curl's official image](https://hub.docker.com/r/curlimages/curl), in the archive's root:[^user-podman]
 
 ```sh
-podman run --rm -it --init --name model-hoarder -v .:/models -w /models --user "$(stat -c %u:%g .)" curlimages/curl sh archive.sh
+podman run --rm -it --init --name model-hoarder -v .:/models -w /models --user "$(stat -c %u:%g .)" curlimages/curl sh scripts/popular-12GB.sh
 ```
 
 * **`-v .:/models -w /models`:** mounts the current folder, the archive's root, and runs there; Podman accepts the relative `.`.
@@ -30,7 +30,7 @@ podman run --rm -it --init --name model-hoarder -v .:/models -w /models --user "
 * **`-it`:** a terminal, so Ctrl-C reaches the running curl or `sha256sum` at once; without it, init passes the signal to `sh` alone, which acts only after the hash or download in progress. Leave it out when not running from a terminal, as from cron, where Podman refuses `-t`. Inferred from how signals reach processes in a container; untested.[^user-interrupt]
 * **`curlimages/curl`:** Alpine with curl and BusyBox's `sh`, `grep`, and `sha256sum`, so nothing is installed on each run. Pin it as `curlimages/curl@sha256:DIGEST` for runs that must repeat exactly.
 * **`--user "$(stat -c %u:%g .)"`:** runs as the archive root's owner and group, so what it writes is theirs; `stat -c` is GNU's syntax, as on Linux (macOS: `stat -f %u:%g .`).
-* **`sh archive.sh`:** the image's `/entrypoint.sh` runs its arguments as a command when the first names one on `PATH`, and passes them to curl otherwise.
+* **`sh scripts/popular-12GB.sh`:** the script, from a `scripts/` folder in the archive's root, run there; the image's `/entrypoint.sh` runs its arguments as a command when the first names one on `PATH`, and passes them to curl otherwise.
 * **Rootless Podman:** run by the archive's owner, use `--userns=keep-id:uid=100,gid=101` instead of `--user`, mapping that account to the image's `curl_user`.
 * **Tested:** the image with Apple's `container` 1.8.0 (curl 8.24.0): `sh archive-test.sh` through the entrypoint ran, exited 0, and its check printed nothing. On December 22, 2026, on a NAS under rootful Podman with `--user "$(stat -c %u:%g .)"`: the file downloaded, matched its checksum, and was readable over SMB by the account that couldn't read a run's files as another user; a rerun fetched nothing (416). The relative `-v .:/models` was confirmed there separately. Not observed: the files' numeric owner on the NAS.
 
