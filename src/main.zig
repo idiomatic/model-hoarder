@@ -724,6 +724,7 @@ const RepoError = error{
     TooManyFiles,
     SizeMismatch,
     RateLimited,
+    TimedOut,
     OutOfMemory,
 };
 
@@ -747,6 +748,7 @@ fn repoMessage(err: RepoError) []const u8 {
         error.TooManyFiles => "it has over 100,000 files",
         error.SizeMismatch => "a small file's size differs from its listing",
         error.RateLimited => "the Hub kept refusing for too many requests (HTTP 429)",
+        error.TimedOut => std.fmt.comptimePrint("the Hub didn't answer in full within {d} seconds", .{Hub.default_timeout_seconds}),
         error.OutOfMemory => "out of memory",
     };
 }
@@ -762,6 +764,8 @@ const Hub = struct {
     notice: ?Status = null,
     /// Answers kept from earlier runs, if the cache folder could be opened.
     cache: ?cache.Cache = null,
+    /// The longest one request may take, its answer read in full.
+    timeout: Io.Duration = .fromSeconds(default_timeout_seconds),
 
     /// The most redirects followed for one request.
     const max_redirects = 5;
@@ -769,6 +773,7 @@ const Hub = struct {
     /// the Hub's window is 5 minutes.
     const max_waits = 10;
     const max_wait_seconds = 300;
+    const default_timeout_seconds = 300;
 
     /// GETs `path` into `buf`, returning the body. Redirects are followed
     /// here, the token sent only while the scheme, host, and port stay the
@@ -784,64 +789,96 @@ const Hub = struct {
         var waits: usize = 0;
         while (true) {
             const send_token = h.authorization != null and std.mem.eql(u8, origin, try originOf(arena, uri));
-            var req = h.client.request(.GET, uri, .{
-                .redirect_behavior = .unhandled,
-                .headers = .{
-                    .user_agent = .{ .override = h.user_agent },
-                    .accept_encoding = .omit,
-                    .authorization = if (send_token) .{ .override = h.authorization.? } else .omit,
+            const ex = try h.timed(arena, uri, send_token, buf);
+            switch (ex.status) {
+                .ok => {
+                    if (h.cache) |c| c.put(h.io, url, ex.body);
+                    return ex.body;
                 },
-            }) catch |err| return switch (err) {
-                error.OutOfMemory => error.OutOfMemory,
-                else => error.Unreachable,
-            };
-            defer req.deinit();
-            req.sendBodiless() catch return error.Unreachable;
-            var response = req.receiveHead(&.{}) catch return error.Unreachable;
-            const status = response.head.status;
-            if (status == .too_many_requests) {
-                if (waits == max_waits) return error.RateLimited;
-                waits += 1;
-                var seconds: u64 = 60;
-                var headers = response.head.iterateHeaders();
-                while (headers.next()) |header| if (std.ascii.eqlIgnoreCase(header.name, "retry-after")) {
-                    seconds = std.fmt.parseInt(u64, std.mem.trim(u8, header.value, " "), 10) catch 60;
-                };
-                seconds = std.math.clamp(seconds, 1, max_wait_seconds);
-                _ = response.reader(&.{}).discardRemaining() catch {};
-                if (h.notice) |n| n.show("rate-limited by the Hub; waiting {d} s", .{seconds});
-                h.io.sleep(.fromMilliseconds(@intCast(seconds * 1000)), .awake) catch return error.RateLimited;
-                continue;
+                .too_many_requests => {
+                    if (waits == max_waits) return error.RateLimited;
+                    waits += 1;
+                    const seconds = std.math.clamp(ex.retry_after orelse 60, 1, max_wait_seconds);
+                    if (h.notice) |n| n.show("rate-limited by the Hub; waiting {d} s", .{seconds});
+                    h.io.sleep(.fromMilliseconds(@intCast(seconds * 1000)), .awake) catch return error.RateLimited;
+                },
+                .unauthorized => return if (h.authorization == null) error.NotFound else error.Forbidden,
+                .forbidden => return error.Forbidden,
+                .not_found => return error.NotFound,
+                else => {
+                    if (ex.status.class() != .redirect) return error.HttpStatus;
+                    if (redirects == max_redirects) return error.HttpStatus;
+                    redirects += 1;
+                    const location = ex.location orelse return error.HttpStatus;
+                    // Room for the location and the path it may merge with.
+                    var aux = try arena.alloc(u8, location.len + url.len + 1024);
+                    @memcpy(aux[0..location.len], location);
+                    uri = uri.resolveInPlace(location.len, &aux) catch return error.HttpStatus;
+                },
             }
-            if (status.class() == .redirect) {
-                if (redirects == max_redirects) return error.HttpStatus;
-                redirects += 1;
-                const location = response.head.location orelse return error.HttpStatus;
-                // Room for the location and the path it may merge with.
-                var aux = try arena.alloc(u8, location.len + url.len + 1024);
-                @memcpy(aux[0..location.len], location);
-                _ = response.reader(&.{}).discardRemaining() catch return error.Unreachable;
-                uri = uri.resolveInPlace(location.len, &aux) catch return error.HttpStatus;
-                continue;
-            }
-            if (status != .ok) {
-                _ = response.reader(&.{}).discardRemaining() catch {};
-                return switch (status) {
-                    .unauthorized => if (h.authorization == null) error.NotFound else error.Forbidden,
-                    .forbidden => error.Forbidden,
-                    .not_found => error.NotFound,
-                    else => error.HttpStatus,
-                };
-            }
+        }
+    }
+
+    /// What one request got: its status, and the body of a 200, the
+    /// location of a redirect, or the wait a 429 asks for.
+    const Exchange = struct {
+        status: std.http.Status,
+        body: []u8 = &.{},
+        location: ?[]const u8 = null,
+        retry_after: ?u64 = null,
+    };
+
+    /// `exchange`, given at most `timeout` from its first byte sent to its
+    /// last read, so a peer that stalls or answers without end can't hold a
+    /// run forever; past it, the request is cancelled and the Hub counts as
+    /// unreachable.
+    fn timed(h: Hub, arena: std.mem.Allocator, uri: std.Uri, send_token: bool, buf: []u8) RepoError!Exchange {
+        const Race = union(enum) { done: RepoError!Exchange, late: Io.Cancelable!void };
+        var results: [2]Race = undefined;
+        var race: Io.Select(Race) = .init(h.io, &results);
+        defer race.cancelDiscard();
+        race.concurrent(.late, Io.sleep, .{ h.io, h.timeout, .awake }) catch return error.Unreachable;
+        race.concurrent(.done, exchange, .{ h, arena, uri, send_token, buf }) catch return error.Unreachable;
+        return switch (race.await() catch return error.Unreachable) {
+            .done => |result| result,
+            .late => error.TimedOut,
+        };
+    }
+
+    /// One request and its whole answer, a 200's body read into `buf`.
+    fn exchange(h: Hub, arena: std.mem.Allocator, uri: std.Uri, send_token: bool, buf: []u8) RepoError!Exchange {
+        var req = h.client.request(.GET, uri, .{
+            .redirect_behavior = .unhandled,
+            .headers = .{
+                .user_agent = .{ .override = h.user_agent },
+                .accept_encoding = .omit,
+                .authorization = if (send_token) .{ .override = h.authorization.? } else .omit,
+            },
+        }) catch |err| return switch (err) {
+            error.OutOfMemory => error.OutOfMemory,
+            else => error.Unreachable,
+        };
+        defer req.deinit();
+        req.sendBodiless() catch return error.Unreachable;
+        var response = req.receiveHead(&.{}) catch return error.Unreachable;
+        var ex: Exchange = .{ .status = response.head.status };
+        if (ex.status == .ok) {
             var w: Io.Writer = .fixed(buf);
             var transfer: [64]u8 = undefined;
             _ = response.reader(&transfer).streamRemaining(&w) catch |err| return switch (err) {
                 error.WriteFailed => error.TooLarge,
                 error.ReadFailed => error.Unreachable,
             };
-            if (h.cache) |c| c.put(h.io, url, w.buffered());
-            return w.buffered();
+            ex.body = w.buffered();
+            return ex;
         }
+        if (response.head.location) |l| ex.location = try arena.dupe(u8, l);
+        var headers = response.head.iterateHeaders();
+        while (headers.next()) |header| if (std.ascii.eqlIgnoreCase(header.name, "retry-after")) {
+            ex.retry_after = std.fmt.parseInt(u64, std.mem.trim(u8, header.value, " "), 10) catch null;
+        };
+        _ = response.reader(&.{}).discardRemaining() catch return error.Unreachable;
+        return ex;
     }
 
     /// `scheme://host:port`, which decides where the token may go.
@@ -1942,4 +1979,28 @@ test "sizes as options write them" {
     var buf: [32]u8 = undefined;
     for ([_]struct { u64, []const u8 }{ .{ 12_500_000_000, "12.5GB" }, .{ 32_000_000_000, "32GB" }, .{ 512_000_000_000, "512GB" } }) |c|
         try std.testing.expectEqualStrings(c[1], try std.fmt.bufPrint(&buf, "{f}", .{SizeLabel{ .bytes = c[0] }}));
+}
+
+test "a request past its deadline is abandoned" {
+    const t = std.testing;
+    const io = t.io;
+    // A peer that takes the connection and never answers.
+    const address: Io.net.IpAddress = .{ .ip4 = .loopback(0) };
+    var server = try address.listen(io, .{ .reuse_address = true });
+    defer server.deinit(io);
+    var arena_state: std.heap.ArenaAllocator = .init(t.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var client: std.http.Client = .{ .allocator = t.allocator, .io = io };
+    defer client.deinit();
+    const h: Hub = .{
+        .io = io,
+        .client = &client,
+        .endpoint = try std.fmt.allocPrint(arena, "http://127.0.0.1:{d}", .{server.socket.address.getPort()}),
+        .authorization = null,
+        .user_agent = "test",
+        .timeout = .fromMilliseconds(200),
+    };
+    var buf: [64]u8 = undefined;
+    try t.expectError(error.TimedOut, h.get(arena, "/stalls", &buf));
 }

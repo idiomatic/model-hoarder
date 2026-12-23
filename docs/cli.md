@@ -24,6 +24,7 @@ usage: model-hoarder add [--progress meter|quiet] [--parallel N]
 ```
 
 * **Rate limits:** the Hub allows 1000 API requests per 5 minutes with a token, fewer without, then answers HTTP 429 with `retry-after`; every command that asks it waits that long (at most 300 seconds, shown on the status line) and retries, up to 10 times per request.[^memory]
+* **Timeouts:** each request has 300 seconds, from connecting to reading its last byte, after which it's abandoned and the Hub counts as unreachable for it, so a peer that stalls or answers without end can't hold a run; a wait for a 429 isn't counted.[^audit-timeouts]
 * **Exit status:** 0 on success; 1 when something failed, each failure on stderr, with the output still written for the rest, except as noted below; 2 for a usage error, with the synopsis on stderr.
 * **Sizes:** a number and its unit, `GB` or `TB` (10⁹ or 10¹² bytes), above 0 and at most a million of the unit, as `12GB`, `0.5GB`, or `5TB`; a size without its unit is refused, so a value says what it means wherever it appears, a batch file included.[^user-units]
 
@@ -129,4 +130,5 @@ Runs a batch file, the record of one batch of the archive, and writes one downlo
 [^user-lists]: The user's request, December 22, 2026, to simplify or eliminate list files, and choice of batch files of command lines; reading the archive's manifests, notes in the script, and `--exclude` are an agent's proposal, approved.
 [^user-pick]: The user's redefinition, December 22, 2026: a batch as self-contained lines, each a rule of a band, a ranking, a count, and labs, as `--memory 32 --popular 10`; `pick` and the option names are an agent's, approved.
 [^user-units]: The user's choice, December 22, 2026, of units written in values, as `12.5GB` and `5TB`.
+[^audit-timeouts]: The security audit of December 22, 2026, which found a stalled peer could hang a run, as std.http.Client has no timeout; 300 seconds, an agent's choice, room for a 64 MiB small file at about 1.7 Mbit/s.
 [^memory]: Suggested by an agent, with no source.

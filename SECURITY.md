@@ -28,7 +28,7 @@ Each gets a fuzz target run by `zig build test` (briefly) and `zig build test --
 * **Corrections:** `corrections/` is part of this repository, so trusted, but read with the same fuzzed TOML parser and limited to five fields.
 * **Batch files:** part of this repository, so trusted; their commands go through the same parsers as the command line's, and into the script's header only as printable ASCII. Notes from `pick` go in the script as comments, checked to be printable ASCII, and the index's values as letters, digits, and `._-`.
 * **Archive:** `--archive` reads manifests, `OWNER/NAME.sha256`, taking those whose names are valid Hugging Face names, and from each, up to 64 MiB, the paths of its lines naming files under its repository, only to see whether a GGUF quantization is held.
-* **Bounds:** batch files, `variants --list` files, archives' manifests, listings, small files, specs, patterns, and redirects are capped; the caps are in [docs/cli.md](docs/cli.md#usage).
+* **Bounds:** batch files, `variants --list` files, archives' manifests, listings, small files, specs, patterns, and redirects are capped; each request has a deadline, so a peer can't stall a run; the caps are in [docs/cli.md](docs/cli.md#usage).
 * **Terminal:** arguments and file names echoed in errors have control characters escaped, and so do the text fields of `candidates` and `benchmarks`, whose lab and model names are checked like Hugging Face names.
 
 ## Reporting
