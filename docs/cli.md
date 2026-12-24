@@ -24,7 +24,7 @@ usage: model-hoarder add [--progress meter|quiet] [--parallel N]
 ```
 
 * **SCRIPT-OPTION:** `add`'s options from `--progress` to `--max-age`, which `pick` and `batch` share, as they write the same script.
-* **Rate limits:** the Hub allows 1000 API requests per 5 minutes with a token, fewer without, then answers HTTP 429 with `retry-after`; each command waits that long (at most 300 seconds, shown on the status line) and retries, up to 10 times per request and 3600 seconds in all per run, then fails the request as rate-limited.[^memory]
+* **Rate limits:** the Hub allows 1000 API requests per 5 minutes with a token, fewer without, then answers HTTP 429 with `retry-after`; each command waits that long (at most 300 seconds, shown on the status line, or as a line on stderr when it isn't a terminal) and retries, up to 10 times per request and 3600 seconds in all per run, then fails the request as rate-limited.[^memory]
 * **Timeouts:** each request has 300 seconds, from connecting to reading its last byte, waits for a 429 aside; then it's abandoned, the Hub counted unreachable for it.[^audit-timeouts]
 * **Limit:** a step that ignores cancellation, perhaps a DNS lookup or TLS handshake, may outlast the deadline (inferred, untested), as `std.Io` cancels only where a step checks.[^audit-2-io]
 * **Limit:** the deadline needs `std.Io`'s concurrency; built without it, every request fails as unreachable, safe but unexplained.[^audit-2-io]
@@ -41,7 +41,7 @@ usage: model-hoarder add [--progress meter|quiet] [--parallel N]
 * **`--progress`:** `meter` (default), curl's meter, one line per repository; or `quiet`, a line per file as it ends, `CODE OWNER/NAME/PATH`, CODE being 200 fetched, 206 resumed, or 416 already complete; see [download-script.md](download-script.md#format).[^user-index]
 * **`--parallel N`:** files fetched at once per repository, 1 to 64, 4 by default, by one `curl -Z --parallel-max N` per repository.[^user-parallel]
 * **`--endpoint URL`:** the Hub to ask, `https://HOST[:PORT]` with no path, a host of letters, digits, `.`, and `-`; `https://huggingface.co` by default. `http://` only on `127.0.0.1`, not `localhost`, which a resolver could map elsewhere, so a token never crosses the network in the clear; redirects from https to http, and from `127.0.0.1` over http to another host, are refused.[^audit-endpoint] A mirror such as `https://hf-mirror.com` works if it serves the same API.
-* **`--token-file FILE`:** a Hugging Face token; by default `$HF_HOME/token`, else `~/.cache/huggingface/token`, if it exists. The file must be a regular file, not a link, FIFO, or device, and not readable by group or others (mode 0600), except on Windows, which has no modes; the token is letters, digits, `_`, and `-`. See [Gated repositories](#gated-repositories).
+* **`--token-file FILE`:** a Hugging Face token; by default `$HF_HOME/token`, else `~/.cache/huggingface/token`, if it exists; with neither `HF_HOME` nor `HOME` set, none. The file must be a regular file, not a link, FIFO, or device, and not readable by group or others (mode 0600), except on Windows, which has no modes; the token is letters, digits, `_`, and `-`. See [Gated repositories](#gated-repositories).
 * **`--max-age HOURS`:** see [Cache](#cache).
 * **Exit status:** 1 when something is left out (a repository that failed, or a file with an unsafe name), each also a `# failed:` line in the script; 1, with nothing written, for a malformed REPO or an unusable token file.
 

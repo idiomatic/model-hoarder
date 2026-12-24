@@ -98,16 +98,29 @@ fn key(url: []const u8) [64]u8 {
 /// Whether `url` asks about a commit, whose answer never changes: a listing
 /// at `/revision/COMMIT?` or a file at `/resolve/COMMIT/`, COMMIT 40 hex digits.
 pub fn isPinned(url: []const u8) bool {
-    for ([_]struct { []const u8, u8 }{ .{ "/revision/", '?' }, .{ "/resolve/", '/' } }) |p| {
-        const at = std.mem.indexOf(u8, url, p[0]) orelse continue;
-        const rest = url[at + p[0].len ..];
-        if (rest.len <= 40 or rest[40] != p[1]) continue;
-        for (rest[0..40]) |ch| switch (ch) {
-            '0'...'9', 'a'...'f' => {},
-            else => break,
-        } else return true;
+    const scheme = std.mem.indexOf(u8, url, "://") orelse return false;
+    const slash = std.mem.indexOfScalarPos(u8, url, scheme + 3, '/') orelse return false;
+    var path = url[slash + 1 ..];
+    // `api/models/OWNER/NAME/revision/COMMIT?…` or `OWNER/NAME/resolve/COMMIT/…`,
+    // by position, so an owner or name like `revision` can't pass for one.
+    var marker: []const u8 = "resolve";
+    var end: u8 = '/';
+    if (std.mem.startsWith(u8, path, "api/models/")) {
+        path = path["api/models/".len..];
+        marker = "revision";
+        end = '?';
     }
-    return false;
+    var it = std.mem.splitScalar(u8, path, '/');
+    _ = it.next() orelse return false;
+    _ = it.next() orelse return false;
+    if (!std.mem.eql(u8, it.next() orelse return false, marker)) return false;
+    const rest = it.rest();
+    if (rest.len <= 40 or rest[40] != end) return false;
+    for (rest[0..40]) |ch| switch (ch) {
+        '0'...'9', 'a'...'f' => {},
+        else => return false,
+    };
+    return true;
 }
 
 test "tells answers about a commit from the rest" {
@@ -117,6 +130,10 @@ test "tells answers about a commit from the rest" {
     try testing.expect(!isPinned("https://huggingface.co/api/models/o/n/revision/main?blobs=true"));
     try testing.expect(!isPinned("https://huggingface.co/o/n/resolve/main/config.json"));
     try testing.expect(!isPinned("https://huggingface.co/api/models/o/n?expand%5B%5D=downloads"));
+    // An owner or name that reads like the marker isn't a commit's answer.
+    try testing.expect(!isPinned("https://huggingface.co/api/models/revision/" ++ sha ++ "?expand%5B%5D=downloads"));
+    try testing.expect(!isPinned("https://huggingface.co/api/models/o/revision/" ++ sha ++ "?expand%5B%5D=downloads"));
+    try testing.expect(!isPinned("https://huggingface.co/resolve/" ++ sha ++ "/x"));
 }
 
 test "keeps answers, expires the unpinned, and ignores damaged entries" {

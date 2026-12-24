@@ -125,7 +125,7 @@ pub fn isFactValue(value: []const u8) bool {
 /// Where curl reads the token for gated repositories: Hugging Face's own
 /// token file, read by curl itself (8.3 or later) so the token never
 /// appears in the script or on a command line.
-pub const token_file = "$HOME/.cache/huggingface/token";
+pub const token_file = "${HF_HOME:-$HOME/.cache/huggingface}/token";
 
 /// The script's first line: it's written by model-hoarder, so an edit is lost
 /// when it's written again, and a reader or tool knows not to change it.
@@ -262,7 +262,7 @@ pub fn write(w: *Io.Writer, header: Header, entries: []const Entry, progress: Pr
     for (header.commands, 0..) |c, i| try w.print("{s}{s}{s}\n", .{ if (i == 0) "# " else "#   ", c, if (i == 0 and header.commands.len > 1) ":" else "" });
     try w.writeAll(usage);
     for (header.failures) |f| try w.print("# failed: {s}\n", .{f});
-    if (gated) try w.print("# Gated repositories need curl 8.3 or later, your Hugging Face token in {s}, and their terms accepted on {s}.\n", .{ token_file, host(header.endpoint) });
+    if (gated) try w.print("# Gated repositories need curl 8.3 or later, your Hugging Face token in $HF_HOME/token, else ~/.cache/huggingface/token, and their terms accepted on {s}.\n", .{host(header.endpoint)});
     try writePrelude(w, header.endpoint, progress, parallel, gated);
     // The plan: first the index's rows, each under why it was picked.
     try w.writeAll("\n" ++ columns);
@@ -369,10 +369,10 @@ test "writes the script" {
         \\# model-hoarder 0.0.0, 2026-12-22: 1 repositories, 2 files, 1.3 GB
         \\# Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'
         \\# failed: x/y: not found
-        \\# Gated repositories need curl 8.3 or later, your Hugging Face token in $HOME/.cache/huggingface/token, and their terms accepted on huggingface.co.
+        \\# Gated repositories need curl 8.3 or later, your Hugging Face token in $HF_HOME/token, else ~/.cache/huggingface/token, and their terms accepted on huggingface.co.
         \\hub=https://huggingface.co rdme=README.md h=.hoard
         \\want(){ grep -sqF "[$1](" $rdme||echo "| [$1]($hub/${1%@*}/tree/$2) | $3 | wanted |">>$rdme;}
-        \\hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -qfLZ --parallel-max 4 -C - --create-dirs --variable "tok@$HOME/.cache/huggingface/token" --expand-header 'Authorization: Bearer {{tok:trim}}' -o"$1/#1" "$hub/${1%@*}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "\|\[$1]|s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
+        \\hoard(){ n=$(cat);echo "$n"|cmp -s - $1.sha256&&return;echo $1;echo "$n"|cmp -s - $h/$1.sha256||rm -rf $h/$1;mkdir -p ${1%/*} $h/${1%/*};echo "$n">$h/$1.sha256;(cd $h&&curl -qfLZ --parallel-max 4 -C - --create-dirs --variable "tok@${HF_HOME:-$HOME/.cache/huggingface}/token" --expand-header 'Authorization: Bearer {{tok:trim}}' -o"$1/#1" "$hub/${1%@*}/resolve/$2/{$(sed "s|.*  $1/||" $1.sha256|paste -sd, -)}"&&! sha256sum -c $1.sha256 2>&1|grep -v ': OK$')&&sed -i~ "\|\[$1]|s/wanted |$/verified |/" $rdme&&rm -rf $1 $rdme~&&mv $h/$1 $1&&mv $h/$1.sha256 $1.sha256||failed=1;}
         \\mkdir -p $h
         \\
         \\grep -sqF '| Model |' $rdme||echo '

@@ -276,7 +276,7 @@ test "add: reports failures, and still writes what it found" {
     try testing.expect(!cdn.saw_auth);
     try testing.expect(std.mem.indexOf(u8, g.stdout, "\nhoard 'o/gated' '" ++ gated_sha ++ "' <<'EOF'\n") != null);
     try testing.expect(std.mem.indexOf(u8, g.stdout, "  o/gated/a.txt\n") != null and std.mem.indexOf(u8, g.stdout, "  o/gated/b.txt\nEOF\n") != null);
-    try testing.expect(std.mem.indexOf(u8, g.stdout, " --variable \"tok@$HOME/.cache/huggingface/token\" --expand-header 'Authorization: Bearer {{tok:trim}}' ") != null);
+    try testing.expect(std.mem.indexOf(u8, g.stdout, " --variable \"tok@${HF_HOME:-$HOME/.cache/huggingface}/token\" --expand-header 'Authorization: Bearer {{tok:trim}}' ") != null);
 
     // A token file others can read is refused; Windows has no modes.
     if (builtin.os.tag == .windows) return;

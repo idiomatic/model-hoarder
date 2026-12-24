@@ -61,7 +61,7 @@ exit ${failed-0}
   * `# model-hoarder VERSION, YYYY-MM-DD: N repositories, N files, X GB`, the space a downloader needs.
   * `# COMMAND`, the command that chose the repositories, without `model-hoarder`; for a batch, `# batch FILE:`, then each of its lines as `#   LINE`.
   * How to run and check it, for someone who receives only the file: `# Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'`.[^user-short-header]
-  * `# failed: OWNER/NAME: REASON` for each repository that couldn't be read, and, if any is gated, a line saying gated ones need curl 8.3 or later, the downloader's token in `~/.cache/huggingface/token`, and the repository's terms accepted.[^memory]
+  * `# failed: OWNER/NAME: REASON` for each repository that couldn't be read, and, if any is gated, a line saying gated ones need curl 8.3 or later, the downloader's token in `$HF_HOME/token`, else `~/.cache/huggingface/token`, and the repository's terms accepted.[^memory]
 * **Prelude:** `hub`, the endpoint, `rdme`, the index's file, and `h`, `.hoard`, each written once; `want`; `hoard`; and `mkdir -p $h`.[^user-tiny]
 * **Plan:** a line appending the index's header and separator unless a line holds `| Model |`, then a `want` line per repository, each under a comment saying why a `pick` line picked it; then a `hoard` line per repository; then `exit ${failed-0}`. Every `want` comes first, so the index shows the whole plan from the start.[^user-index-plan]
 * **Exit status:** 1 if any repository failed to reach the archive, after trying every one, so one renamed or delisted midway holds up none after it; else 0.[^user-hoard-exit]
@@ -87,7 +87,7 @@ exit ${failed-0}
 
 * **Globs:** the braces make the paths a URL glob, which `-o"$1/#1"` joins to FOLDER, so each is written once, and no file can be saved under a path other than the one it's fetched from. Tested with curl 8.14.1 on macOS (fresh, rerun, resume, and a path with folders) and in [tests/cli.zig](../tests/cli.zig).[^user-glob][^user-parallel]
 * **Options:** `--parallel N` sets `--parallel-max N`; `--progress meter`, the default, adds no flags, for curl's meter, one line for all transfers with `-Z`, and `quiet` adds `-sS -w '%{response_code} %{filename_effective}\n'`, silent but for errors and a line per file as it ends; curl 8.14.1 ignores `-#` with `-Z`, so there's no bar. See [cli.md](cli.md#add).[^user-index]
-* **Gated:** a script with a gated repository adds `--variable "tok@$HOME/.cache/huggingface/token" --expand-header 'Authorization: Bearer {{tok:trim}}'` to every download, reading the downloader's own token from Hugging Face's token file, so the token never appears in the script or on a command line, and curl drops it when the Hub redirects to its CDN.[^memory]
+* **Gated:** a script with a gated repository adds `--variable "tok@${HF_HOME:-$HOME/.cache/huggingface}/token" --expand-header 'Authorization: Bearer {{tok:trim}}'` to every download, reading the downloader's own token from Hugging Face's token file, so the token never appears in the script or on a command line, and curl drops it when the Hub redirects to its CDN.[^memory]
 
 ## Index
 

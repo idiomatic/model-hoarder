@@ -47,7 +47,7 @@ cp scripts/popular-12GB-mlx-4bit.sh /path/to/archive/
 cd /path/to/archive && sh popular-12GB-mlx-4bit.sh
 ```
 
-Gated models need a Hugging Face token in `~/.cache/huggingface/token`. Running in a container is in [docs/download-script.md](docs/download-script.md#running-it); serving the models, in [docs/install.md](docs/install.md).
+Gated models need a Hugging Face token in `$HF_HOME/token`, else `~/.cache/huggingface/token`. Running in a container is in [docs/download-script.md](docs/download-script.md#running-it); serving the models, in [docs/install.md](docs/install.md).
 
 ## Writing your own
 

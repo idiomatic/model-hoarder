@@ -705,7 +705,6 @@ fn failureMessage(err: anyerror) []const u8 {
         error.ListNotFound => "no list file there",
         error.ListTooLarge => "the list file is over 1 MiB",
         error.InvalidList => "the list file has an invalid line",
-        error.NoHome => "HOME isn't set, so there's no default token file",
         error.NotRegularFile => "not a regular file: a link, FIFO, device, or folder",
         error.WriteFailed => "can't write the script to standard output",
         error.ModelsDevNotFound => "no models folder there; run git submodule update --init, or give --models-dev DIR",
@@ -832,7 +831,7 @@ const Hub = struct {
                     if (waits == max_waits or h.waited.* + seconds > max_total_wait_seconds) return error.RateLimited;
                     waits += 1;
                     h.waited.* += seconds;
-                    if (h.notice) |n| n.show("rate-limited by the Hub; waiting {d} s", .{seconds});
+                    if (h.notice) |n| n.note("rate-limited by the Hub; waiting {d} s", .{seconds});
                     h.io.sleep(.fromMilliseconds(@intCast(seconds * 1000)), .awake) catch return error.RateLimited;
                 },
                 .unauthorized => return if (h.authorization == null) error.NotFound else error.Forbidden,
@@ -1006,6 +1005,13 @@ const Status = struct {
     fn show(s: Status, comptime fmt: []const u8, args: anytype) void {
         if (!s.tty) return;
         s.w.print("\r\x1b[K" ++ fmt, args) catch return;
+        s.w.flush() catch return;
+    }
+
+    /// A notice: shown as the status on a terminal, else as a line.
+    fn note(s: Status, comptime fmt: []const u8, args: anytype) void {
+        if (s.tty) return s.show(fmt, args);
+        s.w.print("model-hoarder: " ++ fmt ++ "\n", args) catch return;
         s.w.flush() catch return;
     }
 
@@ -2003,12 +2009,12 @@ fn readRegularFile(io: Io, dir: Io.Dir, sub_path: []const u8, gpa: std.mem.Alloc
 
 /// The token from `--token-file`, else `$HF_HOME/token`, else
 /// `~/.cache/huggingface/token`, as Hugging Face's own tools keep it; none
-/// if the default file is absent. A file others can read is refused.
+/// if the default file is absent, or neither `HF_HOME` nor `HOME` is set. A file others can read is refused.
 fn readToken(io: Io, arena: std.mem.Allocator, environ: *const std.process.Environ.Map, explicit: ?[]const u8) !?[]const u8 {
     const path = explicit orelse if (environ.get("HF_HOME")) |home|
         try std.fs.path.join(arena, &.{ home, "token" })
     else
-        try std.fs.path.join(arena, &.{ environ.get("HOME") orelse return error.NoHome, ".cache", "huggingface", "token" });
+        try std.fs.path.join(arena, &.{ environ.get("HOME") orelse return null, ".cache", "huggingface", "token" });
     const file = openRegularFile(io, Io.Dir.cwd(), path) catch |err| switch (err) {
         error.FileNotFound => return if (explicit == null) null else error.TokenNotFound,
         else => return err,

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Gated scripts read the token from `$HF_HOME/token` when `HF_HOME` is set; no `HOME` no longer fails a run; waits for rate limits are noted on stderr when it isn't a terminal.
 * Scripts run `curl -q`, ignoring the runner's `~/.curlrc`; `--endpoint` takes `http://` only on `127.0.0.1`, no longer `localhost`; redirects from loopback http to another host are refused.
 * A repository whose selected files' names would pass Linux's 128 KiB limit on one curl argument fails, rather than writing a script that can't run.
 * The cache folder is made private if it existed with looser permissions, and its entries are read only if regular files.
