@@ -85,6 +85,15 @@ pub fn parseRevision(arena: std.mem.Allocator, json: []const u8) ParseError!Revi
             f.sha256 = hex(64, lfs.sha256) orelse return error.InvalidListing;
         }
     }
+    // No path twice, as each names one file on disk.
+    const paths = try arena.alloc([]const u8, files.len);
+    for (files, paths) |f, *p| p.* = f.path;
+    std.mem.sort([]const u8, paths, {}, struct {
+        fn f(_: void, a: []const u8, b: []const u8) bool {
+            return std.mem.order(u8, a, b) == .lt;
+        }
+    }.f);
+    if (paths.len > 1) for (paths[1..], paths[0 .. paths.len - 1]) |a, b| if (std.mem.eql(u8, a, b)) return error.InvalidListing;
     revision.files = files;
     return revision;
 }
@@ -197,6 +206,8 @@ test "refuses malformed listings" {
         "{\"sha\":\"" ++ sha ++ "\",\"siblings\":[{\"rfilename\":\"\",\"size\":1}]}",
         "{\"sha\":\"" ++ sha ++ "\",\"siblings\":[{\"rfilename\":\"a\",\"size\":2,\"lfs\":{\"sha256\":\"ab\",\"size\":2}}]}",
         "{\"sha\":\"" ++ sha ++ "\",\"siblings\":[{\"rfilename\":\"a\",\"size\":2,\"lfs\":{\"sha256\":\"8111d5afb0715dbf5a31396d31432cb56370ba23f6650a035ea0fc8a20b4e500\",\"size\":3}}]}",
+        // One path twice.
+        "{\"sha\":\"" ++ sha ++ "\",\"siblings\":[{\"rfilename\":\"a\",\"size\":1},{\"rfilename\":\"b\",\"size\":1},{\"rfilename\":\"a\",\"size\":1}]}",
     }) |bad| try testing.expectError(error.InvalidListing, parseRevision(arena, bad));
 }
 

@@ -116,8 +116,23 @@ const PickFlag = enum { @"--memory", @"--resident", @"--popular", @"--best", @"-
 /// aren't `add`'s.
 const SharedFlag = enum { @"--progress", @"--parallel", @"--endpoint", @"--token-file", @"--max-age", @"--variant", @"--budget" };
 
+/// Whether `text` is plain decimal digits, with a `.` and more digits if
+/// `fraction`, as `std.fmt`'s parsers also take signs, `_`, exponents, hex,
+/// and `inf`.
+fn isDecimal(text: []const u8, fraction: enum { whole, fraction }) bool {
+    const point = std.mem.indexOfScalar(u8, text, '.');
+    if (point != null and fraction == .whole) return false;
+    const whole = text[0 .. point orelse text.len];
+    const part = if (point) |p| text[p + 1 ..] else "0";
+    if (whole.len == 0 or part.len == 0) return false;
+    for (whole) |c| if (!std.ascii.isDigit(c)) return false;
+    for (part) |c| if (!std.ascii.isDigit(c)) return false;
+    return true;
+}
+
 /// A rule's count, 1 to `pick.max_count`.
 fn count(value: []const u8) ParseError!usize {
+    if (!isDecimal(value, .whole)) return error.InvalidRules;
     const n = std.fmt.parseInt(usize, value, 10) catch return error.InvalidRules;
     if (n < 1 or n > pick.max_count) return error.InvalidRules;
     return n;
@@ -131,6 +146,7 @@ fn parseShared(shared: *Shared, flag: SharedFlag, value: []const u8) ParseError!
     switch (flag) {
         .@"--progress" => shared.progress = std.meta.stringToEnum(script.Progress, value) orelse return error.InvalidProgress,
         .@"--parallel" => {
+            if (!isDecimal(value, .whole)) return error.InvalidParallel;
             shared.parallel = std.fmt.parseInt(u16, value, 10) catch return error.InvalidParallel;
             if (shared.parallel < 1 or shared.parallel > script.max_parallel) return error.InvalidParallel;
         },
@@ -341,6 +357,7 @@ const default_max_age = 24 * 3600;
 
 /// `--max-age HOURS`, 0 or more, in seconds.
 fn maxAge(value: []const u8) ParseError!i64 {
+    if (!isDecimal(value, .fraction)) return error.InvalidMaxAge;
     const hours = std.fmt.parseFloat(f64, value) catch return error.InvalidMaxAge;
     if (!(hours >= 0 and hours <= 1_000_000)) return error.InvalidMaxAge;
     return @intFromFloat(hours * 3600);
@@ -371,6 +388,7 @@ fn inWindow(date: []const u8, since: ?[]const u8, before: ?[]const u8) bool {
 fn parseSize(value: []const u8, invalid: ParseError) ParseError!u64 {
     if (value.len < 3) return invalid;
     const unit: f64 = if (std.mem.endsWith(u8, value, "GB")) 1e9 else if (std.mem.endsWith(u8, value, "TB")) 1e12 else return invalid;
+    if (!isDecimal(value[0 .. value.len - 2], .fraction)) return invalid;
     const n = std.fmt.parseFloat(f64, value[0 .. value.len - 2]) catch return invalid;
     if (!(n > 0 and n <= 1_000_000)) return invalid;
     return @intFromFloat(n * unit);
@@ -2039,6 +2057,15 @@ fn today(io: Io, arena: std.mem.Allocator) ![]const u8 {
     const year_day = day.calculateYearDay();
     const month_day = year_day.calculateMonthDay();
     return std.fmt.allocPrint(arena, "{d:0>4}-{d:0>2}-{d:0>2}", .{ year_day.year, month_day.month.numeric(), @as(u8, month_day.day_index) + 1 });
+}
+
+test "numbers are plain decimals" {
+    const t = std.testing;
+    for ([_][]const u8{ "1e3GB", "1_000GB", "0x1p3GB", "+5GB", "infGB", ".5GB", "5.GB", "GB" }) |bad| try t.expectError(error.InvalidRam, parseSize(bad, error.InvalidRam));
+    try t.expectEqual(@as(u64, 12_500_000_000), try parseSize("12.5GB", error.InvalidRam));
+    for ([_][]const u8{ "1e3", "1_0", "0x10", "-1", "+1", "nan" }) |bad| try t.expectError(error.InvalidMaxAge, maxAge(bad));
+    try t.expectEqual(@as(i64, 5400), try maxAge("1.5"));
+    for ([_][]const u8{ "1_0", "+1", "1.0" }) |bad| try t.expectError(error.InvalidRules, count(bad));
 }
 
 test "parses arguments" {

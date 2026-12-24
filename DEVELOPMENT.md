@@ -67,7 +67,6 @@ From the code review of December 22, 2026, at `48a84bb`. The high and medium fin
 * **L5, limits in messages:** error messages write limits out rather than reading the constants, and no test checks [docs/cli.md](docs/cli.md)'s limits against them; `variants --list`'s 1 MiB and 1,000-spec limits are undocumented.
 * **L6, messages:** `InvalidDate`'s names only `--since`; `InvalidRules` means a bad count; a big file outside LFS reports `TooLarge` as the Hub's answer.
 * **L7, undocumented behavior:** a model with no parameter count never scores; `topLabs` counts in-window models outside the band and breaks ties by name; `add` lines don't count toward `--budget`, which uses variants' sizes, not listings'; the batch header omits `batch`'s own options; `add` scripts have no `# made by:` line; unsafe file names aren't `# failed:` lines, as [docs/cli.md](docs/cli.md) says.
-* **L8, lenient parsing:** sizes and `--max-age` accept `1e3`, `1_000`, and hex floats; a listing's duplicate file names aren't refused.
 * **L11, test gaps:** another uploader's variant taken by an earlier line; overlapping bands; the budget leaving out held picks; the 64 KiB batch limit; sizes' edge cases; invalid dates; ties and group sizes in `scores`; `topLabs`' tie-break; the index's sorting by size and reset at a new commit; gated `curl` lines; `TooManyFiles`; unsafe names end to end.
 
 ### Security

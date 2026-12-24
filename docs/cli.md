@@ -29,6 +29,7 @@ usage: model-hoarder add [--progress meter|quiet] [--parallel N]
 * **Limit:** a step that ignores cancellation, perhaps a DNS lookup or TLS handshake, may outlast the deadline (inferred, untested), as `std.Io` cancels only where a step checks.[^audit-2-io]
 * **Limit:** the deadline needs `std.Io`'s concurrency; built without it, every request fails as unreachable, safe but unexplained.[^audit-2-io]
 * **Exit status:** 0 on success; 1 when something failed, each failure on stderr, the output still written for the rest unless noted below; 2 for a usage error, with the synopsis on stderr.
+* **Numbers:** plain decimal digits, with a `.` and more digits where a fraction is allowed (sizes and `--max-age`); no sign, `_`, exponent, or hex.[^memory]
 * **Sizes:** a number and its unit, `GB` or `TB` (10⁹ or 10¹² bytes), above 0 and at most a million of the unit, as `12GB`, `0.5GB`, or `5TB`; a size without its unit is refused, batch files included.[^user-units]
 
 ## add
