@@ -23,6 +23,7 @@ const usage =
     \\                          (--popular N | --best N)
     \\                          [--one-per-lab | --top-labs L]
     \\                          [--since DATE] [--before DATE] [--exclude LAB/MODEL]...
+    \\                          [--takes MEDIA] [--outputs MEDIA]
     \\                          [--models-dev DIR] [--variant VARIANT] [--budget SIZE]
     \\                          [SCRIPT-OPTION...]
     \\       model-hoarder batch FILE [--variant VARIANT] [--budget SIZE] [SCRIPT-OPTION...]
@@ -89,6 +90,9 @@ const PickOptions = struct {
     before: ?[]const u8 = null,
     /// `LAB/MODEL`s never picked.
     exclude: []const []const u8 = &.{},
+    /// Media a model must take, and output, to be picked; any if empty.
+    takes: catalog.Media = .empty,
+    outputs: catalog.Media = .empty,
 };
 
 /// A command that writes a script: its own options and those it shares.
@@ -110,7 +114,7 @@ const Command = union(enum) {
 
 const Verb = enum { add, candidates, benchmarks, variants, pick, batch };
 
-const PickFlag = enum { @"--memory", @"--resident", @"--popular", @"--best", @"--one-per-lab", @"--top-labs", @"--since", @"--before", @"--exclude", @"--models-dev" };
+const PickFlag = enum { @"--memory", @"--resident", @"--popular", @"--best", @"--one-per-lab", @"--top-labs", @"--since", @"--before", @"--exclude", @"--models-dev", @"--takes", @"--outputs" };
 
 /// Options `pick`, `add`, and `batch` share; `--variant` and `--budget`
 /// aren't `add`'s.
@@ -224,6 +228,8 @@ fn parsePick(arena: std.mem.Allocator, args: []const []const u8, shared: *Shared
                 if (!catalog.isDate(value)) return error.InvalidDate;
                 options.before = value;
             },
+            .@"--takes" => options.takes = catalog.parseMedia(value) orelse return error.InvalidMedia,
+            .@"--outputs" => options.outputs = catalog.parseMedia(value) orelse return error.InvalidMedia,
             .@"--exclude" => {
                 const slash = std.mem.indexOfScalar(u8, value, '/') orelse return error.InvalidExclude;
                 if (!catalog.isId(value[0..slash]) or !catalog.isId(value[slash + 1 ..])) return error.InvalidExclude;
@@ -442,7 +448,7 @@ fn parseVariants(arena: std.mem.Allocator, args: []const []const u8, culprit: *?
 
 const CatalogFlag = enum { @"--models-dev", @"--since" };
 
-const ParseError = error{ MissingCommand, UnknownCommand, UnknownOption, MissingValue, InvalidProgress, InvalidEndpoint, InvalidDate, InvalidUploaders, InvalidRam, InvalidBudget, InvalidMaxAge, InvalidParallel, InvalidExclude, InvalidCount, InvalidBand, InvalidRanking, InvalidLabs, BatchOption, TooManyWords, NoBatch, NotInBatch, RepeatedOption, ExtraArgument, NoRepos, OutOfMemory, InvalidVariant };
+const ParseError = error{ MissingCommand, UnknownCommand, UnknownOption, MissingValue, InvalidProgress, InvalidEndpoint, InvalidDate, InvalidUploaders, InvalidRam, InvalidBudget, InvalidMaxAge, InvalidParallel, InvalidExclude, InvalidCount, InvalidBand, InvalidRanking, InvalidLabs, BatchOption, TooManyWords, NoBatch, NotInBatch, RepeatedOption, ExtraArgument, NoRepos, OutOfMemory, InvalidVariant, InvalidMedia };
 
 /// Parses `args`; on an error, `culprit` is the argument at fault, if any.
 fn parseArgs(arena: std.mem.Allocator, args: []const []const u8, culprit: *?[]const u8) ParseError!Command {
@@ -569,6 +575,7 @@ fn usageMessage(err: ParseError) []const u8 {
         error.InvalidProgress => "--progress takes meter or quiet",
         error.InvalidEndpoint => "--endpoint takes https://HOST[:PORT], or http:// on 127.0.0.1, with no path",
         error.InvalidDate => "--since and --before take YYYY-MM-DD or YYYY-MM",
+        error.InvalidMedia => "--takes and --outputs take one to four of T, I, A, and V, each once, as TI",
         error.InvalidUploaders => std.fmt.comptimePrint("--uploaders takes up to {d} Hugging Face names, comma-separated", .{max_uploaders}),
         error.InvalidRam => "--ram takes a size with its unit, as 12GB",
         error.InvalidBudget => "--budget takes a size with its unit, as 5TB",
@@ -1732,7 +1739,7 @@ fn pickJob(r: *Run, options: PickOptions) !?[]Wanted {
     const arena = r.arena;
     const pool = try poolFor(r, options.models_dev) orelse return null;
     const cands = pool.cands;
-    for (cands) |*c| c.eligible = inWindow(c.model.release_date, options.since, options.before) and !isExcluded(options.exclude, c.model);
+    for (cands) |*c| c.eligible = inWindow(c.model.release_date, options.since, options.before) and !isExcluded(options.exclude, c.model) and hasMedia(options, c.model);
     const rule = options.rule;
     pool.eval.rule = rule;
     const peer_scores = try pick.peerScores(arena, cands, rule);
@@ -1801,6 +1808,25 @@ const Band = struct {
     }
 };
 
+/// Whether a model takes and outputs every medium `--takes` and `--outputs`
+/// name; one without `[modalities]` doesn't, unless neither is given.
+fn hasMedia(options: PickOptions, m: catalog.Model) bool {
+    if (options.takes.count() == 0 and options.outputs.count() == 0) return true;
+    const x = m.modalities orelse return false;
+    return options.takes.subsetOf(x.in) and options.outputs.subsetOf(x.out);
+}
+
+test "filters by media" {
+    const t = std.testing;
+    var m: catalog.Model = .{ .lab = "l", .id = "m", .name = "m", .open_weights = true, .release_date = "2026-07", .license = null, .repos = &.{}, .benchmarks = &.{} };
+    try t.expect(hasMedia(.{ .rule = undefined }, m));
+    try t.expect(!hasMedia(.{ .rule = undefined, .takes = .initOne(.image) }, m));
+    m.modalities = .{ .in = .initMany(&.{ .text, .image }), .out = .initOne(.text) };
+    try t.expect(hasMedia(.{ .rule = undefined, .takes = .initOne(.image), .outputs = .initOne(.text) }, m));
+    try t.expect(!hasMedia(.{ .rule = undefined, .takes = .initOne(.audio) }, m));
+    try t.expect(!hasMedia(.{ .rule = undefined, .outputs = .initOne(.image) }, m));
+}
+
 fn isExcluded(exclude: []const []const u8, m: catalog.Model) bool {
     for (exclude) |x| {
         const slash = std.mem.indexOfScalar(u8, x, '/') orelse continue;
@@ -1828,6 +1854,7 @@ fn factsOf(arena: std.mem.Allocator, choice: pick.Choice, c: pick.Candidate, ban
         .gguf_q4_k_m, .gguf_q8_0 => .{ "GGUF", ggufQuant(choice.kind) },
         .original => .{ "Original", null },
     };
+    if (c.model.modalities) |m| f[@backingInt(script.Fact.io)] = try std.fmt.allocPrint(arena, "{f}", .{m});
     if (choice.active) |a| f[@backingInt(script.Fact.active)] = try std.fmt.allocPrint(arena, "{f}", .{script.GbNumber{ .bytes = a }});
     f[@backingInt(script.Fact.downloads)] = try std.fmt.allocPrint(arena, "{d}", .{c.popularity});
     if (rank) |n| f[@backingInt(script.Fact.rank)] = try std.fmt.allocPrint(arena, "{f} #{d}", .{ SizeLabel{ .bytes = band.hi }, n });

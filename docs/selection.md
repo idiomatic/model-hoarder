@@ -11,6 +11,7 @@ How `pick` chooses models, and so how a batch's lines do. Option syntax is in [c
 ## Candidates
 
 * **Who:** models.dev's open-weight general text models with a Hugging Face repository, released on or after `--since` and before `--before`, where given, and not `--exclude`d, read from `--models-dev` with [corrections](sources.md#corrections) applied. General means type `chat` (or none) with text among its outputs; specialties (embedding, reranking, decision, speech, transcription, image, video, and extraction models) are left out.[^user-plan-filters] A model's first repository is its base.
+* **Media:** `--takes` and `--outputs` keep only models whose [modalities](#modalities) include every medium named, as `--takes I` for models that read images; a model without them is left out. Within general models, so `--outputs` narrows to those that output text and more.[^user-modalities]
 * **Window:** `--since` and `--before` compare release dates as text, so `--before 2026-07` ends with June. Models outside the window, or excluded, remain score peers.[^user-batch2]
 * **Popularity:** its repositories' recent Hugging Face downloads, one request each, which also gives its base's parameter count; asked for every general model, peers included.
 
@@ -61,6 +62,17 @@ How `pick` chooses models, and so how a batch's lines do. Option syntax is in [c
 
 * **Picks by memory:** [modelfit.io](https://modelfit.io) and [The Local LLM Cheat Sheet for 2027](https://medium.com/data-science-collective/the-local-llm-cheat-sheet-for-2027-which-model-file-and-app-for-your-mac-or-gpu-642c7a25d67d) recommend a model and quantization for a machine's memory.[^user-notes]
 
+
+## Modalities
+
+What a model takes and outputs, from models.dev's `[modalities]`, written as `TI→T`: the letters of its inputs, `→`, then those of its outputs.[^user-modalities]
+
+* **Letters:** `T` text, `I` image, `A` audio, `V` video, always in that order, as `TIAV→TA`.[^user-modalities]
+* **From models.dev:** a MIME type counts as its first part, as `image/png` for `I`; a PDF (`pdf`, `application/pdf`) as `TI`, as models read its pages; outputs that aren't media (`embedding`, `reranking`, `decision`) as none, so an embedding model is `T→`, its kind left to `type`.[^memory]
+* **Unknown:** empty, for a model without `[modalities]`; none of models.dev's 498 open-weight models lacked one on December 23, 2026, so Hugging Face's `pipeline_tag` isn't read as a fallback.[^user-modalities]
+* **Shown:** in `candidates`' `modalities` column and the index's I/O column; blank in the index for repositories named by hand.
+* **Prior art:** catalogs' schemas are surveyed in [sources.md](sources.md#model-characterization); this follows OpenRouter's and models.dev's input and output lists, in a denser notation.[^user-modalities]
+
 [^user-objective]: The user's restatement of the objective, December 2026.
 [^user-pick]: The user's redefinition, December 22, 2026: a batch as self-contained lines, each a rule of a band, a ranking, a count, and labs, as `--memory 32 --popular 10`; `pick` and the option names are an agent's, approved.
 [^user-plan-filters]: The user's direction, December 2026: popularity is flawed over all time, so `--since`; and batch 1 omits specialties. Which types count as specialties is an agent's reading of models.dev's schema.
@@ -79,3 +91,4 @@ How `pick` chooses models, and so how a batch's lines do. Option syntax is in [c
 [^user-tiny-comment]: The user's request, December 23, 2026, to cut what the comment above a repository repeats from its row.
 [^user-variant]: The user's request, December 23, 2026, for scripts by variant, through `--variant`; the five variants and their spelling, the user's choices; the bytes per parameter, and resident GGUF weighed against the MLX of its bits, an agent's.
 [^memory]: Suggested by an agent, with no source.
+[^user-modalities]: The user's direction, December 23, 2026: a modalities dimension of input and output booleans, written `TI->T` for column width, then `TI→T`, as a browser broke lines after `-`, as a column in `candidates` and the index, with `pick` filters, models.dev alone for now; the letters, option names, and PDF rule are an agent's.

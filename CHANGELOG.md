@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Models' modalities, as `TI→T`: a `candidates` column, an I/O column in the index, and `pick --takes` and `--outputs` filters.
 * `variants`' `fits` column says `resident`, not `ssd`, for a variant whose resident part alone fits in RAM.
 * Dates are refused unless their month is 01 to 12 and their day 01 to 31.
 * Every script's header gives the command as given, `add` and `batch` options included; files left out for unsafe names are `# failed:` lines.

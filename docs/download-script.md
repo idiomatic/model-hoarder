@@ -43,10 +43,10 @@ The script is a plan written as data, `want` and `hoard` lines, over a four-line
 
 ```sh
 grep -sqF '| Model |' $rdme||echo '
-| Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
-|---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
+| Model | Variant | I/O | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
+|---|---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
 # popular #1 among models in 12GB..32GB: lab/model, needs 4.1 GB
-want 'o/n' '71034c5d8bde858ff824298bdedc65515b97d2b9' 'GGUF Q4_K_M | 4.1 (0.2) | 1234 |  |  |  |  | '
+want 'o/n' '71034c5d8bde858ff824298bdedc65515b97d2b9' 'GGUF Q4_K_M | TI→T | 4.1 (0.2) | 1234 |  |  |  |  | '
 
 hoard 'o/n' '71034c5d8bde858ff824298bdedc65515b97d2b9' <<'EOF'
 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08  o/n/a.json
@@ -93,10 +93,10 @@ exit ${failed-0}
 
 The script appends a table of the archive's repositories to `README.md` in the archive's root, leaving what's already there, the user's prose, alone.[^user-index-prose][^user-tiny]
 
-* **Columns:** Model (its folder, linked to the repository at its commit), Variant (format and quantization: `MLX 4-bit`, `MLX 8-bit`, `GGUF Q4_K_M`, `GGUF Q8_0`, or `Original`), Size (GB), Downloads, Rank, GPQA, SWE-V, TB 2.1, HLE, and Status; numbers and Rank right-aligned.[^user-index-width]
+* **Columns:** Model (its folder, linked to the repository at its commit), Variant (format and quantization: `MLX 4-bit`, `MLX 8-bit`, `GGUF Q4_K_M`, `GGUF Q8_0`, or `Original`), I/O (its [modalities](selection.md#modalities), as `TI→T`), Size (GB), Downloads, Rank, GPQA, SWE-V, TB 2.1, HLE, and Status; numbers and Rank right-aligned.[^user-index-width]
   * **Size:** on disk, with the GB used per token in parentheses for a mixture-of-experts model, following the `35B-A3B` convention.
   * **Rank:** a pick's place by score among models of its size, as `32GB #1`: the band it was picked for, by its upper bound, resident or not, and its place among the band's scored peers, ties sharing one; blank without a score.[^user-rank]
-  * **Sources:** Variant comes from `pick`, or for a repository named by hand, from its name; Downloads, Rank, and the benchmarks come from `pick`, blank for repositories named by hand.
+  * **Sources:** Variant comes from `pick`, or for a repository named by hand, from its name; I/O, Downloads, Rank, and the benchmarks come from `pick`, blank for repositories named by hand.
   * **Values:** each 1 to 16 letters, digits, `._-#`, and inner spaces, so none holds a quote, `|`, or parenthesis; any other, as an absurd score, is left blank with a warning on stderr rather than stopping the script.[^user-index][^user-index-width]
 * **Benchmarks:** four widely reported on models.dev in December 2026, as counted in [benchmarks.md](benchmarks.md): GPQA Diamond, SWE-bench Verified, Terminal-Bench 2.1 (its most reported version), and Humanity's Last Exam. Fixed, as every script's rows share one table.[^user-index]
 * **Rows:** one per folder, added once; a new commit of a repository keeps its row, linked to the old commit, until the user edits it.[^user-want][^user-tiny][^user-selection-folders]

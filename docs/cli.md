@@ -12,6 +12,7 @@ usage: model-hoarder add [--progress meter|quiet] [--parallel N]
                           (--popular N | --best N)
                           [--one-per-lab | --top-labs L]
                           [--since DATE] [--before DATE] [--exclude LAB/MODEL]...
+                          [--takes MEDIA] [--outputs MEDIA]
                           [--models-dev DIR] [--variant VARIANT] [--budget SIZE]
                           [SCRIPT-OPTION...]
        model-hoarder batch FILE [--variant VARIANT] [--budget SIZE] [SCRIPT-OPTION...]
@@ -50,7 +51,7 @@ usage: model-hoarder add [--progress meter|quiet] [--parallel N]
 
 Both read [models.dev](https://github.com/anomalyco/models.dev)'s model files, `DIR/models/LAB/MODEL.toml`, offline, with [corrections](sources.md#corrections) applied, and write a tab-separated table with a header row to stdout, sorted by lab, then model, for open-weight models only (`open_weights = true`).[^user-modelsdev]
 
-* **`candidates`:** one row per model: `lab`, `model` (the file's name), `name`, `type` (`chat` when models.dev gives none), `released`, `license` (empty if none), `benchmarks` (how many entries), and `repos`, its Hugging Face repositories from `[[weights]]`, `OWNER/NAME`, comma-separated, or `-` for none.
+* **`candidates`:** one row per model: `lab`, `model` (the file's name), `name`, `type` (`chat` when models.dev gives none), `modalities` (as `TI→T`; see [selection.md](selection.md#modalities)), `released`, `license` (empty if none), `benchmarks` (how many entries), and `repos`, its Hugging Face repositories from `[[weights]]`, `OWNER/NAME`, comma-separated, or `-` for none.
 * **`benchmarks`:** one row per benchmark entry: `lab`, `model`, `benchmark`, `version`, `metric`, `score`, `variant`, `harness`, `dataset`, `date`, and `source`, empty where models.dev gives none. Entries compare only when benchmark, version, and metric match; that's left to the reader.[^memory]
 * **`--models-dev DIR`:** a models.dev checkout; `vendor/models.dev`, the submodule, relative to the current folder, by default.
 * **`--since DATE`:** `YYYY-MM-DD` or `YYYY-MM`, the month 01 to 12 and the day 01 to 31: only models released on or after it, compared as text, so `--since 2026-07-01` leaves out a model dated just `2026-07`.
@@ -91,6 +92,7 @@ Applies one rule, so many models whose variant needs a band of memory, by popula
 * **`--one-per-lab`, `--top-labs L`:** at most one model per lab, or N from each of the L labs with the most downloads, L 1 to 100; neither, any number from one lab.
 * **`--since DATE`, `--before DATE`:** `YYYY-MM-DD` or `YYYY-MM`, as for `candidates`: only models released on or after `--since` and before `--before`, compared as text, so `--before 2026-07` ends with June.
 * **`--exclude LAB/MODEL`:** a model never picked, as models.dev names it, up to 256 times.[^user-lists]
+* **`--takes MEDIA`, `--outputs MEDIA`:** only models that take, or output, every medium named: one to four of `T`, `I`, `A`, and `V`, each once, as `--takes TI`; see [selection.md](selection.md#modalities).[^user-modalities]
 * **`--models-dev DIR`:** as for `candidates`.
 * **`--variant VARIANT`:** the variant taken: `mlx-4bit`, `mlx-8bit`, `gguf-q4_k_m`, `gguf-q8_0`, or `original`, the base repository's own weights; with `--resident`, a GGUF one. Without it, `mlx-4bit` for `--memory` and `gguf-q4_k_m` for `--resident`. See [selection.md](selection.md#variants).[^user-variant]
 * **`--budget SIZE`:** the most the picks may total, as `5TB`; none by default. Over it, nothing is written, and the total goes to stderr.
@@ -145,3 +147,4 @@ Runs a batch file, the record of one group of the archive, writing one download 
 [^audit-totals]: The security audit of December 22, 2026, which found what a hostile Hub, models.dev change, or archive could make a run hold had no total; the caps, an agent's, each many times what's seen.
 [^user-independent]: The user's choice, December 23, 2026, of independent lines, a batch's complexity coming from layering batches and running scripts partly, as repeats cost little; settling the overlap left open on December 22, 2026.
 [^memory]: Suggested by an agent, with no source.
+[^user-modalities]: The user's direction, December 23, 2026: a modalities dimension of input and output booleans, written `TI->T` for column width, then `TI→T`, as a browser broke lines after `-`, as a column in `candidates` and the index, with `pick` filters; the option names and letters are an agent's.

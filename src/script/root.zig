@@ -93,7 +93,7 @@ pub const benchmarks = [_]Benchmark{
 
 /// What the index shows of a repository beyond its files, in its columns'
 /// order.
-pub const Fact = enum(u8) { format, quant, active, downloads, rank };
+pub const Fact = enum(u8) { format, quant, io, active, downloads, rank };
 
 /// The facts' names: `Fact`'s, then each benchmark's key.
 pub const fact_keys = blk: {
@@ -111,12 +111,18 @@ pub const Facts = [fact_keys.len]?[]const u8;
 pub const max_fact_len = 16;
 
 /// Whether `value` is safe in a table cell, an `awk -v`, and single quotes:
-/// 1 to `max_fact_len` letters, digits, `._-#`, and inner spaces.
+/// 1 to `max_fact_len` bytes of letters, digits, `._-#`, inner spaces, and
+/// `→` (U+2192), modalities' arrow, the one character outside ASCII.
 pub fn isFactValue(value: []const u8) bool {
     if (value.len == 0 or value.len > max_fact_len) return false;
     if (value[0] == ' ' or value[value.len - 1] == ' ') return false;
-    for (value) |c| switch (c) {
+    var i: usize = 0;
+    while (i < value.len) : (i += 1) switch (value[i]) {
         'a'...'z', 'A'...'Z', '0'...'9', '.', '_', '-', '#', ' ' => {},
+        0xe2 => {
+            if (!std.mem.startsWith(u8, value[i..], "\u{2192}")) return false;
+            i += 2;
+        },
         else => return false,
     };
     return true;
@@ -141,8 +147,8 @@ const usage =
 /// same, so a README holding the table doesn't get them twice; no single
 /// quotes, as the script quotes them.
 const columns = blk: {
-    var head: []const u8 = "| Model | Variant | Size (GB) | Downloads | Rank |";
-    var sep: []const u8 = "|---|---|--:|--:|--:|";
+    var head: []const u8 = "| Model | Variant | I/O | Size (GB) | Downloads | Rank |";
+    var sep: []const u8 = "|---|---|---|--:|--:|--:|";
     for (benchmarks) |b| {
         head = head ++ " " ++ b.header ++ " |";
         sep = sep ++ "--:|";
@@ -312,10 +318,11 @@ const Folder = struct {
 /// status, which `want` adds.
 fn writeRow(w: *Io.Writer, r: Repo) Io.Writer.Error!void {
     const f = r.facts;
-    try w.print("want '{f}' '{s}' '{s}{s}{s} | {f}", .{
+    try w.print("want '{f}' '{s}' '{s}{s}{s} | {s} | {f}", .{
         Folder{ .r = r },                      &r.sha,
         f[@backingInt(Fact.format)] orelse "", if (f[@backingInt(Fact.format)] != null and f[@backingInt(Fact.quant)] != null) " " else "",
-        f[@backingInt(Fact.quant)] orelse "",  GbNumber{ .bytes = r.bytes },
+        f[@backingInt(Fact.quant)] orelse "",  f[@backingInt(Fact.io)] orelse "",
+        GbNumber{ .bytes = r.bytes },
     });
     if (f[@backingInt(Fact.active)]) |a| try w.print(" ({s})", .{a});
     for (f[@backingInt(Fact.downloads)..]) |v| try w.print(" | {s}", .{v orelse ""});
@@ -362,6 +369,7 @@ test "writes the script" {
     var facts: Facts = @splat(null);
     facts[@backingInt(Fact.format)] = "GGUF";
     facts[@backingInt(Fact.quant)] = "Q4_K_M";
+    facts[@backingInt(Fact.io)] = "TI\u{2192}T";
     facts[@backingInt(Fact.active)] = "0.2";
     facts[@backingInt(Fact.rank)] = "12.5GB #2";
     facts[fact_keys.len - 1] = "41.2";
@@ -383,10 +391,10 @@ test "writes the script" {
         \\mkdir -p $h
         \\
         \\grep -sqF '| Model |' $rdme||echo '
-        \\| Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
-        \\|---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
+        \\| Model | Variant | I/O | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
+        \\|---|---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
         \\# popular #1
-        \\want 'o/n' '71034c5d8bde858ff824298bdedc65515b97d2b9' 'GGUF Q4_K_M | 1.3 (0.2) |  | 12.5GB #2 |  |  |  | 41.2'
+        \\want 'o/n' '71034c5d8bde858ff824298bdedc65515b97d2b9' 'GGUF Q4_K_M | TI→T | 1.3 (0.2) |  | 12.5GB #2 |  |  |  | 41.2'
         \\
         \\hoard 'o/n' '71034c5d8bde858ff824298bdedc65515b97d2b9' <<'EOF'
         \\8111d5afb0715dbf5a31396d31432cb56370ba23f6650a035ea0fc8a20b4e500  o/n/a.json
@@ -486,6 +494,6 @@ test "fuzz: arbitrary paths" {
 }
 
 test "fact values safe in a cell and in quotes" {
-    for ([_][]const u8{ "32GB #1", "12.5GB #10", "Q4_K_M", "0.5" }) |good| try std.testing.expect(isFactValue(good));
-    for ([_][]const u8{ "", " 1", "1 ", "a|b", "a'b", "a\\b", "a\tb", "12345678901234567" }) |bad| try std.testing.expect(!isFactValue(bad));
+    for ([_][]const u8{ "32GB #1", "12.5GB #10", "Q4_K_M", "0.5", "TI\u{2192}T", "T\u{2192}" }) |good| try std.testing.expect(isFactValue(good));
+    for ([_][]const u8{ "", " 1", "1 ", "a|b", "a'b", "a\\b", "a\tb", "12345678901234567", "T->T", "T\u{2193}T", "T\xe2", "T\xe2\x86" }) |bad| try std.testing.expect(!isFactValue(bad));
 }

@@ -39,9 +39,8 @@ pub const Model = struct {
     /// models.dev's `type`: `chat` when absent, else as given, such as
     /// `embedding`, `reranking`, or `transcription`.
     type: []const u8 = "chat",
-    /// Whether `modalities.output` includes `text`; true when `[modalities]`
-    /// is absent.
-    text_output: bool = true,
+    /// From `[modalities]`; null when it's absent.
+    modalities: ?Modalities = null,
     license: ?[]const u8,
     /// Hugging Face repositories from `[[weights]]`, as `OWNER/NAME`.
     repos: []const []const u8,
@@ -63,7 +62,7 @@ fn dupeFields(comptime T: type, value: T, arena: std.mem.Allocator) error{OutOfM
     inline for (info.field_names, info.field_types) |name, ft| {
         const v = @field(value, name);
         @field(out, name) = switch (ft) {
-            bool, f64 => v,
+            bool, f64, ?Modalities => v,
             []const u8 => try arena.dupe(u8, v),
             ?[]const u8 => if (v) |s| try arena.dupe(u8, s) else null,
             []const []const u8 => blk: {
@@ -88,6 +87,87 @@ fn dupeFields(comptime T: type, value: T, arena: std.mem.Allocator) error{OutOfM
 
 pub const Error = error{ InvalidModel, InvalidWeights } || toml.Error;
 
+/// A medium a model takes or outputs, as its index and `candidates` show it:
+/// `T`, `I`, `A`, `V`.
+pub const Medium = enum {
+    text,
+    image,
+    audio,
+    video,
+
+    pub fn letter(m: Medium) u8 {
+        return switch (m) {
+            .text => 'T',
+            .image => 'I',
+            .audio => 'A',
+            .video => 'V',
+        };
+    }
+};
+
+pub const Media = std.EnumSet(Medium);
+
+/// What a model takes and outputs, written as `TI→T`: the letters of its
+/// inputs, `→` (U+2192, which a browser doesn't break a line at, as it does
+/// after `-`), those of its outputs, each in `Medium`'s order.
+pub const Modalities = struct {
+    in: Media,
+    out: Media,
+
+    pub fn format(self: Modalities, w: *Io.Writer) Io.Writer.Error!void {
+        try writeMedia(w, self.in);
+        try w.writeAll("\u{2192}");
+        try writeMedia(w, self.out);
+    }
+};
+
+fn writeMedia(w: *Io.Writer, set: Media) Io.Writer.Error!void {
+    for (std.enums.values(Medium)) |m| if (set.contains(m)) try w.writeByte(m.letter());
+}
+
+/// Letters as `pick --takes` and `--outputs` give them, as `TI`: one to four
+/// of `T`, `I`, `A`, and `V`, each once, in any order; null otherwise.
+pub fn parseMedia(text: []const u8) ?Media {
+    if (text.len == 0) return null;
+    var set: Media = .empty;
+    for (text) |c| {
+        const m: Medium = for (std.enums.values(Medium)) |m| {
+            if (m.letter() == c) break m;
+        } else return null;
+        if (set.contains(m)) return null;
+        set.insert(m);
+    }
+    return set;
+}
+
+/// models.dev's modality names as media: `text`; `image`, `audio`, and
+/// `video`, alone or as a MIME type's first part, as `image/png`; a PDF,
+/// `pdf` or `application/pdf`, as text and image, as models read its pages;
+/// others, as `embedding`, `reranking`, and `decision`, as none.
+fn media(value: toml.Value) Error!Media {
+    var set: Media = .empty;
+    const items = switch (value) {
+        .array => |a| a.items.items,
+        else => return error.InvalidModel,
+    };
+    for (items) |item| {
+        const s = switch (item) {
+            .string => |s| s,
+            else => return error.InvalidModel,
+        };
+        const major = s[0 .. std.mem.indexOfScalar(u8, s, '/') orelse s.len];
+        if (std.mem.eql(u8, s, "pdf") or std.mem.eql(u8, s, "application/pdf")) {
+            set.insert(.text);
+            set.insert(.image);
+        } else if (std.mem.eql(u8, s, "text")) {
+            set.insert(.text);
+        } else inline for (.{ .image, .audio, .video }) |m| {
+            if (std.mem.eql(u8, major, @tagName(m))) set.insert(m);
+        }
+    }
+    return set;
+}
+
 /// Reads one model file. `lab` and `id` must pass `isId`.
 pub fn readModel(arena: std.mem.Allocator, lab: []const u8, id: []const u8, text: []const u8, diag: *toml.Diagnostic) Error!Model {
     const doc = try toml.parse(arena, text, diag);
@@ -102,16 +182,13 @@ pub fn readModel(arena: std.mem.Allocator, lab: []const u8, id: []const u8, text
         .release_date = try string(doc, "release_date") orelse return error.InvalidModel,
         .license = try string(doc, "license"),
         .type = try string(doc, "type") orelse "chat",
-        .text_output = if (doc.get("modalities")) |m| switch (m) {
-            .table => |t| switch (t.get("output") orelse return error.InvalidModel) {
-                .array => |a| for (a.items.items) |item| switch (item) {
-                    .string => |s| if (std.mem.eql(u8, s, "text")) break true,
-                    else => return error.InvalidModel,
-                } else false,
-                else => return error.InvalidModel,
+        .modalities = if (doc.get("modalities")) |m| switch (m) {
+            .table => |t| .{
+                .in = try media(t.get("input") orelse return error.InvalidModel),
+                .out = try media(t.get("output") orelse return error.InvalidModel),
             },
             else => return error.InvalidModel,
-        } else true,
+        } else null,
         .repos = &.{},
         .benchmarks = &.{},
     };
@@ -288,16 +365,18 @@ fn field(text: ?[]const u8) Field {
 /// (or none), with text among its outputs. Embedding, reranking, decision,
 /// speech, transcription, image, video, and extraction models aren't.
 pub fn isGeneral(m: Model) bool {
-    return std.mem.eql(u8, m.type, "chat") and m.text_output;
+    return std.mem.eql(u8, m.type, "chat") and if (m.modalities) |x| x.out.contains(.text) else true;
 }
 
-pub const candidates_header = "lab\tmodel\tname\ttype\treleased\tlicense\tbenchmarks\trepos\n";
+pub const candidates_header = "lab\tmodel\tname\ttype\tmodalities\treleased\tlicense\tbenchmarks\trepos\n";
 
 /// One row per model: its repositories comma-separated, `-` for none.
 pub fn writeCandidates(w: *Io.Writer, models: []const Model) Io.Writer.Error!void {
     try w.writeAll(candidates_header);
     for (models) |m| {
-        try w.print("{f}\t{f}\t{f}\t{f}\t{f}\t{f}\t{d}\t", .{ field(m.lab), field(m.id), field(m.name), field(m.type), field(m.release_date), field(m.license), m.benchmarks.len });
+        try w.print("{f}\t{f}\t{f}\t{f}\t", .{ field(m.lab), field(m.id), field(m.name), field(m.type) });
+        if (m.modalities) |x| try w.print("{f}", .{x});
+        try w.print("\t{f}\t{f}\t{d}\t", .{ field(m.release_date), field(m.license), m.benchmarks.len });
         if (m.repos.len == 0) try w.writeAll("-");
         for (m.repos, 0..) |r, i| try w.print("{s}{s}", .{ if (i > 0) "," else "", r });
         try w.writeAll("\n");
@@ -392,16 +471,23 @@ test "writes tables, escaping fields" {
         .release_date = "2026-07",
         .license = null,
         .repos = &.{ "o/n", "o/n-GGUF" },
+        .modalities = .{ .in = .initMany(&.{ .video, .text, .image }), .out = .initOne(.text) },
         .benchmarks = &.{
             .{ .name = "B", .score = .{ .number = 66.4 }, .version = "4.0" },
             .{ .name = "C", .score = .{ .text = "pass" } },
         },
     }};
     try writeCandidates(&out.writer, &models);
-    try testing.expectEqualStrings(candidates_header ++ "l\tm\ta\\tb\\nc\\\\d\\x1b\tchat\t2026-07\t\t2\to/n,o/n-GGUF\n", out.written());
+    try testing.expectEqualStrings(candidates_header ++ "l\tm\ta\\tb\\nc\\\\d\\x1b\tchat\tTIV\u{2192}T\t2026-07\t\t2\to/n,o/n-GGUF\n", out.written());
     out.clearRetainingCapacity();
     try writeBenchmarks(&out.writer, &models);
     try testing.expectEqualStrings(benchmarks_header ++ "l\tm\tB\t4.0\t\t66.4\t\t\t\t\t\nl\tm\tC\t\t\tpass\t\t\t\t\t\n", out.written());
+}
+
+test "parses media letters" {
+    try testing.expect(parseMedia("IT").?.eql(.initMany(&.{ .text, .image })));
+    try testing.expect(parseMedia("TIAV").?.eql(.full));
+    for ([_][]const u8{ "", "TT", "X", "t", "T,I" }) |bad| try testing.expectEqual(@as(?Media, null), parseMedia(bad));
 }
 
 test "checks dates" {
@@ -465,6 +551,14 @@ test "reads type and outputs, telling general models from specialties" {
     const plain = try readModel(arena, "l", "m", base, &diag);
     try testing.expectEqualStrings("chat", plain.type);
     try testing.expect(isGeneral(plain));
+    try testing.expectEqual(@as(?Modalities, null), plain.modalities);
+    // MIME types count by their first part, a PDF as text and image, and
+    // non-media outputs as nothing.
+    const omni = try readModel(arena, "l", "m", base ++ "[modalities]\ninput = [\"text\", \"image/png\", \"audio\", \"video/mp4\", \"application/pdf\"]\noutput = [\"text\", \"audio/wav\"]\n", &diag);
+    var buf: [16]u8 = undefined;
+    try testing.expectEqualStrings("TIAV\u{2192}TA", try std.fmt.bufPrint(&buf, "{f}", .{omni.modalities.?}));
+    const embed = try readModel(arena, "l", "m", base ++ "[modalities]\ninput = [\"pdf\"]\noutput = [\"embedding\"]\n", &diag);
+    try testing.expectEqualStrings("TI\u{2192}", try std.fmt.bufPrint(&buf, "{f}", .{embed.modalities.?}));
     try testing.expect(isGeneral(try readModel(arena, "l", "m", base ++ "[modalities]\ninput = [\"text\", \"image/png\"]\noutput = [\"text\"]\n", &diag)));
     try testing.expect(!isGeneral(try readModel(arena, "l", "m", base ++ "[modalities]\ninput = [\"text\"]\noutput = [\"embedding\"]\n", &diag)));
     const asr = try readModel(arena, "l", "m", "type = \"transcription\"\n" ++ base ++ "[modalities]\ninput = [\"audio\"]\noutput = [\"text\"]\n", &diag);

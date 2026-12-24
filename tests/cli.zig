@@ -367,7 +367,15 @@ test "candidates: every open-weight model in the models.dev submodule" {
     try testing.expectEqual(@as(?u8, 0), exitCode(r.term));
     try testing.expectEqual(@as(usize, 0), r.stderr.len);
     try testing.expectEqual(open + 1, std.mem.count(u8, r.stdout, "\n"));
-    try testing.expect(std.mem.startsWith(u8, r.stdout, "lab\tmodel\tname\ttype\treleased\tlicense\tbenchmarks\trepos\n"));
+    try testing.expect(std.mem.startsWith(u8, r.stdout, "lab\tmodel\tname\ttype\tmodalities\treleased\tlicense\tbenchmarks\trepos\n"));
+    // Every model in the submodule gives its modalities.
+    var lines = std.mem.splitScalar(u8, r.stdout, '\n');
+    _ = lines.next();
+    while (lines.next()) |line| if (line.len > 0) {
+        var cells = std.mem.splitScalar(u8, line, '\t');
+        for (0..4) |_| _ = cells.next();
+        try testing.expect(std.mem.indexOf(u8, cells.next().?, "\u{2192}") != null);
+    };
 
     const b = try run(arena, "/nonexistent", &.{ exe, "benchmarks", "--models-dev", models_dev, "--since", "2026-08" });
     try testing.expectEqual(@as(?u8, 0), exitCode(b.term));
@@ -391,7 +399,7 @@ test "candidates: reports files it can't read, and lists the rest" {
 
     const r = try run(arena, "/nonexistent", &.{ exe, "candidates", "--models-dev", md, "--since", "2026-01" });
     try testing.expectEqual(@as(?u8, 1), exitCode(r.term));
-    try testing.expectEqualStrings("lab\tmodel\tname\ttype\treleased\tlicense\tbenchmarks\trepos\nlab\tgood\tGood\tchat\t2026-09-01\t\t0\to/good\n", r.stdout);
+    try testing.expectEqualStrings("lab\tmodel\tname\ttype\tmodalities\treleased\tlicense\tbenchmarks\trepos\nlab\tgood\tGood\tchat\t\t2026-09-01\t\t0\to/good\n", r.stdout);
     try testing.expect(std.mem.indexOf(u8, r.stderr, "skipped models/lab/broken.toml, line 3: TOML this parser doesn't support") != null);
     try testing.expect(std.mem.indexOf(u8, r.stderr, "skipped models/lab/bad name.toml: not a model name") != null);
 
@@ -464,7 +472,7 @@ test "pick and batch: take what fits, and write a script" {
     try testing.expect(std.mem.indexOf(u8, r.stderr, "up to 12.5 GB, popular 10: 1 candidates, 0 scored among their size, 1 looked up so far; 1 taken, 0 of them already, 0.0 GB new") != null);
     try testing.expect(std.mem.indexOf(u8, r.stdout, "\n# pick --endpoint ") != null);
     try testing.expect(std.mem.indexOf(u8, r.stdout, "\n# up to 12.5 GB, popular #1: lab/base, needs 0.0 GB\nwant 'mlx-community/base-4bit' '" ++ sha ++ "' ") != null);
-    try testing.expect(std.mem.indexOf(u8, r.stdout, "' 'MLX 4-bit | 0.0 (0.0) | 42 |  |  |  |  | '\n") != null);
+    try testing.expect(std.mem.indexOf(u8, r.stdout, "' 'MLX 4-bit |  | 0.0 (0.0) | 42 |  |  |  |  | '\n") != null);
 
     // Outside the band, or held only partly resident, it isn't taken.
     for ([_][]const []const u8{ &.{ "--memory", "1GB..12.5GB" }, &.{ "--resident", "12.5GB" } }) |band| {
@@ -474,8 +482,9 @@ test "pick and batch: take what fits, and write a script" {
         try testing.expect(std.mem.indexOf(u8, not.stderr, "0 taken") != null);
     }
 
-    // Excluded, or outside the window, it's only a score peer.
-    for ([_][]const []const u8{ &.{ "--exclude", "lab/base" }, &.{ "--before", "2026-09" } }) |extra| {
+    // Excluded, outside the window, or without the media asked for (it has
+    // no modalities), it's only a score peer.
+    for ([_][]const []const u8{ &.{ "--exclude", "lab/base" }, &.{ "--before", "2026-09" }, &.{ "--takes", "T" } }) |extra| {
         const not = try run(arena, "/nonexistent", try std.mem.concat(arena, []const u8, &.{ pick, extra }));
         try testing.expectEqual(@as(?u8, 0), exitCode(not.term));
         try testing.expect(std.mem.indexOf(u8, not.stderr, "0 candidates, 0 scored") != null);
@@ -570,7 +579,7 @@ test "candidates: applies corrections from the current folder, and refuses a bad
     const exe_path = try Io.Dir.cwd().realPathFileAlloc(io, exe, arena);
     const r = try std.process.run(arena, io, .{ .argv = &.{ exe_path, "candidates", "--models-dev", "md" }, .environ_map = &environ, .cwd = .{ .path = base } });
     try testing.expectEqual(@as(?u8, 1), exitCode(r.term));
-    try testing.expectEqualStrings("lab\tmodel\tname\ttype\treleased\tlicense\tbenchmarks\trepos\nlab\tocr\tM\textraction\t2026-09-01\t\t0\t-\n", r.stdout);
+    try testing.expectEqualStrings("lab\tmodel\tname\ttype\tmodalities\treleased\tlicense\tbenchmarks\trepos\nlab\tocr\tM\textraction\t\t2026-09-01\t\t0\t-\n", r.stdout);
     try testing.expect(std.mem.indexOf(u8, r.stderr, "skipped models/lab/bad.toml: its correction is invalid: it may set only name, type, open_weights, release_date, and license") != null);
 }
 
@@ -650,7 +659,7 @@ test "script: stages, checks, and moves into place, run with the system's sh and
     const archive = try std.fs.path.join(arena, &.{ home, "archive" });
     const script = try std.fs.path.join(arena, &.{ home, "archive.sh" });
     const manifest = "archive/" ++ nothing ++ ".sha256";
-    const head = prose ++ "\n| Model | Variant | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |\n|---|---|--:|--:|--:|--:|--:|--:|--:|---|\n| [" ++ nothing ++ "](http://127.0.0.1:";
+    const head = prose ++ "\n| Model | Variant | I/O | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |\n|---|---|---|--:|--:|--:|--:|--:|--:|--:|---|\n| [" ++ nothing ++ "](http://127.0.0.1:";
 
     // A first run: a line per file from curl, no OK lines from the check;
     // the repository and its manifest move into place; the index gets its

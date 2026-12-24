@@ -28,6 +28,17 @@ models.dev is crowd-edited and sometimes wrong for this project, as when an OCR 
 * **Uploaders:** listed in [selection.md](selection.md#variants).[^user-variant-sources]
 * **Counts:** downloads include CI and servers fetching models, so they overstate use; the sources below would temper them.[^user-popularity]
 
+## Model characterization
+
+How other catalogs describe what a model does, surveyed December 23, 2026, for the [modalities](selection.md#modalities) column; they use four axes, under different names.[^user-modalities-survey]
+
+* **Task label:** one name for input to output. Hugging Face's `pipeline_tag`, one of about 50 tasks such as `text-generation`, `image-text-to-text`, `text-to-video`, and `any-to-any` ("two or more modalities" in and out), from `huggingface.co/api/tasks`; ModelScope's `tasks`, mostly the same names; Kaggle's and Vertex AI Model Garden's task filters; Artificial Analysis's leaderboards, one per task (text to image, image editing, text to video, image to video, text to speech, speech to text).
+* **Input and output lists:** OpenRouter's `architecture.input_modalities` and `output_modalities` (`text`, `image`, `audio`, `video`, `file`), with a summary such as `text+image->text`; models.dev's `modalities.input` and `output` (`text`, `image`, `audio`, `video`, `pdf`, MIME types in its version 2, plus outputs `embedding`, `reranking`, and `decision`); LiteLLM's `supported_modalities` and `supported_output_modalities`.
+* **Kind:** what a model produces, when not media. models.dev's `type` (`chat`, `image`, `video`, `embedding`, `reranking`, `decision`, `transcription`, `speech`, `realtime`); LiteLLM's `mode`; LM Studio's `type` (`llm`, `embedding`, `decision`; formerly `vlm`).
+* **Capability flags:** Ollama's `capabilities` (`completion`, `vision`, `tools`, `thinking`, `embedding`, and others), mixing input and output; LM Studio's `vision`, `trained_for_tool_use`, and `reasoning`; models.dev's `attachment`, `reasoning`, `tool_call`, and `structured_output`; LiteLLM's `supports_*`; OpenRouter's `supported_parameters`.
+* **Taken:** input and output lists, as models.dev gives them, so a task label is derived, not stored; kinds stay in `type`. Capability flags aren't shown yet.[^user-modalities-survey]
+* **Unverified:** LiteLLM's field names are from search results, its file too large to fetch; Ollama's capability values beyond its docs' are from third-party write-ups.
+
 ## Popularity, not yet used
 
 Planned for later batches, as [DEVELOPMENT.md](../DEVELOPMENT.md) says:[^user-popularity]
@@ -75,3 +86,4 @@ Only models.dev's benchmark entries are used today, as [selection.md](selection.
 [^user-aa-cache]: The user's direction, December 22, 2026, to cache Artificial Analysis's answers; refetching at most daily and keeping each day's pages are an agent's.
 [^memory]: Suggested by an agent, with no source.
 [^audit-corrections]: The security audit of December 22, 2026 (S-I), which noted corrections don't follow `--models-dev`; accepted, as they're this repository's.
+[^user-modalities-survey]: The user's request, December 23, 2026, for a survey of other catalogs' schemas, and approval to record it here; the survey and its reading are an agent's.
