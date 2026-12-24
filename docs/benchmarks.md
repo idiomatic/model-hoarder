@@ -10,7 +10,7 @@ The benchmarks model-hoarder reads, shows, or watches: what each measures, its v
 ## Catalog
 
 | Benchmark | Version | Models | Measures | Source | Code | Used |
-|---|---|--:|---|---|---|---|
+|---|---|--:|---|---|:-:|---|
 | GPQA Diamond | | 98 | Graduate-level science multiple choice, 198 questions | [paper](https://arxiv.org/abs/2311.12022) | [![idavidrein/gpqa](github.svg)](https://github.com/idavidrein/gpqa) | index column; opencode.ai |
 | SWE-bench Verified | | 40 | Resolving real GitHub issues in Python repositories; 500 human-checked tasks | [swebench.com](https://www.swebench.com) | [![SWE-bench/SWE-bench](github.svg)](https://github.com/SWE-bench/SWE-bench) | index column |
 | DeepSWE | 1.1 | 40 | Long-horizon coding agents on 113 original tasks in 91 repositories and 5 languages, run on mini-swe-agent | [deepswe.datacurve.ai](https://deepswe.datacurve.ai) | [![datacurve-ai/deep-swe](github.svg)](https://github.com/datacurve-ai/deep-swe) | opencode.ai; the notes |
