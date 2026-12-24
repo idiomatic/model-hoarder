@@ -5,6 +5,7 @@ How `pick` chooses models, and so how a batch's lines do. Option syntax is in [c
 ## Aims
 
 * **Popular, good, and diverse:** the archive weighs popularity and benchmark scores, and spans labs rather than taking only the top lab's models.[^user-objective]
+* **Recent:** a bias for current models, current benchmarks, and recent results, from 2026-07-01 on; older ones count only where nothing recent serves.[^user-recency]
 * **Published scores:** scores come from published benchmark results, not benchmarks run locally; see [sources.md](sources.md#scores).[^user-objective]
 * **Rules, not weights:** each `pick` line is one rule: so many models in a band of memory, by popularity or score, under a constraint on labs; a batch is a file of them.[^user-pick]
 
@@ -94,3 +95,4 @@ What a model takes and outputs, from models.dev's `[modalities]`, written as `TI
 [^user-variant]: The user's request, December 23, 2026, for scripts by variant, through `--variant`; the five variants and their spelling, the user's choices; the bytes per parameter, and resident GGUF weighed against the MLX of its bits, an agent's.
 [^memory]: Suggested by an agent, with no source.
 [^user-modalities]: The user's direction, December 23, 2026: a modalities dimension of input and output booleans, written `TI->T` for column width, then `TI→T`, as a browser broke lines after `-`, as a column in `candidates` and the index, with `pick` filters, models.dev alone for now; the letters, option names, and PDF rule are an agent's.
+[^user-recency]: The user's direction, December 23, 2026: a bias for current models, current benchmarks, and by extension recent results, with 2026-07-01 as a starting cut-off.
