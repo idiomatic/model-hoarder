@@ -424,8 +424,8 @@ test "variants: asks the owner and each uploader, sizes MLX 4-bit, and keeps onl
     try testing.expect(std.mem.indexOf(u8, r.stderr, "o/base: 2 variants, 1 MLX 4-bit; 2 of 8 experts per token, 75% of weights") != null);
 
     // 12.5 MB doesn't fit in 5 MB, but its 3.1 MB resident part does; in 1 MB, neither.
-    const ssd = try run(arena, "/nonexistent", &.{ exe, "variants", "--endpoint", endpoint, "--uploaders", "mlx-community", "--ram", "0.005GB", "o/base" });
-    try testing.expect(std.mem.indexOf(u8, ssd.stdout, "\t75\t0.0\t0.0\tssd\t") != null);
+    const resident = try run(arena, "/nonexistent", &.{ exe, "variants", "--endpoint", endpoint, "--uploaders", "mlx-community", "--ram", "0.005GB", "o/base" });
+    try testing.expect(std.mem.indexOf(u8, resident.stdout, "\t75\t0.0\t0.0\tresident\t") != null);
     const no = try run(arena, "/nonexistent", &.{ exe, "variants", "--endpoint", endpoint, "--uploaders", "mlx-community", "--ram", "0.001GB", "o/base" });
     try testing.expect(std.mem.indexOf(u8, no.stdout, "\t75\t0.0\t0.0\tno\t") != null);
     const bad_ram = try run(arena, "/nonexistent", &.{ exe, "variants", "--ram", "-1", "o/base" });

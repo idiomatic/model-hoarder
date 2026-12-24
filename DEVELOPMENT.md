@@ -60,9 +60,8 @@ Deprioritized: planned, but not pursued until scores come to matter more than po
 
 ### Code review
 
-From the code review of December 22, 2026, at `48a84bb`. The rest were fixed by December 23, 2026, the index's sorting dropped from L11 as the index no longer sorts; this remains, numbered as the review numbered it.
+From the code review of December 22, 2026, at `48a84bb`. All were fixed by December 23, 2026, the index's sorting dropped from L11 as the index no longer sorts.
 
-* **L1, `ssd`:** `variants`' `fits` column still says `ssd` where selection says resident and storage; it's output users see, so renaming it is the user's call.
 
 ### Security
 

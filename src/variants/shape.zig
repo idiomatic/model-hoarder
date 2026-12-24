@@ -114,8 +114,9 @@ fn int(c: std.json.ObjectMap, names: []const []const u8) error{Invalid}!?u64 {
 pub const Fit = enum {
     /// The whole variant fits.
     ram,
-    /// Only its resident part fits; routed experts stay on SSD.
-    ssd,
+    /// Only its resident part fits; routed experts stay on SSD, read as
+    /// needed, as `pick --resident` takes.
+    resident,
     no,
 };
 
@@ -167,7 +168,7 @@ pub fn estimate(shape: Shape, size: u64, ram: u64) Estimate {
             bytes(s * m.share * @as(f64, @floatFromInt(m.per_token)) / @as(f64, @floatFromInt(m.experts))),
         },
     };
-    const fit: Fit = if (size <= ram) .ram else if (shape == .moe and resident <= ram) .ssd else .no;
+    const fit: Fit = if (size <= ram) .ram else if (shape == .moe and resident <= ram) .resident else .no;
     return .{ .resident = resident, .per_token = per_token, .fit = fit };
 }
 
@@ -270,7 +271,7 @@ test "estimates fits" {
     const e = estimate(moe, 40e9, 12.5e9);
     try testing.expectEqual(@as(u64, 10e9), e.resident);
     try testing.expectEqual(@as(u64, 7.5e9), e.per_token);
-    try testing.expectEqual(Fit.ssd, e.fit);
+    try testing.expectEqual(Fit.resident, e.fit);
     try testing.expectEqual(Fit.ram, estimate(moe, 12e9, 12.5e9).fit);
     try testing.expectEqual(Fit.no, estimate(moe, 60e9, 12.5e9).fit);
     try testing.expectEqual(Fit.no, estimate(.dense, 16e9, 12.5e9).fit);

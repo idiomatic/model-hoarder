@@ -249,7 +249,7 @@ test "writes rows" {
     const moe: shape.Shape = .{ .moe = .{ .share = 0.9, .experts = 128, .per_token = 4 } };
     try writeRows(&out.writer, "o/M", &vs, moe, 12_500_000_000);
     try testing.expectEqualStrings(
-        "o/M\tmlx-community/M-4bit\tmlx-community\tmlx\t4bit\t15.9\t90\t1.6\t0.4\tssd\t10\t2\n" ++
+        "o/M\tmlx-community/M-4bit\tmlx-community\tmlx\t4bit\t15.9\t90\t1.6\t0.4\tresident\t10\t2\n" ++
             "o/M\tunsloth/M-GGUF\tunsloth\tgguf\tseveral\t\t90\t\t\t\t5\t1\n",
         out.written(),
     );
