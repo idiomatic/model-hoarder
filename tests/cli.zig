@@ -228,6 +228,7 @@ test "add: selects files, hashes small ones, and runs" {
     const s = r.stdout;
     try testing.expect(std.mem.indexOf(u8, s, "\nhoard '" ++ one_file ++ "' '" ++ sha ++ "' <<'EOF'\n") != null);
     try testing.expect(std.mem.indexOf(u8, s, " --parallel-max 1 ") != null);
+    try testing.expect(std.mem.indexOf(u8, s, "\n# add ") != null);
     try testing.expect(std.mem.indexOf(u8, s, "\nhub=http://127.0.0.1:") != null);
     try testing.expect(std.mem.indexOf(u8, s, "\n8111d5afb0715dbf5a31396d31432cb56370ba23f6650a035ea0fc8a20b4e500  " ++ one_file ++ "/model.safetensors\n") != null);
     try testing.expectEqual(@as(usize, 1), std.mem.count(u8, s, "<<'EOF'\n"));

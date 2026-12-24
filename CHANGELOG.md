@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Every script's header gives the command as given, `add` and `batch` options included; files left out for unsafe names are `# failed:` lines.
 * Error messages read their limits from the code, a test checks docs/cli.md's against them, and a large file outside LFS is reported as such, not as the Hub's answer.
 * Numbers in options are plain decimals, refusing `1e3`, `1_000`, and hex; a listing naming one path twice is refused.
 * Gated scripts read the token from `$HF_HOME/token` when `HF_HOME` is set; no `HOME` no longer fails a run; waits for rate limits are noted on stderr when it isn't a terminal.

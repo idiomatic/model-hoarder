@@ -1459,16 +1459,16 @@ const Sizing = struct {
 };
 
 /// Runs `pick`, `add`, or `batch`: their jobs, then one script. `args`,
-/// the command as given, goes in the script's header for `pick`, and each of
-/// a batch's lines for `batch`.
+/// the command as given, goes in the script's header, and for `batch`, each
+/// of its lines below it.
 fn writeCommand(io: Io, gpa: std.mem.Allocator, arena: std.mem.Allocator, environ: *const std.process.Environ.Map, command: Command, args: []const []const u8, stderr: *Io.Writer) !bool {
     switch (command) {
-        .add => |c| return runJobs(io, gpa, arena, environ, c.shared, &.{.{ .add = c.own }}, &.{}, stderr),
+        .add => |c| return runJobs(io, gpa, arena, environ, c.shared, &.{.{ .add = c.own }}, &.{try commandLine(arena, args)}, stderr),
         .pick => |c| return runJobs(io, gpa, arena, environ, c.shared, &.{.{ .pick = c.own }}, &.{try commandLine(arena, args)}, stderr),
         .batch => |c| {
             const b = try readBatch(io, arena, c.own, stderr) orelse return false;
             const commands = try arena.alloc([]const u8, b.commands.len + 1);
-            commands[0] = if (c.shared.variant) |v| try commandLine(arena, &.{ "batch", c.own, "--variant", v.name() }) else try commandLine(arena, &.{ "batch", c.own });
+            commands[0] = try commandLine(arena, args);
             for (commands[1..], b.commands) |*out, line| out.* = try commandLine(arena, &.{line});
             return runJobs(io, gpa, arena, environ, c.shared, b.jobs, commands, stderr);
         },
@@ -1910,7 +1910,9 @@ fn writeScriptOf(r: *Run, shared: Shared, wanted: []const Wanted, commands: []co
         r.status.clear();
         try r.stderr.print("model-hoarder: {s} at {s}: {d} files, {f}\n", .{ found.repo.id, found.repo.sha[0..12], found.repo.files, script.gb(found.repo.bytes) });
         if (found.skipped > 0) {
-            try r.stderr.print("model-hoarder: {s}: left out {d} files whose names are unsafe in a shell\n", .{ found.repo.id, found.skipped });
+            const message = try std.fmt.allocPrint(r.arena, "{s}: left out {d} files whose names are unsafe in a shell", .{ found.repo.id, found.skipped });
+            try r.stderr.print("model-hoarder: {s}\n", .{message});
+            try failures.append(r.arena, message);
             skipped += found.skipped;
         }
         var repo = found.repo;
