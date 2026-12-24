@@ -9,30 +9,32 @@ The benchmarks model-hoarder reads, shows, or watches: what each measures, its v
 
 ## Catalog
 
-| Benchmark | Version | Models | Measures | Source | Used |
-|---|---|--:|---|---|---|
-| GPQA Diamond | | 98 | Graduate-level science multiple choice, 198 questions | [paper](https://arxiv.org/abs/2311.12022) | index column; opencode.ai |
-| SWE-bench Verified | | 40 | Resolving real GitHub issues in Python repositories; 500 human-checked tasks | [swebench.com](https://www.swebench.com) | index column |
-| DeepSWE | 1.1 | 40 | Long-horizon coding agents on 113 original tasks in 91 repositories and 5 languages, run on mini-swe-agent | [deepswe.datacurve.ai](https://deepswe.datacurve.ai) | opencode.ai; the notes |
-| DeepSWE | none | 9 | As 1.1, version unstated | | |
-| Terminal-Bench | 2.1 | 32 | Agents completing tasks in a terminal | [tbench.ai](https://www.tbench.ai) | index column; opencode.ai |
-| Terminal-Bench | 4.0 | 24 | As 2.1, later task set | | |
-| Terminal-Bench | 4.1 | 23 | As 2.1, later task set | | the notes, as v4 |
-| Terminal-Bench | 2.0 | 4 | As 2.1, earlier task set | | |
-| SWE-bench Pro | none | 29 | Harder, longer software-engineering tasks than SWE-bench | | opencode.ai |
-| SWE-bench Pro | 2, 1 | 7, 4 | | | |
-| Humanity's Last Exam | | 28 | Expert-written questions across many fields | [lastexam.ai](https://lastexam.ai) | index column, as HLE; opencode.ai |
-| BrowseComp | | 15 | Agents finding hard-to-find facts by browsing the web | [OpenAI](https://openai.com/index/browsecomp/) | opencode.ai |
-| Agents' Last Exam | | 12 | Unknown | | the notes, as ALE-cli |
-| ProgramBench | | 7 | Unknown | | the notes |
-| GDPval-AA | 2, v2, 2.1, none | 4, 1, 2, 3 | Artificial Analysis's run of GDPval: economically valuable work tasks | [Artificial Analysis](https://artificialanalysis.ai) | the notes, as v2.1 |
-| FrontierFinance | | 0 | Unknown | | the notes |
-| StepCodeBench | | 0 | Unknown | | the notes |
-| DRACO | | 0 | Unknown | | the notes |
+| Benchmark | Version | Models | Measures | Source | Code | Used |
+|---|---|--:|---|---|---|---|
+| GPQA Diamond | | 98 | Graduate-level science multiple choice, 198 questions | [paper](https://arxiv.org/abs/2311.12022) | [idavidrein/gpqa](https://github.com/idavidrein/gpqa) | index column; opencode.ai |
+| SWE-bench Verified | | 40 | Resolving real GitHub issues in Python repositories; 500 human-checked tasks | [swebench.com](https://www.swebench.com) | [SWE-bench/SWE-bench](https://github.com/SWE-bench/SWE-bench) | index column |
+| DeepSWE | 1.1 | 40 | Long-horizon coding agents on 113 original tasks in 91 repositories and 5 languages, run on mini-swe-agent | [deepswe.datacurve.ai](https://deepswe.datacurve.ai) | [datacurve-ai/deep-swe](https://github.com/datacurve-ai/deep-swe) | opencode.ai; the notes |
+| DeepSWE | none | 9 | As 1.1, version unstated | |  | |
+| Terminal-Bench | 2.1 | 32 | Agents completing tasks in a terminal | [tbench.ai](https://www.tbench.ai) | [laude-institute/terminal-bench](https://github.com/laude-institute/terminal-bench) | index column; opencode.ai |
+| Terminal-Bench | 4.0 | 24 | As 2.1, later task set | |  | |
+| Terminal-Bench | 4.1 | 23 | As 2.1, later task set | |  | the notes, as v4 |
+| Terminal-Bench | 2.0 | 4 | As 2.1, earlier task set | |  | |
+| SWE-bench Pro | none | 29 | Harder, longer software-engineering tasks than SWE-bench | | [scaleapi/SWE-bench_Pro-os](https://github.com/scaleapi/SWE-bench_Pro-os) | opencode.ai |
+| SWE-bench Pro | 2, 1 | 7, 4 | |  | |  |
+| Humanity's Last Exam | | 28 | Expert-written questions across many fields | [lastexam.ai](https://lastexam.ai) | [centerforaisafety/hle](https://github.com/centerforaisafety/hle) | index column, as HLE; opencode.ai |
+| BrowseComp | | 15 | Agents finding hard-to-find facts by browsing the web | [OpenAI](https://openai.com/index/browsecomp/) | [openai/simple-evals](https://github.com/openai/simple-evals) | opencode.ai |
+| Agents' Last Exam | | 12 | Agents doing long-horizon professional work across 55 subdomains, graded against hidden references | [agents-last-exam.org](https://agents-last-exam.org) | [rdi-berkeley/agents-last-exam](https://github.com/rdi-berkeley/agents-last-exam) | the notes, as ALE-cli |
+| ProgramBench | | 7 | Agents rebuilding a program from only its binary and documentation; 200 tasks | [programbench.com](https://programbench.com) | [facebookresearch/ProgramBench](https://github.com/facebookresearch/ProgramBench) | the notes |
+| GDPval-AA | 2, v2, 2.1, none | 4, 1, 2, 3 | Artificial Analysis's run of GDPval: economically valuable work tasks | [Artificial Analysis](https://artificialanalysis.ai) | | the notes, as v2.1 |
+| FrontierFinance | | 0 | Unknown | |  | the notes |
+| StepCodeBench | | 0 | Unknown | |  | the notes |
+| DRACO | | 0 | Unknown | |  | the notes |
 
 * **Used:** "index column" is a column of the archive's index ([download-script.md](download-script.md#index)); "opencode.ai" is that site's benchmark picker's six, as the user saw them on December 22, 2026, presumably from models.dev; "the notes" is the user's list of benchmarks to evaluate models by, in [notes-2026-12.md](notes-2026-12.md).[^user-catalog]
 * **Measures:** as an agent recalls them, from each benchmark's own page where linked; "Unknown" where no source was at hand.[^memory]
+* **Code:** the benchmark's repository, its tasks and harness, each checked to exist on December 23, 2026; blank where none was found, as for GDPval-AA, which Artificial Analysis runs itself.[^user-bench-code]
 * **Unlisted:** about 100 other benchmarks, each reported for fewer models, such as SciCode (16), NL2Repo (14), and SWE-bench Multilingual (12).
 
 [^user-catalog]: The user's request, December 22, 2026, to maintain a benchmark catalog, with opencode.ai's picker as an example; the layout and counts are an agent's.
 [^memory]: Suggested by an agent, with no source.
+[^user-bench-code]: The user's request, December 23, 2026, for a column linking each benchmark's source code; the links are an agent's, from each benchmark's site, paper, or a search.
