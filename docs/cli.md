@@ -53,7 +53,7 @@ Both read [models.dev](https://github.com/anomalyco/models.dev)'s model files, `
 * **`candidates`:** one row per model: `lab`, `model` (the file's name), `name`, `type` (`chat` when models.dev gives none), `released`, `license` (empty if none), `benchmarks` (how many entries), and `repos`, its Hugging Face repositories from `[[weights]]`, `OWNER/NAME`, comma-separated, or `-` for none.
 * **`benchmarks`:** one row per benchmark entry: `lab`, `model`, `benchmark`, `version`, `metric`, `score`, `variant`, `harness`, `dataset`, `date`, and `source`, empty where models.dev gives none. Entries compare only when benchmark, version, and metric match; that's left to the reader.[^memory]
 * **`--models-dev DIR`:** a models.dev checkout; `vendor/models.dev`, the submodule, relative to the current folder, by default.
-* **`--since DATE`:** `YYYY-MM-DD` or `YYYY-MM`: only models released on or after it, compared as text, so `--since 2026-07-01` leaves out a model dated just `2026-07`.
+* **`--since DATE`:** `YYYY-MM-DD` or `YYYY-MM`, the month 01 to 12 and the day 01 to 31: only models released on or after it, compared as text, so `--since 2026-07-01` leaves out a model dated just `2026-07`.
 * **Fields:** tabs, newlines, carriage returns, and backslashes appear as `\t`, `\n`, `\r`, and `\\`, other control characters as `\xNN`, and C1 controls and bidirectional embeddings, overrides, and isolates (U+202A to U+202E, U+2066 to U+2069) as `\u{XXXX}`, so every row is one line and a terminal shows it as written.[^audit-escapes]
 * **Limits:** a model file up to 64 KiB, nested at most 32 deep, with up to 1,024 keys in a table; up to 100,000 model files, 64 MiB in all.[^audit-totals]
 * **Exit status:** 1 when a lab or model file can't be read, each named on stderr with why (and its line, for a TOML error), the table written without it; 1, with nothing written, when `DIR/models` doesn't exist.
@@ -89,7 +89,7 @@ Applies one rule, so many models whose variant needs a band of memory, by popula
 * **`--memory BAND`, `--resident BAND`:** one of them. BAND is `[MIN..]MAX`, sizes more than MIN (none if omitted) and at most MAX: `12GB`, `12GB..32GB`. `--memory` takes models held whole in BAND, `--resident` models too big for that whose resident part fits; see [selection.md](selection.md#bands).
 * **`--popular N`, `--best N`:** one of them, N 1 to 100: the N most downloaded, or best scoring among their size; see [selection.md](selection.md#ranking).
 * **`--one-per-lab`, `--top-labs L`:** at most one model per lab, or N from each of the L labs with the most downloads, L 1 to 100; neither, any number from one lab.
-* **`--since DATE`, `--before DATE`:** `YYYY-MM-DD` or `YYYY-MM`: only models released on or after `--since` and before `--before`, compared as text, so `--before 2026-07` ends with June.
+* **`--since DATE`, `--before DATE`:** `YYYY-MM-DD` or `YYYY-MM`, as for `candidates`: only models released on or after `--since` and before `--before`, compared as text, so `--before 2026-07` ends with June.
 * **`--exclude LAB/MODEL`:** a model never picked, as models.dev names it, up to 256 times.[^user-lists]
 * **`--models-dev DIR`:** as for `candidates`.
 * **`--variant VARIANT`:** the variant taken: `mlx-4bit`, `mlx-8bit`, `gguf-q4_k_m`, `gguf-q8_0`, or `original`, the base repository's own weights; with `--resident`, a GGUF one. Without it, `mlx-4bit` for `--memory` and `gguf-q4_k_m` for `--resident`. See [selection.md](selection.md#variants).[^user-variant]

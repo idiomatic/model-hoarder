@@ -211,6 +211,17 @@ test "refuses malformed listings" {
     }) |bad| try testing.expectError(error.InvalidListing, parseRevision(arena, bad));
 }
 
+test "refuses a listing of more than max_files" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var out: std.Io.Writer.Allocating = .init(arena);
+    try out.writer.writeAll("{\"sha\":\"0e9e39f249a16976918f6564b8830bc894c89659\",\"siblings\":[");
+    for (0..max_files + 1) |i| try out.writer.print("{s}{{\"rfilename\":\"f{d}\",\"size\":1}}", .{ if (i == 0) "" else ",", i });
+    try out.writer.writeAll("]}");
+    try testing.expectError(error.TooManyFiles, parseRevision(arena, out.written()));
+}
+
 test "refuses sizes past max_size" {
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();

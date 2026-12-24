@@ -114,6 +114,9 @@ const Hub = struct {
                 try request.respond("aaa", .{});
             } else if (std.mem.eql(u8, target, "/api/models/" ++ repo ++ "/revision/main?blobs=true")) {
                 try request.respond(listing, .{});
+            } else if (std.mem.eql(u8, target, "/api/models/o/unsafe/revision/main?blobs=true")) {
+                // One file in LFS, and one whose name a shell would split.
+                try request.respond("{\"sha\":\"" ++ sha ++ "\",\"siblings\":[{\"rfilename\":\"w.bin\",\"size\":1,\"lfs\":{\"sha256\":\"8111d5afb0715dbf5a31396d31432cb56370ba23f6650a035ea0fc8a20b4e500\",\"size\":1}},{\"rfilename\":\"a b.bin\",\"size\":1,\"lfs\":{\"sha256\":\"8111d5afb0715dbf5a31396d31432cb56370ba23f6650a035ea0fc8a20b4e500\",\"size\":1}}]}", .{});
             } else if (std.mem.eql(u8, target, "/api/models/o/many/revision/main?blobs=true")) {
                 // 1,001 files outside LFS, one over the cap.
                 var many_buf: [64 << 10]u8 = undefined;
@@ -255,11 +258,16 @@ test "add: reports failures, and still writes what it found" {
     const endpoint = try std.fmt.allocPrint(arena, "http://127.0.0.1:{d}", .{port});
 
     // No token: a missing repository and a gated one fail; the open one is written.
-    const r = try run(arena, home, &.{ exe, "add", "--endpoint", endpoint, "--progress", "quiet", "o/missing", "o/gated", "o/many", repo ++ ":nothing" });
+    const r = try run(arena, home, &.{ exe, "add", "--endpoint", endpoint, "--progress", "quiet", "o/missing", "o/gated", "o/many", "o/unsafe", repo ++ ":nothing" });
     try testing.expectEqual(@as(?u8, 1), exitCode(r.term));
     try testing.expect(std.mem.indexOf(u8, r.stderr, "o/missing: not found") != null);
     try testing.expect(std.mem.indexOf(u8, r.stderr, "o/gated: gated:") != null);
     try testing.expect(std.mem.indexOf(u8, r.stderr, "o/many: it has over 1,000 files outside Git LFS") != null);
+    // A file whose name is unsafe is left out, a failed line in the script;
+    // the rest of its repository is kept.
+    try testing.expect(std.mem.indexOf(u8, r.stdout, "# failed: o/unsafe: left out 1 files whose names are unsafe in a shell\n") != null);
+    try testing.expect(std.mem.indexOf(u8, r.stdout, "  o/unsafe/w.bin\n") != null);
+    try testing.expect(std.mem.indexOf(u8, r.stdout, "a b.bin") == null);
     try testing.expect(std.mem.indexOf(u8, r.stdout, "# failed: o/missing: not found") != null);
     try testing.expect(std.mem.indexOf(u8, r.stdout, "\nhoard '" ++ nothing ++ "' '" ++ sha ++ "' <<'EOF'\n") != null);
     try testing.expect(std.mem.indexOf(u8, r.stdout, " -sS -w '%{response_code} %{filename_effective}\\n' ") != null);
@@ -306,6 +314,9 @@ test "usage errors exit 2 with the synopsis" {
     const r = try run(arena, "/nonexistent", &.{ exe, "add", "--progress", "dots", "a/b" });
     try testing.expectEqual(@as(?u8, 2), exitCode(r.term));
     try testing.expect(std.mem.startsWith(u8, r.stderr, "model-hoarder: --progress takes meter or quiet: dots\nusage: model-hoarder add"));
+    const date = try run(arena, "/nonexistent", &.{ exe, "pick", "--since", "2026-13", "--memory", "12GB", "--popular", "1" });
+    try testing.expectEqual(@as(?u8, 2), exitCode(date.term));
+    try testing.expect(std.mem.startsWith(u8, date.stderr, "model-hoarder: --since and --before take YYYY-MM-DD or YYYY-MM: 2026-13\n"));
     const bad = try run(arena, "/nonexistent", &.{ exe, "add", "a/b\x1b[2J" });
     try testing.expectEqual(@as(?u8, 1), exitCode(bad.term));
     try testing.expect(std.mem.indexOf(u8, bad.stderr, "a/b\\x1b[2J") != null);
@@ -483,6 +494,21 @@ test "pick and batch: take what fits, and write a script" {
     try testing.expect(std.mem.indexOf(u8, b.stdout, ": 2 repositories, ") != null);
     try testing.expect(std.mem.indexOf(u8, b.stdout, "\n# batch ") != null);
     try testing.expect(std.mem.indexOf(u8, b.stdout, "\n#   add " ++ repo ++ ":nothing\n") != null);
+    // Overlapping bands take one model once, and the budget counts it once:
+    // 12.5 MB under a 0.02 GB budget, though both lines pick it.
+    try tmp.dir.writeFile(io, .{ .sub_path = "b.txt", .data = try std.fmt.allocPrint(arena, "pick --models-dev {s} --memory 12.5GB --popular 10\npick --models-dev {s} --memory 0.001GB..20GB --popular 10\n", .{ md, md }) });
+    const held = try run(arena, "/nonexistent", &.{ exe, "batch", b_path, "--endpoint", endpoint, "--budget", "0.02GB" });
+    if (exitCode(held.term) != 0) std.debug.print("stderr:\n{s}\n", .{held.stderr});
+    try testing.expectEqual(@as(?u8, 0), exitCode(held.term));
+    try testing.expect(std.mem.indexOf(u8, held.stderr, "1 taken, 1 of them already") != null);
+    try testing.expect(std.mem.indexOf(u8, held.stdout, ": 1 repositories, ") != null);
+    // A batch file over 64 KiB is refused.
+    var big: std.ArrayList(u8) = .empty;
+    while (big.items.len <= 64 << 10) try big.appendSlice(arena, "# a comment line, padding the file past its limit\n");
+    try tmp.dir.writeFile(io, .{ .sub_path = "b.txt", .data = big.items });
+    const too_big = try run(arena, "/nonexistent", &.{ exe, "batch", b_path });
+    try testing.expectEqual(@as(?u8, 1), exitCode(too_big.term));
+    try testing.expect(std.mem.indexOf(u8, too_big.stderr, "larger than 64 KiB") != null);
     // A line setting what belongs to the batch command is refused.
     try tmp.dir.writeFile(io, .{ .sub_path = "b.txt", .data = "pick --memory 12.5GB --popular 1 --budget 1TB\n" });
     const bad = try run(arena, "/nonexistent", &.{ exe, "batch", b_path });

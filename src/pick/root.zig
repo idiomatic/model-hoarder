@@ -496,6 +496,44 @@ test "a parameter count rules a band in or out" {
     try testing.expect(!couldFit(.{ .hi = 21 * gb, .hold = .resident, .by = .popular, .count = 1 }, p));
 }
 
+test "scores: ties share a percentile, and small groups don't count" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const b = struct {
+        fn f(name: []const u8, v: f64) catalog.Benchmark {
+            return .{ .name = name, .score = .{ .number = v } };
+        }
+    }.f;
+    // Groups A and B have 10 models each; C has 9, under `min_group`.
+    var models: [10]catalog.Model = undefined;
+    for (&models, 0..) |*m, i| {
+        const v: f64 = @floatFromInt(i);
+        const bs: []const catalog.Benchmark = if (i < 9)
+            try arena.dupe(catalog.Benchmark, &.{ b("A", 1), b("B", v), b("C", v) })
+        else
+            try arena.dupe(catalog.Benchmark, &.{ b("A", 1), b("B", v) });
+        m.* = model("l", try std.fmt.allocPrint(arena, "m{d}", .{i}), bs);
+    }
+    const s = try scores(arena, &models);
+    // All tie in A at 0.5; in B, m9 beats all nine others (1.0).
+    try testing.expectApproxEqAbs(@as(f64, 0.75), s[9].?, 1e-9);
+    // m0's C entry doesn't count: (0.5 + 0) / 2.
+    try testing.expectApproxEqAbs(@as(f64, 0.25), s[0].?, 1e-9);
+}
+
+test "top labs break ties in total popularity by name" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const cands = try testCands(arena, &.{ "z", "b", "a" });
+    for (cands) |*c| c.popularity = 5;
+    const order = [_]usize{ 0, 1, 2 };
+    const labs = try topLabs(arena, cands, &order, 2);
+    try testing.expectEqualStrings("a", labs[0]);
+    try testing.expectEqualStrings("b", labs[1]);
+}
+
 test "ranks among scored peers, ties sharing a place" {
     const s = [_]?f64{ 0.5, null, 0.9, 0.5, 0.1 };
     try testing.expectEqual(@as(?usize, 2), scoreRank(&s, 0));

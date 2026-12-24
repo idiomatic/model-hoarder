@@ -2129,6 +2129,9 @@ test "numbers are plain decimals" {
     for ([_][]const u8{ "1e3", "1_0", "0x10", "-1", "+1", "nan" }) |bad| try t.expectError(error.InvalidMaxAge, maxAge(bad));
     try t.expectEqual(@as(i64, 5400), try maxAge("1.5"));
     for ([_][]const u8{ "1_0", "+1", "1.0" }) |bad| try t.expectError(error.InvalidCount, count(bad));
+    // A size's edges: above 0, at most a million of the unit.
+    for ([_][]const u8{ "0GB", "0.0TB", "1000000.1GB", "12gb", "12 GB", "12" }) |bad| try t.expectError(error.InvalidRam, parseSize(bad, error.InvalidRam));
+    try t.expectEqual(@as(u64, 1_000_000_000_000_000_000), try parseSize("1000000TB", error.InvalidRam));
 }
 
 test "parses arguments" {

@@ -226,6 +226,12 @@ pub fn isDate(text: []const u8) bool {
         if (want_dash != (c == '-')) return false;
         if (!want_dash and !std.ascii.isDigit(c)) return false;
     }
+    const month = (text[5] - '0') * 10 + (text[6] - '0');
+    if (month < 1 or month > 12) return false;
+    if (text.len == 10) {
+        const day = (text[8] - '0') * 10 + (text[9] - '0');
+        if (day < 1 or day > 31) return false;
+    }
     return true;
 }
 
@@ -400,7 +406,7 @@ test "writes tables, escaping fields" {
 
 test "checks dates" {
     for ([_][]const u8{ "2026-07", "2026-07-21" }) |good| try testing.expect(isDate(good));
-    for ([_][]const u8{ "", "2026", "2026-7", "2026/07/21", "2026-07-2x", "20260721" }) |bad| try testing.expect(!isDate(bad));
+    for ([_][]const u8{ "", "2026", "2026-7", "2026/07/21", "2026-07-2x", "20260721", "2026-00", "2026-13", "2026-07-00", "2026-07-32" }) |bad| try testing.expect(!isDate(bad));
 }
 
 fn fuzzModel(_: void, smith: *std.testing.Smith) anyerror!void {

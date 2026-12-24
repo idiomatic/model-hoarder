@@ -60,10 +60,9 @@ Deprioritized: planned, but not pursued until scores come to matter more than po
 
 ### Code review
 
-From the code review of December 22, 2026, at `48a84bb`. The high and medium findings, and the low ones on wording, comments, and dead code, were fixed the same day; these remain, numbered as the review numbered them.
+From the code review of December 22, 2026, at `48a84bb`. The rest were fixed by December 23, 2026, the index's sorting dropped from L11 as the index no longer sorts; this remains, numbered as the review numbered it.
 
 * **L1, `ssd`:** `variants`' `fits` column still says `ssd` where selection says resident and storage; it's output users see, so renaming it is the user's call.
-* **L11, test gaps:** another uploader's variant taken by an earlier line; overlapping bands; the budget leaving out held picks; the 64 KiB batch limit; sizes' edge cases; invalid dates; ties and group sizes in `scores`; `topLabs`' tie-break; the index's sorting by size and reset at a new commit; gated `curl` lines; `TooManyFiles`; unsafe names end to end.
 
 ### Security
 
