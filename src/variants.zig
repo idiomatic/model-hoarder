@@ -151,7 +151,7 @@ pub fn lessThan(_: void, a: Variant, b: Variant) bool {
     return std.mem.order(u8, a.repo, b.repo) == .lt;
 }
 
-pub const shape = @import("shape.zig");
+pub const shape = @import("variants/shape.zig");
 
 pub const header = "base\tvariant\tuploader\tformat\tquant\tsize_gb\texperts_pct\tresident_gb\ttoken_gb\tfits\tdownloads\tlikes\n";
 

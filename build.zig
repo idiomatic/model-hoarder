@@ -64,7 +64,7 @@ fn addApp(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     imports[0] = .{ .name = "build_options", .module = options.createModule() };
     for (modules, 1..) |m, i| {
         const module = b.createModule(.{
-            .root_source_file = b.path(b.fmt("src/{s}/root.zig", .{m.name})),
+            .root_source_file = b.path(b.fmt("src/{s}.zig", .{m.name})),
             .target = target,
             .optimize = optimize,
         });

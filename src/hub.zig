@@ -168,7 +168,7 @@ test "parses a listing" {
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const rev = try parseRevision(arena, @embedFile("testdata/tiny-random-gpt2.json"));
+    const rev = try parseRevision(arena, @embedFile("hub/testdata/tiny-random-gpt2.json"));
     try testing.expectEqualStrings("71034c5d8bde858ff824298bdedc65515b97d2b9", &rev.sha);
     try testing.expectEqual(Gated.open, rev.gated);
     try testing.expectEqual(@as(usize, 10), rev.files.len);
@@ -252,7 +252,7 @@ fn fuzzListing(_: void, smith: *std.testing.Smith) anyerror!void {
 // Untrusted input: the Hub's JSON, or whatever answers at `--endpoint`.
 test "fuzz: arbitrary listings" {
     try std.testing.fuzz({}, fuzzListing, .{ .corpus = &.{
-        @embedFile("testdata/tiny-random-gpt2.json"),
+        @embedFile("hub/testdata/tiny-random-gpt2.json"),
         "{\"sha\":\"0e9e39f249a16976918f6564b8830bc894c89659\",\"gated\":\"auto\",\"siblings\":[{\"rfilename\":\"a\",\"size\":1}]}",
     } });
 }

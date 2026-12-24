@@ -410,7 +410,7 @@ test "reads a real model file" {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     var diag: toml.Diagnostic = .{};
-    const m = try readModel(arena, "alibaba", "qwen3.8-27b", @embedFile("testdata/qwen3.8-27b.toml"), &diag);
+    const m = try readModel(arena, "alibaba", "qwen3.8-27b", @embedFile("catalog/testdata/qwen3.8-27b.toml"), &diag);
     try testing.expectEqualStrings("Qwen3.8 27B", m.name);
     try testing.expect(m.open_weights);
     try testing.expectEqualStrings("2026-08-14", m.release_date);
@@ -427,7 +427,7 @@ test "reads a closed model, with a text-free benchmark list" {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     var diag: toml.Diagnostic = .{};
-    const m = try readModel(arena, "anthropic", "claude-opus-5-5", @embedFile("testdata/claude-opus-5-5.toml"), &diag);
+    const m = try readModel(arena, "anthropic", "claude-opus-5-5", @embedFile("catalog/testdata/claude-opus-5-5.toml"), &diag);
     try testing.expect(!m.open_weights);
     try testing.expectEqual(@as(usize, 0), m.repos.len);
     try testing.expectEqual(@as(usize, 15), m.benchmarks.len);
@@ -575,7 +575,7 @@ test "a model copied out of its file's arena outlives it" {
     defer kept_state.deinit();
     var scratch: std.heap.ArenaAllocator = .init(testing.allocator);
     var diag: toml.Diagnostic = .{};
-    const parsed = try readModel(scratch.allocator(), "alibaba", "qwen3.8-27b", @embedFile("testdata/qwen3.8-27b.toml"), &diag);
+    const parsed = try readModel(scratch.allocator(), "alibaba", "qwen3.8-27b", @embedFile("catalog/testdata/qwen3.8-27b.toml"), &diag);
     const m = try parsed.dupe(kept_state.allocator());
     const benchmarks = parsed.benchmarks.len;
     scratch.deinit();
