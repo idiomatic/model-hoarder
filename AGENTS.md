@@ -22,6 +22,7 @@ Tools to decide which open-weight LLMs to archive, by popularity, benchmark scor
 * **The user's notes:** [docs/notes-2026-12.md](docs/notes-2026-12.md), the snapshot the project started from, frozen; don't update it.
 * **Benchmark catalog:** [docs/benchmarks.md](docs/benchmarks.md): what each benchmark measures and models.dev's coverage, and when to update it.
 * **Getting started:** [README.md](README.md).
+* **Terms:** [docs/glossary.md](docs/glossary.md), each defined once; add a term there when a doc coins one.
 * **Serving archived models:** [docs/install.md](docs/install.md), for llama.cpp, Ollama, LM Studio, mlx-lm, oMLX, vLLM, and SGLang.
 * **models.dev data:** [vendor/models.dev](vendor/models.dev), a Git submodule; see [docs/sources.md](docs/sources.md#modelsdev).
 * **External specifications:** [docs/specifications/README.md](docs/specifications/README.md).

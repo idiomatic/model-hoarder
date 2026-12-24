@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* [docs/glossary.md](docs/glossary.md) defines the terms the docs and output use.
 * Models' modalities, as `TI→T`: a `candidates` column, an I/O column in the index, and `pick --takes` and `--outputs` filters.
 * `variants`' `fits` column says `resident`, not `ssd`, for a variant whose resident part alone fits in RAM.
 * Dates are refused unless their month is 01 to 12 and their day 01 to 31.
