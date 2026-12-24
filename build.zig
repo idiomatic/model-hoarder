@@ -87,6 +87,8 @@ fn addApp(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
             .imports = &imports,
         }),
     });
+    // docs/cli.md, so a test checks its limits against the constants.
+    exe.root_module.addAnonymousImport("cli.md", .{ .root_source_file = b.path("docs/cli.md") });
     tests[modules.len] = b.addTest(.{ .name = "app", .root_module = exe.root_module });
     // Tests running the built binary against a Hub stand-in on loopback.
     const cli_options = b.addOptions();

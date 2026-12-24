@@ -132,9 +132,9 @@ fn isDecimal(text: []const u8, fraction: enum { whole, fraction }) bool {
 
 /// A rule's count, 1 to `pick.max_count`.
 fn count(value: []const u8) ParseError!usize {
-    if (!isDecimal(value, .whole)) return error.InvalidRules;
-    const n = std.fmt.parseInt(usize, value, 10) catch return error.InvalidRules;
-    if (n < 1 or n > pick.max_count) return error.InvalidRules;
+    if (!isDecimal(value, .whole)) return error.InvalidCount;
+    const n = std.fmt.parseInt(usize, value, 10) catch return error.InvalidCount;
+    if (n < 1 or n > pick.max_count) return error.InvalidCount;
     return n;
 }
 
@@ -442,7 +442,7 @@ fn parseVariants(arena: std.mem.Allocator, args: []const []const u8, culprit: *?
 
 const CatalogFlag = enum { @"--models-dev", @"--since" };
 
-const ParseError = error{ MissingCommand, UnknownCommand, UnknownOption, MissingValue, InvalidProgress, InvalidEndpoint, InvalidDate, InvalidUploaders, InvalidRam, InvalidBudget, InvalidMaxAge, InvalidParallel, InvalidExclude, InvalidRules, InvalidBand, InvalidRanking, InvalidLabs, BatchOption, TooManyWords, NoBatch, NotInBatch, RepeatedOption, ExtraArgument, NoRepos, OutOfMemory, InvalidVariant };
+const ParseError = error{ MissingCommand, UnknownCommand, UnknownOption, MissingValue, InvalidProgress, InvalidEndpoint, InvalidDate, InvalidUploaders, InvalidRam, InvalidBudget, InvalidMaxAge, InvalidParallel, InvalidExclude, InvalidCount, InvalidBand, InvalidRanking, InvalidLabs, BatchOption, TooManyWords, NoBatch, NotInBatch, RepeatedOption, ExtraArgument, NoRepos, OutOfMemory, InvalidVariant };
 
 /// Parses `args`; on an error, `culprit` is the argument at fault, if any.
 fn parseArgs(arena: std.mem.Allocator, args: []const []const u8, culprit: *?[]const u8) ParseError!Command {
@@ -498,6 +498,67 @@ fn parseCatalog(args: []const []const u8, culprit: *?[]const u8) ParseError!Cata
     return options;
 }
 
+/// `n` with commas between groups of three digits, as `100,000`.
+fn countText(comptime n: u64) []const u8 {
+    return comptime blk: {
+        const digits = std.fmt.comptimePrint("{d}", .{n});
+        var out: []const u8 = "";
+        for (digits, 0..) |c, i| {
+            if (i > 0 and (digits.len - i) % 3 == 0) out = out ++ ",";
+            out = out ++ .{c};
+        }
+        break :blk out;
+    };
+}
+
+/// `n` bytes in the largest binary unit that divides it, as `64 KiB`.
+fn bytesText(comptime n: u64) []const u8 {
+    return comptime if (n % (1 << 30) == 0)
+        countText(n >> 30) ++ " GiB"
+    else if (n % (1 << 20) == 0)
+        countText(n >> 20) ++ " MiB"
+    else if (n % (1 << 10) == 0)
+        countText(n >> 10) ++ " KiB"
+    else
+        countText(n) ++ " bytes";
+}
+
+test "docs/cli.md gives the limits the code has" {
+    const doc = @embedFile("cli.md");
+    inline for (.{
+        std.fmt.comptimePrint("a REPO up to {d} characters", .{spec.max_spec_len}),
+        "a repository up to " ++ comptime countText(hub.max_files) ++ " files",
+        "the Hub's listing up to " ++ comptime bytesText(hub.max_listing_bytes),
+        "a file outside LFS up to " ++ comptime bytesText(max_small_file),
+        "such files up to " ++ comptime countText(max_small_files) ++ ", and " ++ bytesText(max_small_total) ++ " in all",
+        "names up to " ++ comptime countText(max_glob_bytes) ++ " characters",
+        "a model file up to " ++ comptime bytesText(toml.max_bytes) ++ std.fmt.comptimePrint(", nested at most {d} deep", .{toml.max_depth}),
+        "up to " ++ comptime countText(toml.max_keys) ++ " keys in a table",
+        "up to " ++ comptime countText(max_model_files) ++ " model files, " ++ bytesText(max_models_dev_bytes) ++ " in all",
+        "the file up to " ++ comptime bytesText(spec.max_list_bytes) ++ ", and up to " ++ countText(spec.max_specs) ++ " repositories",
+        "one page, " ++ comptime countText(variants.max_listed) ++ " variants",
+        "the list up to " ++ comptime bytesText(variants.max_list_bytes),
+        std.fmt.comptimePrint("a base's {d} most downloaded", .{max_sized}),
+        std.fmt.comptimePrint("up to {d}, asked besides the owner", .{max_uploaders}),
+        std.fmt.comptimePrint("N 1 to {d}:", .{pick.max_count}),
+        std.fmt.comptimePrint("up to {d} times", .{max_excluded}),
+        std.fmt.comptimePrint("1 to {d}, 4 by default", .{script.max_parallel}),
+        "up to " ++ comptime bytesText(max_batch_bytes) ++ std.fmt.comptimePrint(", and {d} words a line", .{max_batch_words}),
+    }) |text| {
+        if (std.mem.indexOf(u8, doc, text) == null) {
+            std.debug.print("docs/cli.md lacks: {s}\n", .{text});
+            return error.TestUnexpectedResult;
+        }
+    }
+}
+
+test "limits read as text" {
+    try std.testing.expectEqualStrings("100,000", comptime countText(100_000));
+    try std.testing.expectEqualStrings("1,000", comptime countText(1000));
+    try std.testing.expectEqualStrings("64 KiB", comptime bytesText(64 << 10));
+    try std.testing.expectEqualStrings("16 MiB", comptime bytesText(16 << 20));
+}
+
 /// A usage error in everyday words.
 fn usageMessage(err: ParseError) []const u8 {
     return switch (err) {
@@ -507,20 +568,20 @@ fn usageMessage(err: ParseError) []const u8 {
         error.MissingValue => "option needs a value",
         error.InvalidProgress => "--progress takes meter or quiet",
         error.InvalidEndpoint => "--endpoint takes https://HOST[:PORT], or http:// on 127.0.0.1, with no path",
-        error.InvalidDate => "--since takes YYYY-MM-DD or YYYY-MM",
-        error.InvalidUploaders => "--uploaders takes up to 32 Hugging Face names, comma-separated",
+        error.InvalidDate => "--since and --before take YYYY-MM-DD or YYYY-MM",
+        error.InvalidUploaders => std.fmt.comptimePrint("--uploaders takes up to {d} Hugging Face names, comma-separated", .{max_uploaders}),
         error.InvalidRam => "--ram takes a size with its unit, as 12GB",
         error.InvalidBudget => "--budget takes a size with its unit, as 5TB",
         error.InvalidMaxAge => "--max-age takes hours, 0 or more, as 24",
-        error.InvalidParallel => "--parallel takes 1 to 64",
-        error.InvalidExclude => "--exclude takes LAB/MODEL, as models.dev names it, up to 256 times",
-        error.InvalidRules => "--popular, --best, and --top-labs take 1 to 100",
+        error.InvalidParallel => std.fmt.comptimePrint("--parallel takes 1 to {d}", .{script.max_parallel}),
+        error.InvalidExclude => std.fmt.comptimePrint("--exclude takes LAB/MODEL, as models.dev names it, up to {d} times", .{max_excluded}),
+        error.InvalidCount => std.fmt.comptimePrint("--popular, --best, and --top-labs take 1 to {d}", .{pick.max_count}),
         error.InvalidBand => "pick takes one band, --memory or --resident, as 12GB or 32GB..128GB",
         error.InvalidRanking => "pick takes one ranking, --popular N or --best N",
         error.InvalidLabs => "pick takes --one-per-lab or --top-labs L, not both",
         error.InvalidVariant => "--variant takes mlx-4bit, mlx-8bit, gguf-q4_k_m, gguf-q8_0, or original; --resident, only a GGUF one",
         error.BatchOption => "--progress, --parallel, --endpoint, --token-file, --max-age, --variant, and --budget go on the batch command, not its lines",
-        error.TooManyWords => "more than 256 words on a line",
+        error.TooManyWords => std.fmt.comptimePrint("more than {d} words on a line", .{max_batch_words}),
         error.NoBatch => "batch takes a FILE",
         error.NotInBatch => "a batch line is a pick or add command",
         error.ExtraArgument => "unexpected argument",
@@ -721,19 +782,19 @@ fn failureMessage(err: anyerror) []const u8 {
         error.InvalidToken => "the token file doesn't hold a Hugging Face token",
         error.TokenNotFound => "no token file there",
         error.ListNotFound => "no list file there",
-        error.ListTooLarge => "the list file is over 1 MiB",
+        error.ListTooLarge => "the list file is over " ++ comptime bytesText(spec.max_list_bytes),
         error.InvalidList => "the list file has an invalid line",
         error.NotRegularFile => "not a regular file: a link, FIFO, device, or folder",
         error.WriteFailed => "can't write the script to standard output",
         error.ModelsDevNotFound => "no models folder there; run git submodule update --init, or give --models-dev DIR",
-        error.TooManyModelFiles => "more than 100,000 model files",
-        error.ModelsDevTooLarge => "models.dev's files total more than 64 MiB",
-        error.StreamTooLong, error.TooLarge => "larger than 64 KiB",
+        error.TooManyModelFiles => "more than " ++ comptime countText(max_model_files) ++ " model files",
+        error.ModelsDevTooLarge => "models.dev's files total more than " ++ comptime bytesText(max_models_dev_bytes),
+        error.StreamTooLong, error.TooLarge => "larger than " ++ comptime bytesText(toml.max_bytes),
         error.InvalidUtf8 => "not UTF-8",
         error.Unsupported => "TOML this parser doesn't support",
         error.Syntax => "invalid TOML",
         error.DuplicateKey => "a key given twice",
-        error.TooDeep => "nested over 32 deep",
+        error.TooDeep => std.fmt.comptimePrint("nested over {d} deep", .{toml.max_depth}),
         error.TooManyKeys => std.fmt.comptimePrint("over {d} keys in one table", .{toml.max_keys}),
         error.InvalidModel => "a field missing or of the wrong type",
         error.InvalidWeights => "a [[weights]] URL that isn't a Hugging Face repository",
@@ -762,6 +823,8 @@ const RepoError = error{
     InvalidListing,
     TooManyFiles,
     TooManySmallFiles,
+    SmallFileTooLarge,
+    SmallFilesTooLarge,
     GlobTooLong,
     SizeMismatch,
     RateLimited,
@@ -786,9 +849,11 @@ fn repoMessage(err: RepoError) []const u8 {
         error.Unreachable => "can't reach the Hub",
         error.TooLarge => "the Hub's answer is larger than expected",
         error.InvalidListing => "the Hub's listing is malformed",
-        error.TooManyFiles => "it has over 100,000 files",
-        error.TooManySmallFiles => std.fmt.comptimePrint("it has over {d} files outside Git LFS", .{max_small_files}),
-        error.GlobTooLong => std.fmt.comptimePrint("its files' names total over {d} characters, too long for one curl argument on Linux; select fewer files", .{max_glob_bytes}),
+        error.TooManyFiles => "it has over " ++ comptime countText(hub.max_files) ++ " files",
+        error.TooManySmallFiles => "it has over " ++ comptime countText(max_small_files) ++ " files outside Git LFS",
+        error.SmallFileTooLarge => "it has a file outside Git LFS over " ++ comptime bytesText(max_small_file),
+        error.SmallFilesTooLarge => "its files outside Git LFS total over " ++ comptime bytesText(max_small_total),
+        error.GlobTooLong => "its files' names total over " ++ comptime countText(max_glob_bytes) ++ " characters, too long for one curl argument on Linux; select fewer files",
         error.SizeMismatch => "a small file's size differs from its listing",
         error.RateLimited => "the Hub kept refusing for too many requests (HTTP 429)",
         error.TimedOut => std.fmt.comptimePrint("the Hub didn't answer in full within {d} seconds", .{Hub.default_timeout_seconds}),
@@ -982,9 +1047,9 @@ fn readRepo(h: Hub, arena: std.mem.Allocator, s: spec.Spec, listing_buf: []u8, s
         }
         const remote = try hub.resolvePath(arena, s.owner, s.name, &rev.sha, f.path);
         const sha256 = f.sha256 orelse sha: {
-            if (f.size > max_small_file) return error.TooLarge;
+            if (f.size > max_small_file) return error.SmallFileTooLarge;
             small += f.size;
-            if (small > max_small_total) return error.TooLarge;
+            if (small > max_small_total) return error.SmallFilesTooLarge;
             status.show("{s}: hashing {s}", .{ id, f.path });
             // One buffer for them all, as each is needed only for its hash.
             const content = try h.get(arena, remote, small_buf[0..@intCast(f.size)]);
@@ -1966,16 +2031,16 @@ fn readSpecs(io: Io, arena: std.mem.Allocator, list: ?[]const u8, args: []const 
 
 fn specMessage(err: spec.ListError) []const u8 {
     return switch (err) {
-        error.TooLong => "longer than 512 characters",
+        error.TooLong => std.fmt.comptimePrint("longer than {d} characters", .{spec.max_spec_len}),
         error.MissingSlash => "not OWNER/NAME",
         error.InvalidOwner => "the owner isn't a Hugging Face name",
         error.InvalidName => "the name isn't a Hugging Face name",
         error.InvalidRevision => "the revision isn't a branch, tag, or commit name",
         error.EmptyPattern => "an empty pattern",
         error.InvalidPattern => "a pattern with a control character or non-ASCII byte",
-        error.TooManyPatterns => "more than 32 patterns",
-        error.TooManySpecs => "more than 1000 repositories",
-        error.TooLarge => "over 1 MiB",
+        error.TooManyPatterns => std.fmt.comptimePrint("more than {d} patterns", .{spec.max_patterns}),
+        error.TooManySpecs => "more than " ++ comptime countText(spec.max_specs) ++ " repositories",
+        error.TooLarge => "over " ++ comptime bytesText(spec.max_list_bytes),
         error.OutOfMemory => "out of memory",
     };
 }
@@ -2065,7 +2130,7 @@ test "numbers are plain decimals" {
     try t.expectEqual(@as(u64, 12_500_000_000), try parseSize("12.5GB", error.InvalidRam));
     for ([_][]const u8{ "1e3", "1_0", "0x10", "-1", "+1", "nan" }) |bad| try t.expectError(error.InvalidMaxAge, maxAge(bad));
     try t.expectEqual(@as(i64, 5400), try maxAge("1.5"));
-    for ([_][]const u8{ "1_0", "+1", "1.0" }) |bad| try t.expectError(error.InvalidRules, count(bad));
+    for ([_][]const u8{ "1_0", "+1", "1.0" }) |bad| try t.expectError(error.InvalidCount, count(bad));
 }
 
 test "parses arguments" {
@@ -2099,7 +2164,7 @@ test "parses arguments" {
     try t.expectEqual(pick.Kind.original, (try parse(arena, &.{ "model-hoarder", "pick", "--memory", "12GB", "--popular", "1", "--variant", "original" }, &culprit)).pick.own.rule.variant);
     try t.expectError(error.InvalidEndpoint, parse(arena, &.{ "model-hoarder", "add", "--endpoint", "https://h/x", "a/b" }, &culprit));
     try t.expectError(error.InvalidExclude, parse(arena, &.{ "model-hoarder", "pick", "--exclude", "nolab" }, &culprit));
-    for ([_][]const u8{ "0", "x", "101", "" }) |bad| try t.expectError(error.InvalidRules, parse(arena, &.{ "model-hoarder", "pick", "--memory", "12.5GB", "--popular", bad }, &culprit));
+    for ([_][]const u8{ "0", "x", "101", "" }) |bad| try t.expectError(error.InvalidCount, parse(arena, &.{ "model-hoarder", "pick", "--memory", "12.5GB", "--popular", bad }, &culprit));
     for ([_][]const []const u8{
         &.{ "--popular", "3" },
         &.{ "--memory", "32GB..12.5GB", "--popular", "3" },

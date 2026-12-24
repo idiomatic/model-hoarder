@@ -258,7 +258,7 @@ test "add: reports failures, and still writes what it found" {
     try testing.expectEqual(@as(?u8, 1), exitCode(r.term));
     try testing.expect(std.mem.indexOf(u8, r.stderr, "o/missing: not found") != null);
     try testing.expect(std.mem.indexOf(u8, r.stderr, "o/gated: gated:") != null);
-    try testing.expect(std.mem.indexOf(u8, r.stderr, "o/many: it has over 1000 files outside Git LFS") != null);
+    try testing.expect(std.mem.indexOf(u8, r.stderr, "o/many: it has over 1,000 files outside Git LFS") != null);
     try testing.expect(std.mem.indexOf(u8, r.stdout, "# failed: o/missing: not found") != null);
     try testing.expect(std.mem.indexOf(u8, r.stdout, "\nhoard '" ++ nothing ++ "' '" ++ sha ++ "' <<'EOF'\n") != null);
     try testing.expect(std.mem.indexOf(u8, r.stdout, " -sS -w '%{response_code} %{filename_effective}\\n' ") != null);

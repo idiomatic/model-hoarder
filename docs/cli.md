@@ -38,7 +38,7 @@ usage: model-hoarder add [--progress meter|quiet] [--parallel N]
 * **REPO:** `OWNER/NAME[@REVISION][:PATTERN,...]`, as `unsloth/Qwen3.8-27B-GGUF:*Q4_K_M*`; at least one.
 * **OWNER, NAME, REVISION:** letters, digits, `.`, `_`, and `-`, not starting with `.` or `-`, without `..`, up to 96 each. REVISION is a branch, tag, or commit, `main` by default; branch names with `/` are refused.
 * **PATTERN:** a glob over a file's path in the repository, up to 32, comma-separated; `*` matches any run of characters, `/` included, and `?` any one. Without patterns, every file is selected; files outside Git LFS (model card, license, config, tokenizer) always are.
-* **Limits:** a REPO up to 512 characters; a repository up to 100,000 files; the Hub's listing up to 16 MiB, its files up to 2^50 bytes (about 1.1 PB) in all; a file outside LFS up to 64 MiB, and such files up to 1,000, and 256 MiB in all, per repository; the selected files' names up to about 120,000 characters in all, as the script passes them to curl in one argument, and Linux refuses one over 128 KiB.[^audit-totals][^audit-2-small]
+* **Limits:** a REPO up to 512 characters; a repository up to 100,000 files; the Hub's listing up to 16 MiB, its files up to 2^50 bytes (about 1.1 PB) in all; a file outside LFS up to 64 MiB, and such files up to 1,000, and 256 MiB in all, per repository; the selected files' names up to 120,000 characters in all, as the script passes them to curl in one argument, and Linux refuses one over 128 KiB.[^audit-totals][^audit-2-small]
 * **`--progress`:** `meter` (default), curl's meter, one line per repository; or `quiet`, a line per file as it ends, `CODE OWNER/NAME/PATH`, CODE being 200 fetched, 206 resumed, or 416 already complete; see [download-script.md](download-script.md#format).[^user-index]
 * **`--parallel N`:** files fetched at once per repository, 1 to 64, 4 by default, by one `curl -Z --parallel-max N` per repository.[^user-parallel]
 * **`--endpoint URL`:** the Hub to ask, `https://HOST[:PORT]` with no path, a host of letters, digits, `.`, and `-`; `https://huggingface.co` by default. `http://` only on `127.0.0.1`, not `localhost`, which a resolver could map elsewhere, so a token never crosses the network in the clear; redirects from https to http, and from `127.0.0.1` over http to another host, are refused.[^audit-endpoint] A mirror such as `https://hf-mirror.com` works if it serves the same API.
@@ -63,7 +63,7 @@ Both read [models.dev](https://github.com/anomalyco/models.dev)'s model files, `
 
 Lists each base model's quantized variants on Hugging Face, from its owner and known uploaders, and sizes the MLX 4-bit ones, as a tab-separated table with a header row on stdout.[^user-variants]
 
-* **REPO:** a base model, `OWNER/NAME`, without `@REVISION` or patterns, as in `candidates`' `repos` column; at least one, from the arguments or `--list FILE`, one a line, blank lines and lines starting with `#` skipped, `-` reading stdin.
+* **REPO:** a base model, `OWNER/NAME`, without `@REVISION` or patterns, as in `candidates`' `repos` column; at least one, from the arguments or `--list FILE`, one a line, blank lines and lines starting with `#` skipped, `-` reading stdin; the file up to 1 MiB, and up to 1,000 repositories.[^audit-totals]
 * **Asked:** per uploader (the base's owner, then each of `--uploaders`), the Hub's models tagged `base_model:quantized:OWNER/NAME`; then the base's parameter total and `config.json`. Fine-tunes and others' uploads are left out.
 * **`--uploaders LIST`:** comma-separated Hugging Face names, up to 32, asked besides the owner; `mlx-community,lmstudio-community,unsloth,bartowski` by default.
 * **`--endpoint`, `--token-file`, `--max-age`:** as for `add`; a token raises the Hub's rate limits.
@@ -78,7 +78,7 @@ Lists each base model's quantized variants on Hugging Face, from its owner and k
 * **`--ram SIZE`:** usable RAM, for `fits`; `12GB` by default.[^user-experts]
 * **Limit:** the split is an estimate, taking experts as quantized like the rest. When the formula's experts exceed the total, as for MiniMax-M3.1-Flash, whose `intermediate_size` isn't its expert width, the shape is reported unknown rather than guessed. Embedding tables count as resident, though a token reads only its rows, overstating `resident_gb` for models with large ones, as Qwen4-35B-A3B's n-gram tables.[^memory]
 * **Limit:** `ssd` assumes a server that memory-maps experts from SSD, as llama.cpp does with GGUF files; mlx-lm loads a whole model into RAM, so for MLX variants only `ram` runs; see [install.md](install.md).[^memory]
-* **Limits:** one page, 1000 variants, per uploader and base; the list up to 4 MiB; a base's 10 most downloaded MLX 4-bit variants sized, others not.[^audit-totals]
+* **Limits:** one page, 1,000 variants, per uploader and base; the list up to 4 MiB; a base's 10 most downloaded MLX 4-bit variants sized, others not.[^audit-totals]
 * **Exit status:** 1 when a base can't be read, named on stderr with why, the table written for the rest; 1, with nothing written, for a REPO with `@REVISION` or patterns.
 * **Example:** every candidate released since September: `model-hoarder candidates --since 2026-09 | tail -n +2 | cut -f7 | tr , '\n' | grep -v '^-$' | model-hoarder variants --list -`.
 
