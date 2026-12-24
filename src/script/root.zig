@@ -220,11 +220,18 @@ pub fn gb(bytes: u64) Gb {
 
 pub const Gb = struct {
     bytes: u64,
-    /// Without the unit, as in a column whose header names it.
-    bare: bool = false,
     pub fn format(self: Gb, w: *Io.Writer) Io.Writer.Error!void {
+        try w.print("{f} GB", .{GbNumber{ .bytes = self.bytes }});
+    }
+};
+
+/// `bytes` in GB, one decimal, without the unit, as in a column whose header
+/// names it.
+pub const GbNumber = struct {
+    bytes: u64,
+    pub fn format(self: GbNumber, w: *Io.Writer) Io.Writer.Error!void {
         const tenths = (self.bytes +| 50_000_000) / 100_000_000;
-        try w.print("{d}.{d}{s}", .{ tenths / 10, tenths % 10, if (self.bare) "" else " GB" });
+        try w.print("{d}.{d}", .{ tenths / 10, tenths % 10 });
     }
 };
 
@@ -308,7 +315,7 @@ fn writeRow(w: *Io.Writer, r: Repo) Io.Writer.Error!void {
     try w.print("want '{f}' '{s}' '{s}{s}{s} | {f}", .{
         Folder{ .r = r },                      &r.sha,
         f[@backingInt(Fact.format)] orelse "", if (f[@backingInt(Fact.format)] != null and f[@backingInt(Fact.quant)] != null) " " else "",
-        f[@backingInt(Fact.quant)] orelse "",  Gb{ .bytes = r.bytes, .bare = true },
+        f[@backingInt(Fact.quant)] orelse "",  GbNumber{ .bytes = r.bytes },
     });
     if (f[@backingInt(Fact.active)]) |a| try w.print(" ({s})", .{a});
     for (f[@backingInt(Fact.downloads)..]) |v| try w.print(" | {s}", .{v orelse ""});
@@ -457,7 +464,7 @@ test "formats GB" {
     try testing.expectEqualStrings("0.0 GB", try std.fmt.bufPrint(&buf, "{f}", .{gb(49_999_999)}));
     try testing.expectEqualStrings("0.1 GB", try std.fmt.bufPrint(&buf, "{f}", .{gb(50_000_000)}));
     try testing.expectEqualStrings("15.9 GB", try std.fmt.bufPrint(&buf, "{f}", .{gb(15_920_000_000)}));
-    try testing.expectEqualStrings("15.9", try std.fmt.bufPrint(&buf, "{f}", .{Gb{ .bytes = 15_920_000_000, .bare = true }}));
+    try testing.expectEqualStrings("15.9", try std.fmt.bufPrint(&buf, "{f}", .{GbNumber{ .bytes = 15_920_000_000 }}));
     try testing.expectEqualStrings("18446744073.7 GB", try std.fmt.bufPrint(&buf, "{f}", .{gb(std.math.maxInt(u64))}));
 }
 

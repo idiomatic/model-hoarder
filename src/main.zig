@@ -767,7 +767,7 @@ fn readCatalog(io: Io, arena: std.mem.Allocator, options: CatalogOptions, stderr
                 },
             }
             if (!m.open_weights) continue;
-            if (options.since) |since| if (std.mem.order(u8, m.release_date, since) == .lt) continue;
+            if (!inWindow(m.release_date, options.since, null)) continue;
             try models.append(arena, try m.dupe(arena));
         }
     }
@@ -998,6 +998,21 @@ const Hub = struct {
         return ex;
     }
 
+    /// A client of `endpoint`, with the token if any, the cache if it
+    /// opens, and `status` for notices.
+    fn open(io: Io, arena: std.mem.Allocator, environ: *const std.process.Environ.Map, client: *std.http.Client, waited: *u64, endpoint: []const u8, token: ?[]const u8, max_age: i64, status: Status) !Hub {
+        return .{
+            .waited = waited,
+            .io = io,
+            .client = client,
+            .endpoint = endpoint,
+            .authorization = if (token) |t| try std.fmt.allocPrint(arena, "Bearer {s}", .{t}) else null,
+            .user_agent = "model-hoarder/" ++ build_options.version,
+            .notice = status,
+            .cache = openCache(io, arena, environ, max_age),
+        };
+    }
+
     /// Whether a redirect from `from` may be followed to `to`: to https,
     /// or from http (on loopback, as endpoints are) to http on the same
     /// host, so an answer can't be read or changed in transit.
@@ -1118,18 +1133,8 @@ fn listVariants(io: Io, gpa: std.mem.Allocator, arena: std.mem.Allocator, enviro
     defer client.deinit();
     try client.initDefaultProxies(arena, environ);
     var waited: u64 = 0;
-    var h: Hub = .{
-        .waited = &waited,
-        .io = io,
-        .client = &client,
-        .endpoint = options.endpoint,
-        .authorization = if (token) |t| try std.fmt.allocPrint(arena, "Bearer {s}", .{t}) else null,
-        .user_agent = "model-hoarder/" ++ build_options.version,
-    };
-
     const status: Status = .{ .w = stderr, .tty = Io.File.stderr().isTty(io) catch false };
-    h.notice = status;
-    h.cache = openCache(io, arena, environ, options.max_age);
+    var h = try Hub.open(io, arena, environ, &client, &waited, options.endpoint, token, options.max_age, status);
     defer if (h.cache) |*c| c.close(io);
     const list_buf = try gpa.alloc(u8, variants.max_list_bytes);
     defer gpa.free(list_buf);
@@ -1550,16 +1555,7 @@ fn runJobs(io: Io, gpa: std.mem.Allocator, arena: std.mem.Allocator, environ: *c
         .io = io,
         .arena = arena,
         .stderr = stderr,
-        .h = .{
-            .waited = &waited,
-            .io = io,
-            .client = &client,
-            .endpoint = shared.endpoint,
-            .authorization = if (token) |t| try std.fmt.allocPrint(arena, "Bearer {s}", .{t}) else null,
-            .user_agent = "model-hoarder/" ++ build_options.version,
-            .notice = status,
-            .cache = openCache(io, arena, environ, shared.max_age),
-        },
+        .h = try Hub.open(io, arena, environ, &client, &waited, shared.endpoint, token, shared.max_age, status),
         .status = status,
         .list_buf = try gpa.alloc(u8, variants.max_list_bytes),
         .listing_buf = try gpa.alloc(u8, hub.max_listing_bytes),
@@ -1801,7 +1797,7 @@ const Band = struct {
             .whole => {},
             .resident => try w.writeAll("resident "),
         }
-        if (b.rule.lo > 0) try w.print("{f} to {f}", .{ script.Gb{ .bytes = b.rule.lo, .bare = true }, script.gb(b.rule.hi) }) else try w.print("up to {f}", .{script.gb(b.rule.hi)});
+        if (b.rule.lo > 0) try w.print("{f} to {f}", .{ script.GbNumber{ .bytes = b.rule.lo }, script.gb(b.rule.hi) }) else try w.print("up to {f}", .{script.gb(b.rule.hi)});
     }
 };
 
@@ -1832,7 +1828,7 @@ fn factsOf(arena: std.mem.Allocator, choice: pick.Choice, c: pick.Candidate, ban
         .gguf_q4_k_m, .gguf_q8_0 => .{ "GGUF", ggufQuant(choice.kind) },
         .original => .{ "Original", null },
     };
-    if (choice.active) |a| f[@backingInt(script.Fact.active)] = try std.fmt.allocPrint(arena, "{f}", .{script.Gb{ .bytes = a, .bare = true }});
+    if (choice.active) |a| f[@backingInt(script.Fact.active)] = try std.fmt.allocPrint(arena, "{f}", .{script.GbNumber{ .bytes = a }});
     f[@backingInt(script.Fact.downloads)] = try std.fmt.allocPrint(arena, "{d}", .{c.popularity});
     if (rank) |n| f[@backingInt(script.Fact.rank)] = try std.fmt.allocPrint(arena, "{f} #{d}", .{ SizeLabel{ .bytes = band.hi }, n });
     for (script.benchmarks, 0..) |b, bi| {
@@ -1945,7 +1941,7 @@ fn baseShapeAndTotal(h: Hub, arena: std.mem.Allocator, s: spec.Spec, buf: []u8) 
         error.NotFound, error.Forbidden => null,
         else => err,
     };
-    const total = variants.shape.parseTotal(arena, info) orelse return null;
+    const total = (hub.parseInfo(arena, info) orelse return null).params orelse return null;
     const config = h.get(arena, try std.fmt.allocPrint(arena, "/{s}/{s}/resolve/main/config.json", .{ s.owner, s.name }), buf) catch |err| return switch (err) {
         error.NotFound, error.Forbidden => .{ .shape = null, .total = total },
         else => err,

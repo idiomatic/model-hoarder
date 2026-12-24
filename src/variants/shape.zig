@@ -110,15 +110,6 @@ fn int(c: std.json.ObjectMap, names: []const []const u8) error{Invalid}!?u64 {
     return null;
 }
 
-/// Parses the Hub's model info for `safetensors.total`.
-pub fn parseTotal(arena: std.mem.Allocator, json: []const u8) ?u64 {
-    if (json.len > max_config_bytes) return null;
-    const Info = struct { safetensors: ?struct { total: u64 } = null };
-    const info = std.json.parseFromSliceLeaky(Info, arena, json, .{ .ignore_unknown_fields = true }) catch return null;
-    const t = (info.safetensors orelse return null).total;
-    return if (t > 0) t else null;
-}
-
 /// Whether a variant runs here, given usable RAM.
 pub const Fit = enum {
     /// The whole variant fits.
@@ -291,15 +282,6 @@ test "estimates fits" {
     try testing.expectEqual(@as(u64, max), estimate(.{ .moe = .{ .share = 1e-300, .experts = 2, .per_token = 1 } }, max, 0).resident);
 }
 
-test "parses totals" {
-    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena_state.deinit();
-    const arena = arena_state.allocator();
-    try testing.expectEqual(@as(?u64, 116829156672), parseTotal(arena, "{\"id\":\"x\",\"safetensors\":{\"parameters\":{\"BF16\":1},\"total\":116829156672}}"));
-    try testing.expectEqual(@as(?u64, null), parseTotal(arena, "{\"id\":\"x\"}"));
-    try testing.expectEqual(@as(?u64, null), parseTotal(arena, "{\"safetensors\":{\"total\":-1}}"));
-}
-
 fn fuzzConfig(_: void, smith: *std.testing.Smith) anyerror!void {
     var buf: [1024]u8 = undefined;
     const len = smith.slice(&buf);
@@ -338,21 +320,5 @@ test "fuzz: arbitrary names" {
         "Qwen4-35B-A3B",
         "o/m_A2.5B-mlx",
         "x-A1e300B",
-    } });
-}
-
-fn fuzzTotal(_: void, smith: *std.testing.Smith) anyerror!void {
-    var buf: [1024]u8 = undefined;
-    const len = smith.slice(&buf);
-    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena_state.deinit();
-    const total = parseTotal(arena_state.allocator(), buf[0..len]) orelse return;
-    try testing.expect(total > 0);
-}
-
-// Untrusted input: the Hub's model info, or whatever answers at `--endpoint`.
-test "fuzz: arbitrary model info totals" {
-    try std.testing.fuzz({}, fuzzTotal, .{ .corpus = &.{
-        "{\"id\":\"x\",\"safetensors\":{\"parameters\":{\"BF16\":1},\"total\":116829156672}}",
     } });
 }
