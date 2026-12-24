@@ -34,7 +34,7 @@ const usage =
     \\                              [--max-age HOURS] [REPO...]
     \\       model-hoarder --help | --version
     \\
-    \\SIZE is a number and GB or TB, as 12GB. BAND is [MIN..]MAX, as  12GB or
+    \\SIZE is a number and GB or TB, as 12GB. BAND is [MIN..]MAX, as 12GB or
     \\32GB..128GB. SCRIPT-OPTION is one of add's options.
     \\REPO is OWNER/NAME[@REVISION][:PATTERN,...].
     \\See docs/cli.md in model-hoarder's source.
@@ -320,6 +320,10 @@ fn parseJob(arena: std.mem.Allocator, words: []const []const u8, culprit: *?[]co
 
 /// The longest batch file read.
 const max_batch_bytes = 64 << 10;
+// A batch file too large is reported with TOML's limit; they're one size.
+comptime {
+    std.debug.assert(max_batch_bytes == toml.max_bytes);
+}
 /// The most words on a batch line.
 const max_batch_words = 256;
 
@@ -850,7 +854,7 @@ fn anyMessage(err: anyerror) []const u8 {
 fn repoMessage(err: RepoError) []const u8 {
     return switch (err) {
         error.NotFound => "not found, or private and not visible to your token",
-        error.Gated => "gated: accept its terms on huggingface.co, and put your token in ~/.cache/huggingface/token",
+        error.Gated => "gated: accept its terms on huggingface.co, and put your token in $HF_HOME/token, ~/.cache/huggingface/token, or --token-file",
         error.Forbidden => "your token can't read it; accept its terms on huggingface.co",
         error.HttpStatus => "the Hub answered with an unexpected status",
         error.Unreachable => "can't reach the Hub",

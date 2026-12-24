@@ -24,7 +24,7 @@ models.dev is crowd-edited and sometimes wrong for this project, as when an OCR 
 
 ## Hugging Face
 
-* **Used for:** each model's popularity (recent downloads); its base's parameter count and config; its quantized variants; and the files, commits, and checksums the download script pins. The requests are in [cli.md](cli.md#usage) and [the code](../src/hub.zig).[^user]
+* **Used for:** each model's popularity (recent downloads); its base's parameter count and config; its quantized variants; and the files, commits, and checksums the download script pins. The requests are in [cli.md](cli.md#variants), [selection.md](selection.md), and [the code](../src/hub.zig).[^user]
 * **Uploaders:** listed in [selection.md](selection.md#variants).[^user-variant-sources]
 * **Counts:** downloads include CI and servers fetching models, so they overstate use; the sources below would temper them.[^user-popularity]
 

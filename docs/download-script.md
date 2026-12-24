@@ -8,8 +8,8 @@ What `model-hoarder add`, `pick`, and `batch` write: a shell script that downloa
 * **Self-contained:** a script needs only the tools below, so it can be shared and run without model-hoarder.[^user-header]
 * **Requirements:** `sh`, `curl`, `grep`, `sed`, `paste`, `cmp`, `cat`, `mkdir`, `mv`, `rm`, and `sha256sum` (macOS 15 or later, or Linux); gated repositories need curl 8.3 or later. Alpine lacks `curl` until `apk add curl`; without it, each download fails with `curl: not found`.[^user-script][^user-tiny]
 * **Paths:** relative to the current directory, mirroring Hugging Face as `<owner>/<repo>/<file>`; the owner is often the quantizer, such as mlx-community, not the lab.[^memory] A selection of a repository's files, as a GGUF quantization, has a folder of its own, `<owner>/<repo>@<label>/`, so selections of one repository, as its Q4_K_M and Q8_0, don't replace each other: the label is the first quantization its patterns name, lowercase, as `q4_k_m` or `ud-q4_k_xl`, else `mxfp4`, `bf16`, `f16`, or `f32`, else `sel-` and 8 hex digits of the patterns' SHA-256; then `-mmproj` if a pattern names an image encoder, as a text-only selection of the same quantization lacks one.[^user-selection-folders]
-* **Staging:** downloads go to `.hoard/OWNER/NAME/`, and a repository moves into place, `OWNER/NAME/`, only once every file matches its manifest, so the archive's folders, and any server pointed at them, see only verified files. `.hoard/` is on the archive's drive, so the move is a rename.[^user-hoard]
-* **Rerunning:** a rerun, or a later script, skips a repository whose manifest in place is the script's, reading nothing else, and resumes what's staged in `.hoard/` under the same manifest; a staged copy under another manifest is removed and fetched afresh, as manifests rarely change, so recycling one isn't worth the preamble.[^user-tiny]
+* **Staging:** downloads go to `.hoard/FOLDER/`, FOLDER being `OWNER/NAME` or `OWNER/NAME@LABEL`, and a repository moves into place, `FOLDER/`, only once every file matches its manifest, so the archive's folders, and any server pointed at them, see only verified files. `.hoard/` is on the archive's drive, so the move is a rename.[^user-hoard]
+* **Rerunning:** a rerun, or a later script, skips a repository whose manifest in place is the script's, reading nothing else, and resumes what's staged in `.hoard/` under the same manifest; a staged copy under another manifest is removed and fetched afresh.[^user-tiny]
 * **Ownership:** files and folders get the downloading account's owner and umask, so run the script as the archive's owner, or another account may be unable to read them.[^user-podman]
 * **Checking:** `sha256sum -c */*.sha256 | grep -v ': OK$'` in the archive's root, without the script, after a download, after copying the archive, or years later; good files print nothing, corrupt ones `PATH: FAILED`, and missing ones an error naming the file.[^user-hoard]
 * **Limit:** `sha256sum -c` reads whatever paths a manifest names, so on an archive received from someone else, a hostile manifest could have it read, though not change, files outside the archive; it prints only their names and whether they match.[^audit-2]
@@ -24,28 +24,28 @@ What `model-hoarder add`, `pick`, and `batch` write: a shell script that downloa
 On a host without curl, or to download as the archive's owner, run it under rootful Podman in [curl's official image](https://hub.docker.com/r/curlimages/curl), in the archive's root:[^user-podman]
 
 ```sh
-podman run --rm -it --init --name model-hoarder -v .:/models -w /models --user "$(stat -c %u:%g .)" curlimages/curl sh scripts/popular-12GB.sh
+podman run --rm -it --init --name model-hoarder -v .:/models -w /models --user "$(stat -c %u:%g .)" curlimages/curl sh scripts/popular-12GB-mlx-4bit.sh
 ```
 
 * **`-v .:/models -w /models`:** mounts the current folder, the archive's root, and runs there; Podman accepts the relative `.`.
 * **`--name model-hoarder`:** a second run fails at once rather than download the same files alongside the first, and `podman stop model-hoarder` stops the run.
 * **`--init`:** runs a small init as PID 1, which forwards Ctrl-C to `sh` and curl; without it, `sh` is PID 1, which Linux doesn't give default signal actions, so Ctrl-C is ignored; stop such a run with `podman stop model-hoarder`, and rerun to resume.[^user-init]
 * **`-it`:** a terminal, so Ctrl-C reaches the running curl or `sha256sum` at once; without it, init passes the signal to `sh` alone, which acts only after the hash or download in progress. Leave it out when not running from a terminal, as from cron, where Podman refuses `-t`. Inferred from how signals reach processes in a container; untested.[^user-interrupt]
-* **`curlimages/curl`:** Alpine with curl and BusyBox's `sh`, `grep`, and `sha256sum`, so nothing is installed on each run. Pin it as `curlimages/curl@sha256:DIGEST` for runs that must repeat exactly.
+* **`curlimages/curl`:** Alpine with curl and BusyBox's `sh`, `grep`, `sed`, `paste`, `cmp`, and `sha256sum`, so nothing is installed on each run. Pin it as `curlimages/curl@sha256:DIGEST` for runs that must repeat exactly.
 * **`--user "$(stat -c %u:%g .)"`:** runs as the archive root's owner and group, so what it writes is theirs; `stat -c` is GNU's syntax, as on Linux (macOS: `stat -f %u:%g .`).
-* **`sh scripts/popular-12GB.sh`:** the script, from a `scripts/` folder in the archive's root, run there; the image's `/entrypoint.sh` runs its arguments as a command when the first names one on `PATH`, and passes them to curl otherwise.
+* **`sh scripts/popular-12GB-mlx-4bit.sh`:** the script, from a `scripts/` folder in the archive's root, run there; the image's `/entrypoint.sh` runs its arguments as a command when the first names one on `PATH`, and passes them to curl otherwise.
 * **Rootless Podman:** run by the archive's owner, use `--userns=keep-id:uid=100,gid=101` instead of `--user`, mapping that account to the image's `curl_user`.
 * **Tested:** the image with Apple's `container` 1.8.0 (curl 8.24.0): `sh archive-test.sh` through the entrypoint ran, exited 0, and its check printed nothing. On December 22, 2026, on a NAS under rootful Podman with `--user "$(stat -c %u:%g .)"`: the file downloaded, matched its checksum, and was readable over SMB by the account that couldn't read a run's files as another user; a rerun fetched nothing (416). The relative `-v .:/models` was confirmed there separately. Not observed: the files' numeric owner on the NAS.
 
 ## Format
 
-The script is a plan written as data, `want` and `hoard` lines, over a four-line prelude, constants and two shell functions, under 625 characters, written as plain `sh` with the run's options baked in; its lines aren't meant to run apart.[^user-hoard][^user-tiny]
+The script is a plan written as data, `want` and `hoard` lines, over a four-line prelude (its constants and two shell functions) of at most 625 characters, without the gated and quiet options, which add about 110 and 51, written as plain `sh` with the run's options baked in; its lines aren't meant to run apart.[^user-hoard][^user-tiny]
 
 ```sh
 grep -sqF '| Model |' $rdme||echo '
 | Model | Variant | I/O | Size (GB) | Downloads | Rank | GPQA | SWE-V | TB 2.1 | HLE | Status |
 |---|---|---|--:|--:|--:|--:|--:|--:|--:|---|'>>$rdme
-# popular #1 among models in 12GB..32GB: lab/model, needs 4.1 GB
+# 12.0 to 32.0 GB, popular #1: lab/model, needs 4.1 GB
 want 'o/n' '71034c5d8bde858ff824298bdedc65515b97d2b9' 'GGUF Q4_K_M | TI→T | 4.1 (0.2) | 1234 |  |  |  |  | '
 
 hoard 'o/n' '71034c5d8bde858ff824298bdedc65515b97d2b9' <<'EOF'
@@ -58,27 +58,27 @@ exit ${failed-0}
 
 * **Header:** comment lines, in order:[^user-header]
   * `# Code generated by model-hoarder. DO NOT EDIT.`, the common notice that a tool writes the file, so an edit is lost.[^user-notice]
-  * `# model-hoarder VERSION, YYYY-MM-DD: N repositories, N files, X GB`, the space a downloader needs.
+  * `# model-hoarder VERSION, YYYY-MM-DD: N repositories, N files, X GB`, the date in UTC, and the space a downloader needs.
   * `# COMMAND`, the command as given, options included, without `model-hoarder`: `add`, `pick`, or `batch`; for a batch, `# batch FILE ...:`, then each of its lines as `#   LINE`.
   * How to run and check it, for someone who receives only the file: `# Run in the archive's root: sh SCRIPT; rerun to resume. Check: sha256sum -c */*.sha256 | grep -v ': OK$'`.[^user-short-header]
   * `# failed: OWNER/NAME: REASON` for each repository that couldn't be read or had files left out for unsafe names, and, if any is gated, a line saying gated ones need curl 8.3 or later, the downloader's token in `$HF_HOME/token`, else `~/.cache/huggingface/token`, and the repository's terms accepted.[^memory]
 * **Prelude:** `hub`, the endpoint, `rdme`, the index's file, and `h`, `.hoard`, each written once; `want`; `hoard`; and `mkdir -p $h`.[^user-tiny]
 * **Plan:** a line appending the index's header and separator unless a line holds `| Model |`, then a `want` line per repository, each under a comment saying why a `pick` line picked it; then a `hoard` line per repository; then `exit ${failed-0}`. Every `want` comes first, so the index shows the whole plan from the start.[^user-index-plan]
 * **Exit status:** 1 if any repository failed to reach the archive, after trying every one, so one renamed or delisted midway holds up none after it; else 0.[^user-hoard-exit]
-* **Quoting:** every argument is a checked value (path, endpoint, hex commit, or fact value), so `$1` needs no quotes in `hoard`, and `echo` is safe in `want`: no value holds a space, glob, backslash, or leading `-`.[^user-tiny]
+* **Quoting:** every argument is a checked value (path, endpoint, hex commit, or fact value), so `$1` needs no quotes in `hoard`, and `echo` is safe in `want`, its `$3` in double quotes: no value holds a glob, backslash, quote, or leading `-`.[^user-tiny]
 
 ### Functions
 
 * **`want FOLDER COMMIT CELLS`:** appends the row, `| [FOLDER]($hub/OWNER/NAME/tree/COMMIT) | CELLS | wanted |`, to `README.md` unless a line holds `[FOLDER](`; FOLDER is `OWNER/NAME`, or `OWNER/NAME@LABEL`, and CELLS are the columns from Variant to HLE.[^user-tiny][^user-want][^user-selection-folders]
 * **`hoard FOLDER COMMIT`:** the manifest follows as a quoted here-document (`<<'EOF'`), so the shell expands nothing in it, and no line of it can read `EOF`, as each starts with a hash. In order:[^user-hoard][^user-tiny]
-  * **Skip:** keeps the manifest in `n`, a shell variable, so the script writes no temporary file, and returns if `OWNER/NAME.sha256` holds it, byte for byte.
-  * **Label:** prints `OWNER/NAME`, above curl's meter.[^user-echo]
-  * **Stage:** removes `.hoard/OWNER/NAME/` unless `.hoard/OWNER/NAME.sha256` holds `n`, as a staged copy of another selection or commit; makes `OWNER/` and `.hoard/OWNER/` in one `mkdir -p`; and writes `n` to `.hoard/OWNER/NAME.sha256`.[^user-tiny]
+  * **Skip:** keeps the manifest in `n`, a shell variable, so the script writes no temporary file, and returns if `FOLDER.sha256` holds it, byte for byte.
+  * **Label:** prints FOLDER, above curl's meter.[^user-echo]
+  * **Stage:** removes `.hoard/FOLDER/` unless `.hoard/FOLDER.sha256` holds `n`, as a staged copy of another commit; makes `OWNER/` and `.hoard/OWNER/` in one `mkdir -p`; and writes `n` to `.hoard/FOLDER.sha256`.[^user-tiny]
   * **Download:** one `curl` in `.hoard/`, from `OWNER/NAME`, FOLDER without its `@LABEL`, into FOLDER, its paths the staged manifest's after `FOLDER/`, joined with commas by `sed` and `paste`; with `-C -`, a complete file gets HTTP 416 and a partial one resumes (206). If curl fails, as when interrupted, or a repository renamed or delisted answers 404, it fails.
   * **Check:** `sha256sum -c` of the staged manifest, in `.hoard/`, printing only lines not ending `: OK`, as `sha256sum` has no portable quiet option (GNU's `--quiet`, BusyBox's `-s`), stderr too, as macOS reports a missing file only there; it fails if anything printed.[^user-quiet]
-  * **Move:** on a pass, marks FOLDER's row `verified` with `sed -i~`, the form GNU, BSD, and BusyBox `sed` share, then removes the old `OWNER/NAME`, if any, and the backup, `README.md~`, with one `rm`, and moves `.hoard/OWNER/NAME` and its manifest into place, as `OWNER/NAME` and `OWNER/NAME.sha256`.
+  * **Move:** on a pass, marks FOLDER's row `verified` with `sed -i~`, the form GNU, BSD, and BusyBox `sed` share, then removes the old FOLDER, if any, and the backup, `README.md~`, with one `rm`, and moves `.hoard/FOLDER` and its manifest into place, as FOLDER and `FOLDER.sha256`.
   * **Failing:** sets `failed=1`; the script goes on to the next repository.
-* **Limit:** a repository whose manifest changed, as for another commit, is fetched whole again, as manifests rarely change.[^user-tiny]
+* **Limit:** a repository whose manifest changed, as for another commit, is fetched whole again, as manifests rarely change, so recycling files isn't worth the preamble.[^user-tiny]
 * **Limit:** any script's manifest for a folder replaces the one in place, so a script received from someone else, selecting other files or another commit of a repository you hold, replaces your copy once its own download checks; read a received script's `hoard` lines before running it.[^user-tiny][^audit-2]
 * **Limit:** a file staged whole but wrong stays in `.hoard/`, and `curl -C -` won't fetch it again (416), so delete it, as its `FAILED` line names it, and rerun.[^user-tiny]
 * **Limit:** a repository is usable only once all its files check; a large one arrives all at once.[^user-hoard]
@@ -93,11 +93,11 @@ exit ${failed-0}
 
 The script appends a table of the archive's repositories to `README.md` in the archive's root, leaving what's already there, the user's prose, alone.[^user-index-prose][^user-tiny]
 
-* **Columns:** Model (its folder, linked to the repository at its commit), Variant (format and quantization: `MLX 4-bit`, `MLX 8-bit`, `GGUF Q4_K_M`, `GGUF Q8_0`, or `Original`), I/O (its [modalities](selection.md#modalities), as `TI→T`), Size (GB), Downloads, Rank, GPQA, SWE-V, TB 2.1, HLE, and Status; numbers and Rank right-aligned.[^user-index-width]
+* **Columns:** Model (its folder, linked to the repository at its commit), Variant (format and quantization: `MLX 4-bit`, `MLX 8-bit`, `GGUF Q4_K_M`, `GGUF Q8_0`, or `Original`; for a repository named by hand, what its name says, as `MLX 6-bit` or `FP8`, or blank), I/O (its [modalities](selection.md#modalities), as `TI→T`), Size (GB), Downloads, Rank, GPQA, SWE-V, TB 2.1, HLE, and Status; numbers and Rank right-aligned.[^user-index-width]
   * **Size:** on disk, with the GB used per token in parentheses for a mixture-of-experts model, following the `35B-A3B` convention.
   * **Rank:** a pick's place by score among models of its size, as `32GB #1`: the band it was picked for, by its upper bound, resident or not, and its place among the band's scored peers, ties sharing one; blank without a score.[^user-rank]
   * **Sources:** Variant comes from `pick`, or for a repository named by hand, from its name; I/O, Downloads, Rank, and the benchmarks come from `pick`, blank for repositories named by hand.
-  * **Values:** each 1 to 16 letters, digits, `._-#`, and inner spaces, so none holds a quote, `|`, or parenthesis; any other, as an absurd score, is left blank with a warning on stderr rather than stopping the script.[^user-index][^user-index-width]
+  * **Values:** each 1 to 16 bytes of letters, digits, `._-#`, inner spaces, and the arrow `→`, so none holds a quote, `|`, or parenthesis; any other, as an absurd score, is left blank with a warning on stderr rather than stopping the script.[^user-index][^user-index-width]
 * **Benchmarks:** four widely reported on models.dev in December 2026, as counted in [benchmarks.md](benchmarks.md): GPQA Diamond, SWE-bench Verified, Terminal-Bench 2.1 (its most reported version), and Humanity's Last Exam. Fixed, as every script's rows share one table.[^user-index]
 * **Rows:** one per folder, added once; a new commit of a repository keeps its row, linked to the old commit, until the user edits it.[^user-want][^user-tiny][^user-selection-folders]
 * **Status:** `wanted`, then `verified` once `hoard` moves the repository into place; no `failed` and no date, to keep the prelude short.[^user-tiny]
@@ -111,13 +111,13 @@ The script appends a table of the archive's repositories to `README.md` in the a
 * **Pinned:** each URL names the commit the revision resolved to (`/{OWNER/NAME}/resolve/COMMIT/{PATH}`), so everyone fetches the same bytes even if the repository changes.[^memory]
 * **Files:** those the repository's patterns select, plus every file outside Git LFS: the model card, license, config, tokenizer, and other small files that cost little and make a model usable.[^memory]
 * **Checksums:** for a file in Git LFS, the SHA-256 the Hub lists; the Hub gives files outside LFS only a Git hash, so model-hoarder downloads and hashes those itself, up to 64 MiB each. They let other archivists verify copies that never came from Hugging Face, and catch corruption on a drive years later.[^memory][^user-script]
-* **Manifests:** `OWNER/NAME.sha256`, the repository's files and SHA-256s in `sha256sum`'s format, paths from the archive's root, so the archive checks itself with standard tools wherever it's copied. Beside the folder, not in it, so the folder holds exactly the Hub's files; moved into place only with its folder, so a manifest in the archive means a verified repository, and the script skips one whose manifest is its own.[^user-manifest][^user-hoard]
-* **Paths allowed:** A file whose path has a segment that is empty, `.`, or `..`, or a character other than letters, digits, and `._+-=@`, is left out with a warning rather than escaped; a comma would split a glob into several URLs.[^memory]
+* **Manifests:** `FOLDER.sha256`, the repository's files and SHA-256s in `sha256sum`'s format, paths from the archive's root, so the archive checks itself with standard tools wherever it's copied. Beside the folder, not in it, so the folder holds exactly the Hub's files; moved into place only with its folder, so a manifest in the archive means a verified repository, and the script skips one whose manifest is its own.[^user-manifest][^user-hoard]
+* **Paths allowed:** a file whose path has a segment that is empty, `.`, or `..`, or a character other than letters, digits, and `._+-=@`, is left out with a warning rather than escaped; a comma would split a glob into several URLs.[^memory]
 * **Sizes:** in GB (10⁹ bytes) with one decimal throughout.[^rules-columns]
 
 [^user-output]: The user's direction on output and budget, December 2026: `curl` commands that skip what's downloaded, piped into a shell wherever the drive is.
 [^user-script]: The user's direction, December 2026: a `curl` line per file followed by a short one-line check that tries both hash commands and prints only failures, each line runnable alone (`grep '^curl' archivescript | sh`), noise filtered with `grep -v`; details from an agent's prototype.
-[^rules-columns]: [RULES.md](../../agentic/RULES.md)'s rule on columns: one unit and precision throughout.
+[^rules-columns]: agentic's `RULES.md`'s rule on columns: one unit and precision throughout.
 [^user-glob]: The user's question, December 2026, whether curl could take the output path from the URL, and choice of globbing over `--output-dir`, which still repeats the folder.
 [^user-hoard-exit]: The user's choice, December 23, 2026, replacing their earlier one of an exit status that didn't report the checks: try every repository, then exit 1 if any failed.
 [^user-header]: The user's request, December 2026, that a script be self-contained and distributable on its own, and choice of a usage comment and clearer per-repository lines.

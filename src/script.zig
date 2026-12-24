@@ -22,7 +22,7 @@ pub const Entry = struct {
     repo: []const u8,
     /// The commit, lowercase hex.
     commit: [40]u8,
-    /// The file's path in the repository; it goes to `OWNER/NAME/PATH`.
+    /// The file's path in the repository; it goes to `FOLDER/PATH`.
     file: []const u8,
     size: u64,
     /// Lowercase hex.
@@ -110,7 +110,7 @@ pub const Facts = [fact_keys.len]?[]const u8;
 /// The longest fact value.
 pub const max_fact_len = 16;
 
-/// Whether `value` is safe in a table cell, an `awk -v`, and single quotes:
+/// Whether `value` is safe in a table cell, double quotes, and single quotes:
 /// 1 to `max_fact_len` bytes of letters, digits, `._-#`, inner spaces, and
 /// `→` (U+2192), modalities' arrow, the one character outside ASCII.
 pub fn isFactValue(value: []const u8) bool {
@@ -143,8 +143,8 @@ const usage =
     \\
 ;
 
-/// The index's header and separator rows, appended unless a line starts the
-/// same, so a README holding the table doesn't get them twice; no single
+/// The index's header and separator rows, appended unless a line holds
+/// `| Model |`, so a README holding the table doesn't get them twice; no single
 /// quotes, as the script quotes them.
 const columns = blk: {
     var head: []const u8 = "| Model | Variant | I/O | Size (GB) | Downloads | Rank |";
@@ -330,18 +330,18 @@ fn writeRow(w: *Io.Writer, r: Repo) Io.Writer.Error!void {
 }
 
 /// The prelude, four lines. `hub` is the endpoint; `rdme`, the index's
-/// file; `h`, where downloads are staged. `want OWNER/NAME COMMIT CELLS`
-/// appends the repository's row, linked at COMMIT, `wanted`, to `README.md`
-/// unless a line holds COMMIT. `hoard OWNER/NAME COMMIT`, its manifest on
-/// stdin, kept in `n`: skips a repository whose manifest in place is the
-/// same; else removes a staged copy whose manifest differs, stages `n` as
-/// `$h/OWNER/NAME.sha256`, fetches the files it lists into `$h/`, with one
-/// `curl -Z` (the repository and files URL globs, which `-o '#1/#2'` joins
-/// into the output path), checks them against it, printing only what isn't
-/// OK, and on success marks the row `verified` and replaces the folder and
-/// its manifest in place; a repository that doesn't get there sets
-/// `failed`, the exit status, to 1. With a gated repository in the script,
-/// curl reads the downloader's token for every request.
+/// file; `h`, where downloads are staged. `want FOLDER COMMIT CELLS` appends
+/// the folder's row, linked to its repository at COMMIT, `wanted`, to
+/// `README.md` unless a line holds `[FOLDER](`. `hoard FOLDER COMMIT`, its
+/// manifest on stdin, kept in `n`: skips a folder whose manifest in place is
+/// the same; else removes a staged copy whose manifest differs, stages `n`
+/// as `$h/FOLDER.sha256`, fetches the files it lists into `$h/FOLDER/`, with
+/// one `curl -Z` (a URL glob of the paths, which `-o"$1/#1"` joins to the
+/// folder), checks them against it, printing only what isn't OK, and on
+/// success marks the row `verified` and replaces the folder and its manifest
+/// in place; a folder that doesn't get there sets `failed`, the exit status,
+/// to 1. With a gated repository in the script, curl reads the downloader's
+/// token for every request.
 fn writePrelude(w: *Io.Writer, endpoint: []const u8, progress: Progress, parallel: u16, gated: bool) Io.Writer.Error!void {
     try w.print(
         \\hub={s} rdme=README.md h=.hoard

@@ -1,6 +1,6 @@
 # model-hoarder
 
-Decides which open-weight LLMs to archive while they're still available, weighing popularity, benchmark scores, and diversity across labs, and writes the choice as a download script of `curl` commands any archivist can run.
+Decides which open-weight LLMs to archive while they're still available, weighing popularity, benchmark scores, and diversity across labs, and writes the choice as a download script any archivist can run with `sh` and `curl`.
 
 * **`candidates` and `benchmarks`:** list open-weight models and their scores, from models.dev.
 * **`variants`:** finds their quantized versions on Hugging Face.

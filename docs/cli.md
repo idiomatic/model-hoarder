@@ -25,7 +25,7 @@ usage: model-hoarder add [--progress meter|quiet] [--parallel N]
 ```
 
 * **SCRIPT-OPTION:** `add`'s options from `--progress` to `--max-age`, which `pick` and `batch` share, as they write the same script.
-* **Rate limits:** the Hub allows 1000 API requests per 5 minutes with a token, fewer without, then answers HTTP 429 with `retry-after`; each command waits that long (at most 300 seconds, shown on the status line, or as a line on stderr when it isn't a terminal) and retries, up to 10 times per request and 3600 seconds in all per run, then fails the request as rate-limited.[^memory]
+* **Rate limits:** the Hub allows 1000 API requests per 5 minutes with a token, fewer without, then answers HTTP 429 with `retry-after`; each command waits that long (60 seconds without one; 1 to 300 seconds, shown on the status line, or as a line on stderr when it isn't a terminal) and retries, up to 10 times per request and 3600 seconds in all per run, then fails the request as rate-limited.[^memory]
 * **Timeouts:** each request has 300 seconds, from connecting to reading its last byte, waits for a 429 aside; then it's abandoned, the Hub counted unreachable for it.[^audit-timeouts]
 * **Limit:** a step that ignores cancellation, perhaps a DNS lookup or TLS handshake, may outlast the deadline (inferred, untested), as `std.Io` cancels only where a step checks.[^audit-2-io]
 * **Limit:** the deadline needs `std.Io`'s concurrency; built without it, every request fails as unreachable, safe but unexplained.[^audit-2-io]
@@ -44,7 +44,7 @@ usage: model-hoarder add [--progress meter|quiet] [--parallel N]
 * **`--parallel N`:** files fetched at once per repository, 1 to 64, 4 by default, by one `curl -Z --parallel-max N` per repository.[^user-parallel]
 * **`--endpoint URL`:** the Hub to ask, `https://HOST[:PORT]` with no path, a host of letters, digits, `.`, and `-`; `https://huggingface.co` by default. `http://` only on `127.0.0.1`, not `localhost`, which a resolver could map elsewhere, so a token never crosses the network in the clear; redirects from https to http, and from `127.0.0.1` over http to another host, are refused.[^audit-endpoint] A mirror such as `https://hf-mirror.com` works if it serves the same API.
 * **`--token-file FILE`:** a Hugging Face token; by default `$HF_HOME/token`, else `~/.cache/huggingface/token`, if it exists; with neither `HF_HOME` nor `HOME` set, none. The file must be a regular file, not a link, FIFO, or device, and not readable by group or others (mode 0600), except on Windows, which has no modes; the token is letters, digits, `_`, and `-`. See [Gated repositories](#gated-repositories).
-* **`--max-age HOURS`:** see [Cache](#cache).
+* **`--max-age HOURS`:** 0 to 1,000,000; see [Cache](#cache).
 * **Exit status:** 1 when something is left out (a repository that failed, or a file with an unsafe name), each also a `# failed:` line in the script; 1, with nothing written, for a malformed REPO or an unusable token file.
 
 ## candidates and benchmarks
@@ -80,17 +80,17 @@ Lists each base model's quantized variants on Hugging Face, from its owner and k
 * **Limit:** the split is an estimate, taking experts as quantized like the rest. When the formula's experts exceed the total, as for MiniMax-M3.1-Flash, whose `intermediate_size` isn't its expert width, the shape is reported unknown rather than guessed. Embedding tables count as resident, though a token reads only its rows, overstating `resident_gb` for models with large ones, as Qwen4-35B-A3B's n-gram tables.[^memory]
 * **Limit:** `resident` assumes a server that memory-maps experts from SSD, as llama.cpp does with GGUF files; mlx-lm loads a whole model into RAM, so for MLX variants only `ram` runs; see [install.md](install.md).[^memory]
 * **Limits:** one page, 1,000 variants, per uploader and base; the list up to 4 MiB; a base's 10 most downloaded MLX 4-bit variants sized, others not.[^audit-totals]
-* **Exit status:** 1 when a base can't be read, named on stderr with why, the table written for the rest; 1, with nothing written, for a REPO with `@REVISION` or patterns.
+* **Exit status:** 1 when a base can't be read, named on stderr with why, the table written for the rest; 1, with nothing written, for a malformed REPO, one with `@REVISION` or patterns, or a `--list` file that can't be read or has an invalid line.
 * **Example:** every candidate released since September: `model-hoarder candidates --since 2026-09 | tail -n +2 | cut -f7 | tr , '\n' | grep -v '^-$' | model-hoarder variants --list -`.
 
 ## pick
 
 Applies one rule, so many models whose variant needs a band of memory, by popularity or by score, under a constraint on labs, and writes their download script to stdout, each repository under a comment saying why, the command in its header. How it chooses is in [selection.md](selection.md).[^user-pick]
 
-* **`--memory BAND`, `--resident BAND`:** one of them. BAND is `[MIN..]MAX`, sizes more than MIN (none if omitted) and at most MAX: `12GB`, `12GB..32GB`. `--memory` takes models held whole in BAND, `--resident` models too big for that whose resident part fits; see [selection.md](selection.md#bands).
+* **`--memory BAND`, `--resident BAND`:** one of them. BAND is `[MIN..]MAX`, sizes more than MIN (none if omitted) and at most MAX, MIN below MAX: `12GB`, `12GB..32GB`. `--memory` takes models held whole in BAND, `--resident` models too big for that whose resident part fits; see [selection.md](selection.md#bands).
 * **`--popular N`, `--best N`:** one of them, N 1 to 100: the N most downloaded, or best scoring among their size; see [selection.md](selection.md#ranking).
 * **`--one-per-lab`, `--top-labs L`:** at most one model per lab, or N from each of the L labs with the most downloads, L 1 to 100; neither, any number from one lab.
-* **`--since DATE`, `--before DATE`:** `YYYY-MM-DD` or `YYYY-MM`, as for `candidates`: only models released on or after `--since` and before `--before`, compared as text, so `--before 2026-07` ends with June.
+* **`--since DATE`, `--before DATE`:** `YYYY-MM-DD` or `YYYY-MM`, as for `candidates`: only models released on or after `--since` and before `--before`; see [selection.md](selection.md#candidates).
 * **`--exclude LAB/MODEL`:** a model never picked, as models.dev names it, up to 256 times.[^user-lists]
 * **`--takes MEDIA`, `--outputs MEDIA`:** only models that take, or output, every medium named: one to four of `T`, `I`, `A`, and `V`, each once, as `--takes TI`; see [selection.md](selection.md#modalities).[^user-modalities]
 * **`--models-dev DIR`:** as for `candidates`.
@@ -102,9 +102,9 @@ Applies one rule, so many models whose variant needs a band of memory, by popula
 
 Runs a batch file, the record of one group of the archive, writing one download script to stdout for all its lines.[^user-lists]
 
-* **File:** a `pick` or `add` command a line, without `model-hoarder`, each self-contained, every value written out rather than left to defaults, which may change, with comments saying what was chosen and why; words separated by spaces, unquoted; blank lines and lines starting with `#` skipped; up to 64 KiB, and 256 words a line, a longer line refused. Batches are in [batches/](../batches/README.md).[^user-pick]
+* **File:** a `pick` or `add` command a line, without `model-hoarder`, each self-contained, every value written out rather than left to defaults, which may change, with comments saying what was chosen and why; words separated by spaces or tabs, unquoted; blank lines and lines starting with `#` skipped; up to 64 KiB, and 256 words a line, a longer line refused. Batches are in [batches/](../batches/README.md).[^user-pick]
 * **Independent:** each line takes what it would alone, and the script holds each repository once; see [selection.md](selection.md#taken).[^user-independent]
-* **Options:** `--variant`, `--budget`, and SCRIPT-OPTIONs go on the `batch` command, applying to every line; a line giving one is refused. With `--variant`, a `--resident` line takes nothing unless it's a GGUF variant, with a note on stderr, and the script's header records it, `# batch FILE --variant VARIANT:`.[^user-variant]
+* **Options:** `--variant`, `--budget`, and SCRIPT-OPTIONs go on the `batch` command, applying to every line; a line giving one is refused. With `--variant`, a `--resident` line takes nothing unless it's a GGUF variant, with a note on stderr; the script's header gives the batch command as given, as `# batch FILE --variant VARIANT:`.[^user-variant]
 * **Example:** `model-hoarder batch batches/popular-512GB.txt --variant gguf-q4_k_m --budget 5TB > scripts/popular-512GB-gguf-q4_k_m.sh`. It plans from its lines alone, whatever's downloaded; the script skips what's in place.[^user-no-archive]
 * **Exit status:** 1, with nothing written, if a line is malformed, a lookup fails, a models.dev file can't be read, or the picks exceed `--budget`.
 

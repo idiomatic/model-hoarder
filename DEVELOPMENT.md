@@ -35,7 +35,7 @@ Scope, plans, and findings for model-hoarder. Each item moves into the docs when
 ## Next
 
 * **Thin scores:** models.dev's benchmarks are too sparse to score models among their size: on December 22, 2026, with `--since 2026-07`, no peer up to 12 GB or up to 128 GB had a score. The rules accept that, picking by score only where the data allows; ways to more scores are on the back burner, below.[^user-thin-scores]
-* **Later groups:** originals and higher-precision variants, as 8-bit, bands above 512 GB once such memory is mass-market, specialties, other popularity sources (OpenRouter, Ollama, ModelScope), independent evaluators' scores, and exact expert sizes.[^memory]
+* **Later groups:** bands above 512 GB once such memory is mass-market, specialties, other popularity sources (OpenRouter, Ollama, ModelScope), independent evaluators' scores, and exact expert sizes.[^memory]
 
 ## Back burner
 
@@ -49,7 +49,7 @@ Deprioritized: planned, but not pursued until scores come to matter more than po
 
 ## Unresolved
 
-* **Cells:** a rule takes one variant per model, MLX 4-bit or, for a resident band, GGUF Q4_K_M; more per model, and originals, are for later groups.
+* **Cells:** a rule takes one variant per model, its default or `--variant`'s; several per model in one rule is open.
 * **Between runs:** a run lists its rules' picks whatever's downloaded, and its script skips what's in place; whether a run reports models dropped or updated since the last, and whether dropped files are kept, is open.
 * **Normalizing scores:** mean percentiles within matching models.dev entries, as [docs/selection.md](docs/selection.md#ranking) says; combining independent evaluators, and models with no entries, are open.
 * **Quantized scores:** whether and how to weigh a variant's quality loss, given no common source for it.
@@ -60,21 +60,34 @@ Deprioritized: planned, but not pursued until scores come to matter more than po
 
 ### Code review
 
-From the code review of December 22, 2026, at `48a84bb`. All were fixed by December 23, 2026, the index's sorting dropped from L11 as the index no longer sorts.
+From the code review of December 22, 2026, at `48a84bb`: all its findings were fixed by December 23, 2026, but one dropped as moot, the index's sorting, as the index no longer sorts.
 
+### Documentation audit
+
+From the documentation audit of December 23, 2026, at `3d8cb32`, the first, of every doc; what was plainly wrong was fixed with it. These are where a doc and the code may each be the one to change.
+
+* **D-1, repeated `add` lines:** [docs/selection.md](docs/selection.md#taken) says the script holds each repository once, but `addJob` doesn't check earlier lines, so an `add` repeated, or after a `pick` of the same files, writes it twice ([src/main.zig](src/main.zig), `addJob`).
+* **D-2, gated originals:** [docs/selection.md](docs/selection.md#variants) says `original` takes none if the base is gated to the token, but without a token the Hub lists it, so it's picked, then fails as gated, a `# failed:` line and exit 1 (inferred, not run).
+* **D-3, the row's address:** `want` finds a folder's row literally (`grep -F`), but the move's `sed` address `\|\[$1]|` is a pattern, so a `.` in a folder's name matches any character; a near-miss row could be marked instead (unlikely).
+* **D-4, `variants --list` errors:** an unreadable or invalid list file prints two error lines, `readSpecs`' and `main`'s.
+* **D-5, stated twice:** release windows, BAND syntax, the count's range, labs, variants and their defaults, the budget, failed lookups, and llama.cpp reading experts from storage are each in both [docs/cli.md](docs/cli.md) and [docs/selection.md](docs/selection.md); keep the option's syntax in the first and its meaning in the second.
+* **D-6, specifications:** [docs/specifications/README.md](docs/specifications/README.md) collects none, and omits two the code relies on: TOML, for the subset parser, and `sha256sum -c`'s format.
+* **D-7, `.new`:** an empty tracked file at the root since `bccfaed`, of no known use.
+* **D-8, versions written differently:** GDPval-AA appears as `2` and `v2`, which `pick`'s scores count as different benchmarks; drop a version's leading `v` when grouping, or correct it upstream.[^memory]
+* **D-9, index columns and opencode.ai's:** the index shows SWE-bench Verified, which opencode.ai's picker doesn't; opencode.ai shows DeepSWE 1.1, SWE-bench Pro, and BrowseComp, which the index doesn't. Unresolved: whether to follow opencode.ai's six.[^user-catalog]
 
 ### Security
 
-From the security audit of December 22, 2026, at `bccfaed`, by trust boundary; none high. Its findings were fixed, or accepted as `Limit:` lines where they apply, by December 23, 2026; what it judged sound and left uncovered: Kept out of anything pushed until the user decides.
+From the security audit of December 22, 2026, at `bccfaed`, by trust boundary; none high. Its findings were fixed, or accepted as `Limit:` lines where they apply, by December 23, 2026; what it judged sound and left uncovered:
 
 * **Sound:** the token's origin check, file checks, and character set; redirects capped and not followed by std; no decompression; bodies in fixed buffers; cache keys the SHA-256 of the full URL; every script value allow-listed (no shell, awk, glob, or Markdown injection); curl drops the token on cross-host redirects (8.14.1); the TOML parser's bounds; CI pinned by commit, Zig by SHA-256, tokens read-only but the release job's.
-* **Not covered:** std's TLS, proxy, and HTTP framing; Windows token permissions; real terminals for S-L8; long fuzzing.
+* **Not covered:** std's TLS, proxy, and HTTP framing; Windows token permissions; real terminals for the escaping of C1 and bidirectional characters; long fuzzing.
 
 ### Security, second audit
 
 From the security audit of December 23, 2026, at `8031cf4`, covering `bccfaed..8031cf4`: the script's redesign, the removal of `--archive`, and the first audit's fixes. Stale claims in [SECURITY.md](SECURITY.md) were fixed with it. Its findings were fixed, or accepted as `Limit:` lines where they apply, the same day; what it judged sound and left uncovered:
 
-* **Sound:** every value from the Hub or models.dev reaching the script passes the generator's validators; the script's unquoted `$1`, `echo`, and here-documents are safe for those values; the token stays in its file, read by curl; `--archive`'s removal left no code or limit behind; prior findings S-L2, S-L8, and S-L9 are unchanged, S-I partly fixed, as [SECURITY.md](SECURITY.md) now lists the totals.
+* **Sound:** every value from the Hub or models.dev reaching the script passes the generator's validators; the script's unquoted `$1`, `echo`, and here-documents are safe for those values; the token stays in its file, read by curl; `--archive`'s removal left no code or limit behind; the first audit's findings (since fixed) unchanged then.
 * **Not covered:** `std`'s HTTP, TLS, proxy, and cancellation; DNS; fuzzing; BusyBox beyond the runs recorded in [docs/download-script.md](docs/download-script.md).
 
 ## Routine
@@ -83,17 +96,18 @@ From the security audit of December 23, 2026, at `8031cf4`, covering `bccfaed..8
 |---|---|---|
 | Code review | 2026-12-22 | `48a84bb` |
 | Security audit | 2026-12-23 | `8031cf4` |
-| Documentation audit | Never | |
+| Documentation audit | 2026-12-23 | `3d8cb32` |
 
 [^user]: The user's description when creating the project.
 [^user-notes]: The user's notes, `notes.md`, folded into the docs in December 2026.
 [^user-objective]: The user's restatement of the objective, December 2026.
 [^user-output]: The user's direction on output and budget, December 2026: `curl` commands that skip what's downloaded, piped into a shell wherever the drive is, and 2 TB for batch 1.
-[^user-install-untested]: The user's direction, December 2026: install instructions for at least the six servers proposed, written but not tested.
+[^user-install-untested]: The user's direction, December 2026: install instructions for at least the six servers proposed (seven written), written but not tested.
 [^user-trust]: The user's approval, December 2026, of an agent's proposal to treat every outside source as untrusted.
-[^rules-platforms]: [RULES.md](../agentic/RULES.md)'s Platforms rule; Android doesn't apply to a tool that feeds a drive.
+[^rules-platforms]: agentic's `RULES.md`'s Platforms rule; Android doesn't apply to a tool that feeds a drive.
 [^user-experts]: The user's request, December 2026, for expert and resident-size columns, usable RAM as a switch, 12.5 GB for batch 1.
 [^user-thin-scores]: The user's choice, December 2026, to accept thin scores for batch 1, and the two ways forward named.
 [^user-back-burner]: The user's decision, December 22, 2026, to put Artificial Analysis and self-testing on the back burner, and to document the plan; its details are an agent's proposals from that day, after a look at DeepSWE and Artificial Analysis's API that the user prompted.
 [^user-name]: The user's choice, December 22, 2026, of model-hoarder over model-archive and an agent's other proposals (hoarder, llm-hoarder, stockpile, larder).
 [^memory]: Suggested by an agent, with no source.
+[^user-catalog]: The user's request, December 22, 2026, to maintain a benchmark catalog, with opencode.ai's picker as an example; moved here from docs/benchmarks.md by the documentation audit.

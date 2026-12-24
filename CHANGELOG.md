@@ -2,15 +2,14 @@
 
 ## Unreleased
 
-* Modules are `src/FOO.zig`, not `src/FOO/root.zig`.
 * Models' modalities, as `TI→T`: a `candidates` column, an I/O column in the index, and `pick --takes` and `--outputs` filters.
 * `variants`' `fits` column says `resident`, not `ssd`, for a variant whose resident part alone fits in RAM.
 * Dates are refused unless their month is 01 to 12 and their day 01 to 31.
 * Every script's header gives the command as given, `add` and `batch` options included; files left out for unsafe names are `# failed:` lines.
-* Error messages read their limits from the code, a test checks docs/cli.md's against them, and a large file outside LFS is reported as such, not as the Hub's answer.
+* Error messages read their limits from the code, a test checks [docs/cli.md](docs/cli.md)'s against them, and a large file outside LFS is reported as such, not as the Hub's answer.
 * Numbers in options are plain decimals, refusing `1e3`, `1_000`, and hex; a listing naming one path twice is refused.
 * Gated scripts read the token from `$HF_HOME/token` when `HF_HOME` is set; no `HOME` no longer fails a run; waits for rate limits are noted on stderr when it isn't a terminal.
-* Scripts run `curl -q`, ignoring the runner's `~/.curlrc`; `--endpoint` takes `http://` only on `127.0.0.1`, no longer `localhost`; redirects from loopback http to another host are refused.
+* Scripts run `curl -q`, ignoring the runner's `~/.curlrc`; redirects from loopback http to another host are refused.
 * A repository whose selected files' names would pass Linux's 128 KiB limit on one curl argument fails, rather than writing a script that can't run.
 * The cache folder is made private if it existed with looser permissions, and its entries are read only if regular files.
 * The token file and models.dev's files are read only if regular files, not links, FIFOs, or devices.
@@ -18,29 +17,29 @@
 * A repository with over 1,000 files outside Git LFS fails, rather than its small files being hashed one request each without end.
 * A selection of a repository's files, as a GGUF quantization, downloads to a folder of its own, `OWNER/NAME@LABEL`, as `unsloth/X-GGUF@q4_k_m`, so selections of one repository no longer replace each other.
 * `pick` and `batch` take `--variant`: `mlx-4bit`, `mlx-8bit`, `gguf-q4_k_m`, `gguf-q8_0`, or `original`, the base repository's own weights; GGUF variants may be held whole too, and a batch's variant names its script, as `popular-12GB-gguf-q4_k_m.sh`.
-* Download scripts are a plan of data under a preamble of at most 625 characters, a staged copy keeping its manifest and starting over under another: `want` appends an index row unless its commit is there, and `hoard` skips a repository whose manifest in place is its own, else fetches it into `.hoard/`, checks it, moves it into place with its manifest, and marks its row `verified`; a run tries every repository, then exits 1 if any failed. The header is shorter, and the index has no prose or footnotes, a row per commit, and a Status of `wanted` or `verified`.
-* `pick` and `batch` no longer take `--archive`: they plan from their rules alone, whatever's downloaded, and the script skips what's in place.
+* Download scripts are a plan of data under a preamble of at most 625 characters, a staged copy keeping its manifest and starting over under another: `want` appends an index row unless its folder has one, and `hoard` skips a repository whose manifest in place is its own, else fetches it into `.hoard/`, checks it, moves it into place with its manifest, and marks its row `verified`; a run tries every repository, then exits 1 if any failed. The header is shorter, and the index has no prose or footnotes, a row per folder, and a Status of `wanted` or `verified`.
+* `pick` and `batch` plan from their rules alone, whatever's downloaded; the script skips what's in place.
 * A batch's lines are independent: a model an earlier line took as one variant is taken again by a later line wanting another, rather than skipped; the same variant still fills its place but isn't written twice.
-* Totals are capped, so a hostile Hub, models.dev change, or archive can't exhaust memory: models.dev's files at 64 MiB and 1,024 keys a table, small files at 256 MiB a repository, 10 MLX variants sized a base, and manifests at 256 MiB.
+* Totals are capped, so a hostile Hub, models.dev change, or archive can't exhaust memory: models.dev's files at 64 MiB and 1,024 keys a table, small files at 256 MiB a repository, and 10 MLX variants sized a base.
 * A value the index can't hold, as an absurd score, is left blank with a warning, rather than stopping the script.
 * A run waits out the Hub's 429s for at most an hour in all.
 * A cache entry cut short is ignored rather than crashing the run.
-* `--endpoint` takes `https://`, or `http://` only on 127.0.0.1 or localhost, and a host without `@`; redirects from https to http are refused; a script's note on gated repositories names its endpoint's host.
+* `--endpoint` takes `https://`, or `http://` only on `127.0.0.1`, and a host without `@`; redirects from https to http are refused; a script's note on gated repositories names its endpoint's host.
 * Each request to the Hub has 300 seconds, so a stalled peer can't hang a run.
 * Download scripts start with `# Code generated by model-hoarder. DO NOT EDIT.`
 * The smallest band is 12 GB, from 12.5, in batches 1 and 2 and as `variants --ram`'s default.
 * The index's Score column is now Rank: a pick's place by score among models of its size, as `32GB #1`, rather than its percentile.
 * `pick` fails, writing nothing, when a request in a lookup fails (a repository missing or gated to the token isn't a failure) or a models.dev file can't be read, rather than picking without the model; and refuses a batch line of more than 256 words rather than cutting it short.
-* `pick --resident` takes only models whose GGUF, too, is too big to hold whole in the band; its GGUF is the repository's largest group of Q4_K_M files, so a draft head or an old copy isn't downloaded too; and an archived GGUF repository counts as holding it only if its manifest lists a Q4_K_M file.
+* `pick --resident` takes only models whose GGUF, too, is too big to hold whole in the band; its GGUF is the repository's largest group of Q4_K_M files, so a draft head or an old copy isn't downloaded too.
 * A ranking looks up at most 200 models over all its labs, and skips by parameter count only models that couldn't fit at 0.35 to 0.7 bytes a parameter.
-* `model-hoarder pick` applies one rule, a band of memory (`--memory` or `--resident`), a ranking (`--popular N` or `--best N`), labs (`--one-per-lab` or `--top-labs L`), and a release window, and writes the download script, with a comment above each repository saying why it was picked; `model-hoarder batch FILE` runs a file of `pick` and `add` lines into one script, each line counting earlier lines' picks; `--archive DIR` counts what an archive's manifests hold, in the same variant from any uploader; `--budget TB` caps the total; `--exclude LAB/MODEL` leaves a model out.
+* `model-hoarder pick` applies one rule, a band of memory (`--memory` or `--resident`), a ranking (`--popular N` or `--best N`), labs (`--one-per-lab` or `--top-labs L`), and a release window, and writes the download script, with a comment above each repository saying why it was picked; `model-hoarder batch FILE` runs a file of `pick` and `add` lines into one script, each line counting earlier lines' picks; `--budget SIZE` caps the total; `--exclude LAB/MODEL` leaves a model out.
 * Sizes are written with their unit, `12.5GB` or `5TB`, in `pick`'s bands, `--budget`, and `variants --ram`.
 * Renamed from model-archive to model-hoarder: the command, its cache (`~/.cache/model-hoarder`), and its config (`~/.config/model-hoarder`).
 * `pick` takes a mixture-of-experts model's active size from the `A<N>B` in its name where there is one, rather than its config, which counts embedding tables in full.
 * `add`, `variants`, `pick`, and `batch` cache the Hub's answers in `~/.cache/model-hoarder`: answers about a commit until deleted, others for `--max-age` hours, 24 by default.
 * The download script has one `curl -Z` line per repository, fetching 4 files at once by default (`--parallel`).
-* The Podman command in docs/script.md adds `-it`, so Ctrl-C stops a run at once.
-* The download script keeps an index of the archive in its `README.md`, editing its table in place so prose around it stays: a row per repository with its variant, size, downloads, scores, and whether its files checked out, from `ixadd` and `ixcheck` lines. Each repository gets a manifest, `OWNER/NAME.sha256`, and its check is `sha256sum -c` on it, so `sha256sum -c */*.sha256` checks the archive without a script, and a check prints only failures; and each repository's files are announced by one `echo` line instead of a progress line per file; `--progress bar` is removed.
+* The Podman command in [docs/download-script.md](docs/download-script.md) adds `-it`, so Ctrl-C stops a run at once.
+* Each repository gets a manifest beside its folder, so `sha256sum -c */*.sha256` checks the archive without a script; a check prints only failures; each repository is announced by one line instead of a progress line per file; `--progress bar` is removed.
 * `model-hoarder variants` lists base models' quantized variants from their owners and known uploaders, classified by format and quantization, with MLX 4-bit sizes, and how much of each is routed experts, resident, and read per token, and whether it fits in `--ram`.
 * `model-hoarder candidates` and `benchmarks` list models.dev's open-weight models, with their Hugging Face repositories, and their benchmark entries, as tab-separated tables.
-* `model-hoarder add` writes a download script for Hugging Face repositories named by hand: pinned to commits, with checksums, a `curl` line naming each path once (through URL globs) and a check line per file, progress options, globs to pick files, list files, gated repositories through the downloader's own token, and a choice of endpoint.
+* `model-hoarder add` writes a download script for Hugging Face repositories named by hand: pinned to commits, with checksums, a `curl` line naming each path once (through URL globs), progress options, globs to pick files, list files, gated repositories through the downloader's own token, and a choice of endpoint.

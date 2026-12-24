@@ -12,7 +12,7 @@ How `pick` chooses models, and so how a batch's lines do. Option syntax is in [c
 
 * **Who:** models.dev's open-weight general text models with a Hugging Face repository, released on or after `--since` and before `--before`, where given, and not `--exclude`d, read from `--models-dev` with [corrections](sources.md#corrections) applied. General means type `chat` (or none) with text among its outputs; specialties (embedding, reranking, decision, speech, transcription, image, video, and extraction models) are left out.[^user-plan-filters] A model's first repository is its base.
 * **Media:** `--takes` and `--outputs` keep only models whose [modalities](#modalities) include every medium named, as `--takes I` for models that read images; a model without them is left out. Within general models, so `--outputs` narrows to those that output text and more.[^user-modalities]
-* **Window:** `--since` and `--before` compare release dates as text, so `--before 2026-07` ends with June. Models outside the window, or excluded, remain score peers.[^user-batch2]
+* **Window:** `--since` and `--before` compare release dates as text, so `--before 2026-07` ends with June. Models outside the window, excluded, or without the media asked for remain score peers.[^user-batch2]
 * **Popularity:** its repositories' recent Hugging Face downloads, one request each, which also gives its base's parameter count; asked for every general model, peers included.
 
 ## Variants
@@ -34,33 +34,25 @@ How `pick` chooses models, and so how a batch's lines do. Option syntax is in [c
 * **`--memory BAND`:** models whose whole variant needs memory in BAND, `[MIN..]MAX`, each a size with its unit, more than MIN (none if omitted) and at most MAX: `12GB`, `12GB..32GB`.[^user-memory-groups]
 * **`--resident BAND`:** models too big to hold whole in BAND, as neither their GGUF nor the MLX of its bits fits it, but whose resident part fits it, the rest read from storage as needed, reading at most 1 GB per token. Today these are mixture-of-experts models, whose experts are read as a token needs them, by llama.cpp from a GGUF.[^user-resident]
 * **Overlap:** bands may overlap, and a model may fit more than one, as a mixture-of-experts model may be held whole in 32 GB or partly resident in 12; a model is taken in each band whose rule ranks it, as the variant that band chooses.[^user-independent]
-* **Active size:** the GB a mixture-of-experts variant uses per token, shown in the index: the active parameters its name states (`35B-A3B`: 3 billion; the model's id, its base's, or its variant's), at the variant's bytes per parameter (its size over the base's total, else 0.55); else the base's config, as `variants` estimates it. Names come first, as a config's estimate counts embedding tables in full, though a token reads one row: Qwen4-35B-A3B's came to 14.5 GB, its name's to 1.7.[^user-active]
+* **Active size:** the GB a mixture-of-experts variant uses per token, shown in the index: the active parameters its name states (`35B-A3B`: 3 billion; the model's id, its base's, or for MLX, its variant's), at the variant's bytes per parameter (its size over the base's total, else 0.55); else the base's config, as `variants` estimates it. Names come first, as a config's estimate counts embedding tables in full, though a token reads one row: Qwen4-35B-A3B's came to 14.5 GB, its name's to 1.7.[^user-active]
 * **Limit:** `--resident` assumes llama.cpp, which reads GGUF experts from storage as needed; the estimates are as `variants`' are.[^memory]
 
 ## Ranking
 
-* **`--popular N`:** the N most downloaded models in the band. **`--best N`:** the N best scoring among their size. N is 1 to 100.
-* **Score, among its size:** a model is scored against the band's peers: general models of any age, not only those in the window, whose base, at its variant's typical bytes per parameter, would fall in the band, or for `--resident`, above it, known from parameter counts before any lookup. Among them, within each group of benchmark entries sharing a name (ignoring case) and version, whatever their metric label, with at least 10 peers, a model's percentile from its best entry, higher being better; its score is the mean over its benchmarks, if it has at least 2, else none, and a band whose peers share too few benchmarks gets no picks by score.[^user-peer-scores] A model whose parameter count is unknown can't be placed among peers, so it's never scored. The index shows a pick's place among them, not its score, as `32GB #1`; see [download-script.md](download-script.md#index).[^user-rank]
-* **Labs:** `--one-per-lab` takes at most one model per lab; `--top-labs L` takes N models from each of the L labs with the most downloads, counting their models in the window of any size, ties broken by the lab's name, so `--popular 1 --top-labs 20` is each big lab's most popular. Without either, any number from one lab.
+* **`--popular N`, `--best N`:** the N most downloaded models in the band, or the N best scoring among their size.
+* **Peers:** a model is scored against the band's peers: general models of any age, not only those in the window, whose base, at its variant's typical bytes per parameter, would fall in the band, or for `--resident`, above it, known from parameter counts before any lookup. Among them, within each group of benchmark entries sharing a name (ignoring case) and version, whatever their metric label, with at least 10 peers, a model's percentile from its best entry, higher being better.[^user-peer-scores]
+* **Score:** the mean of its percentiles, if it has at least 2, else none; a band whose peers share too few benchmarks gets no picks by score, and a model whose parameter count is unknown can't be placed among peers, so it's never scored.[^user-peer-scores]
+* **Shown:** the index shows a pick's place among them, not its score, as `32GB #1`; see [download-script.md](download-script.md#index).[^user-rank]
+* **Labs:** `--one-per-lab` takes at most one model per lab; `--top-labs L` takes N models from each of the L labs with the most downloads, counting their eligible models (in the window, not excluded, with the media asked for) of any size, ties broken by the lab's name, so `--popular 1 --top-labs 20` is each big lab's most popular. Without either, any number from one lab.
 * **Ranks:** a rule walks its ranking, counting a model once its variant is found in the band, so `popular #N` and `best #N` are ranks within the band. A base with too many or too few parameters for the band, at its variant's range of bytes per parameter, is skipped without a lookup; a lookup, about a dozen requests, happens once a run per model, and a ranking looks up at most 200 models over all its labs, earlier lookups included.
 * **Failed lookups:** if a request in a lookup fails, or a models.dev file can't be read, the model is named on stderr and nothing is written (exit 1), rather than a script silently missing it. A repository missing or gated to the token isn't a failure: its base is of unknown size, or its GGUF repository skipped. A repository whose downloads can't be read counts as none, with a warning.
 
 ## Taken
 
 * **No archive:** rules plan from models.dev and the Hub alone, never from what's downloaded; the script skips what's in place.[^user-no-archive]
-* **Taken:** in a batch, a variant an earlier line took counts as taken for later lines, from any uploader, so a change in the most downloaded uploader doesn't take it twice; a GGUF repository counts only with a file of `Q4_K_M` in its name. Another variant of the same model doesn't count, so each line takes what it would alone, and the script holds each repository once.[^user-independent]
+* **Taken:** in a batch, a variant an earlier line took counts as taken for later lines, from any uploader, so a change in the most downloaded uploader doesn't take it twice; a GGUF repository counts only with a file of the chosen quantization, `Q4_K_M` or `Q8_0`, in its name. Another variant of the same model doesn't count, so each line takes what it would alone, and the script holds each repository once.[^user-independent]
 * **Places:** a taken model fills its place in the rule's count and its lab's but isn't written again or counted toward the budget, so rules don't skip past it to weaker ones.[^user-lists]
 * **Budget:** `--budget SIZE` caps a run's picks, as `5TB`, by their variants' sizes, not their listings'; `add` lines don't count toward it. Over it, nothing is written.
-
-## Output
-
-* **Script:** the download script, as [download-script.md](download-script.md) describes, the command in its header.
-* **Note:** each repository's comment in the script, `# BAND, popular|best #N[ of its lab]: LAB/MODEL, needs X GB`; downloads and score are in its index row.[^user-tiny-comment]
-* **Index row:** the variant, the size with the GB used per token, downloads, the score among its size, and each [benchmark](benchmarks.md)'s best entry on models.dev.
-
-## Prior art
-
-* **Picks by memory:** [modelfit.io](https://modelfit.io) and [The Local LLM Cheat Sheet for 2027](https://medium.com/data-science-collective/the-local-llm-cheat-sheet-for-2027-which-model-file-and-app-for-your-mac-or-gpu-642c7a25d67d) recommend a model and quantization for a machine's memory.[^user-notes]
 
 
 ## Modalities
@@ -72,6 +64,16 @@ What a model takes and outputs, from models.dev's `[modalities]`, written as `TI
 * **Unknown:** empty, for a model without `[modalities]`; none of models.dev's 498 open-weight models lacked one on December 23, 2026, so Hugging Face's `pipeline_tag` isn't read as a fallback.[^user-modalities]
 * **Shown:** in `candidates`' `modalities` column and the index's I/O column; blank in the index for repositories named by hand.
 * **Prior art:** catalogs' schemas are surveyed in [sources.md](sources.md#model-characterization); this follows OpenRouter's and models.dev's input and output lists, in a denser notation.[^user-modalities]
+
+## Output
+
+* **Script:** the download script, as [download-script.md](download-script.md) describes, the command in its header.
+* **Note:** each repository's comment in the script, `# BAND, popular|best #N[ of its lab]: LAB/MODEL, needs X GB`; downloads and score are in its index row.[^user-tiny-comment]
+* **Index row:** the variant, its modalities, the size with the GB used per token, downloads, its rank among its size, and each [benchmark](benchmarks.md)'s best entry on models.dev.
+
+## Prior art
+
+* **Picks by memory:** [modelfit.io](https://modelfit.io) and [The Local LLM Cheat Sheet for 2027](https://medium.com/data-science-collective/the-local-llm-cheat-sheet-for-2027-which-model-file-and-app-for-your-mac-or-gpu-642c7a25d67d) recommend a model and quantization for a machine's memory.[^user-notes]
 
 [^user-objective]: The user's restatement of the objective, December 2026.
 [^user-pick]: The user's redefinition, December 22, 2026: a batch as self-contained lines, each a rule of a band, a ranking, a count, and labs, as `--memory 32 --popular 10`; `pick` and the option names are an agent's, approved.

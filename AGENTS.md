@@ -1,6 +1,6 @@
 # model-hoarder
 
-Tools to decide which open-weight LLMs to archive, by popularity, benchmark scores, and lab diversity, run periodically, writing a shareable list of `curl` commands. [RULES.md](../agentic/RULES.md) applies; this file holds only what's particular to model-hoarder.
+Tools to decide which open-weight LLMs to archive, by popularity, benchmark scores, and lab diversity, run periodically, writing shareable download scripts. agentic's `RULES.md` applies; this file holds only what's particular to model-hoarder.
 
 ## Where each part is specified
 
@@ -15,11 +15,12 @@ Tools to decide which open-weight LLMs to archive, by popularity, benchmark scor
 * **Corrections to models.dev:** [corrections/](corrections/), described in [docs/sources.md](docs/sources.md#corrections); add one, with a comment saying why, rather than editing the submodule.
 * **Variants:** [docs/cli.md](docs/cli.md#variants); classifying and the table in [src/variants.zig](src/variants.zig), the requests in [src/main.zig](src/main.zig).
 * **Pick:** [docs/cli.md](docs/cli.md#pick) and [docs/selection.md](docs/selection.md); scores and a rule's selection in [src/pick.zig](src/pick.zig), variant lookups and the run in [src/main.zig](src/main.zig).
-* **Batches:** [batches/](batches/README.md), the archive's rules, a file per group, and [scripts/](scripts/), the download scripts written from them, as that README says. Once a script is written, change only its spec's comments, and keep each script identical to the archive's.
+* **Batches:** [batches/](batches/README.md), the archive's rules, a file per group, and [scripts/](scripts/), the download scripts written from them, and how a written script may change, as that README says.
 * **Cache:** [docs/cli.md](docs/cli.md#cache); the code in [src/cache.zig](src/cache.zig). Tests point `HOME` at a temporary folder, so they never touch the user's cache.
 * **Security:** [SECURITY.md](SECURITY.md).
+* **Changes:** [CHANGELOG.md](CHANGELOG.md); CI in [.github/workflows/ci.yml](.github/workflows/ci.yml).
 * **The user's notes:** [docs/notes-2026-12.md](docs/notes-2026-12.md), the snapshot the project started from, frozen; don't update it.
-* **Benchmark catalog:** [docs/benchmarks.md](docs/benchmarks.md): what each benchmark measures and models.dev's coverage; update it when the submodule is refreshed or the index's columns change.
+* **Benchmark catalog:** [docs/benchmarks.md](docs/benchmarks.md): what each benchmark measures and models.dev's coverage, and when to update it.
 * **Getting started:** [README.md](README.md).
 * **Serving archived models:** [docs/install.md](docs/install.md), for llama.cpp, Ollama, LM Studio, mlx-lm, oMLX, vLLM, and SGLang.
 * **models.dev data:** [vendor/models.dev](vendor/models.dev), a Git submodule; see [docs/sources.md](docs/sources.md#modelsdev).
@@ -44,5 +45,5 @@ Tools to decide which open-weight LLMs to archive, by popularity, benchmark scor
 ## Trust
 
 * **Trusted:** the user, and this repository's code and docs.
-* **Untrusted:** every catalog, popularity, and score source in [DEVELOPMENT.md](DEVELOPMENT.md), including the [vendor/models.dev](vendor/models.dev) submodule, and every downloaded file; each parser of them gets a fuzz target and a row in [SECURITY.md](SECURITY.md).
+* **Untrusted:** every catalog, popularity, and score source in [docs/sources.md](docs/sources.md), including the [vendor/models.dev](vendor/models.dev) submodule, and every downloaded file; each parser of them gets a fuzz target and a row in [SECURITY.md](SECURITY.md).
 * **Emitted script:** others run it, so every URL and path it contains is checked or escaped, whatever the sources say.

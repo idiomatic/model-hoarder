@@ -34,10 +34,5 @@ The benchmarks model-hoarder reads, shows, or watches: what each measures, its v
 * **Measures:** as an agent recalls them, from each benchmark's own page where linked; "Unknown" where no source was at hand.[^memory]
 * **Unlisted:** about 100 other benchmarks, each reported for fewer models, such as SciCode (16), NL2Repo (14), and SWE-bench Multilingual (12).
 
-## Findings
-
-* **Versions written differently:** GDPval-AA appears as `2` and `v2`, which `pick`'s scores count as different benchmarks; drop a version's leading `v` when grouping, or correct it upstream.[^memory]
-* **Index columns and opencode.ai's:** the index shows SWE-bench Verified, which opencode.ai's picker doesn't; opencode.ai shows DeepSWE 1.1, SWE-bench Pro, and BrowseComp, which the index doesn't. Unresolved: whether to follow opencode.ai's six.[^user-catalog]
-
 [^user-catalog]: The user's request, December 22, 2026, to maintain a benchmark catalog, with opencode.ai's picker as an example; the layout and counts are an agent's.
 [^memory]: Suggested by an agent, with no source.
